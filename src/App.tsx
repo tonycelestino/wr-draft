@@ -13,10 +13,10 @@ import { IconDraft, IconHome, IconMeta } from './components/Icons';
 import { useAuth } from './auth/AuthProvider';
 import type { Session, Tab } from './session';
 
-// O painel de tela grande (e o WebGL dele) só é baixado por quem abre o app num computador.
+// O painel de tela grande (e o WebGL dele) só é baixado por quem abre o app num computador ou num tablet deitado.
 const Desktop = lazy(() => import('./desktop/Desktop'));
 /** A partir daqui a tela comporta o painel; abaixo disso, vale a versão de uma coluna. */
-const WIDE = '(min-width: 1180px) and (min-height: 600px)';
+const WIDE = '(min-width: 1000px) and (min-height: 600px)';
 
 const EMPTY: DraftState = emptyDraft('mid');
 const NONE: string[] = [];

@@ -609,6 +609,7 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 }
 .dk-spot:hover { color: var(--text); border-color: var(--line-strong); }
 .dk-spot.on { color: var(--gold-hi); border-color: var(--gold); background: rgba(42, 37, 48, 0.9); }
+.dk-tabs button { white-space: nowrap; }
 .dk-meta__bar .dk-spot + p { margin-left: 0; }
 .dk-row, .dk-board__cell button { transition: background-color 0.12s, opacity 0.25s, transform 0.18s var(--ease), filter 0.18s; }
 .dk-meta--spot .dk-row:not(.is-fav):not(.hot):not(:hover) { opacity: 0.3; }
@@ -868,6 +869,8 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 /* o número da sugestão vai no canto do retrato: não tira espaço do texto nem dos botões */
 .dk-offer { position: relative; display: block; width: fit-content; height: fit-content; }
 .dk-offer .dk-key { position: absolute; left: -5px; bottom: -5px; background: var(--bg); border-color: var(--gold); color: var(--gold-hi); }
+/* com o destino em Ban, o mesmo número bane: a cor avisa */
+.desk .dk-key--ban { border-color: var(--bad); color: var(--bad); }
 /* uma linha de altura fixa: a grade não pula enquanto se digita */
 .dk-hint { flex: none; display: flex; justify-content: space-between; gap: 12px; height: 18px; margin: -4px 0 10px; font-size: 12px; line-height: 18px; color: var(--soft); white-space: nowrap; }
 .dk-hint > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -915,6 +918,49 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   .dk-meta__bar .dk-key { display: none; }
   .dk-rec__acts { padding-left: 12px; }
   .dk-modes button { gap: 5px; letter-spacing: 0.06em; }
+}
+
+/* a tabela do Meta aperta as colunas antes de cortar a última; sem espaço, a tendência sai */
+@media (max-width: 1599px) {
+  .dk-table { --cols: 20px minmax(150px, 1.7fr) minmax(64px, 1fr) 54px minmax(48px, 0.7fr) minmax(48px, 0.7fr) 48px; }
+  .dk-table--trend { --cols: 20px minmax(150px, 1.7fr) minmax(64px, 1fr) 54px minmax(48px, 0.7fr) minmax(48px, 0.7fr) 48px 92px; }
+  .dk-table__head, .dk-row { gap: 10px; }
+}
+@media (max-width: 1279px) {
+  .dk-table--trend { --cols: 20px minmax(150px, 1.7fr) minmax(64px, 1fr) 54px minmax(48px, 0.7fr) minmax(48px, 0.7fr) 48px; }
+  .dk-table--trend .dk-table__head > :last-child, .dk-table--trend .dk-row > :last-child { display: none; }
+}
+/* tablet deitado: a barra de cima perde os textos */
+@media (max-width: 1179px) {
+  .dk-top { grid-template-columns: auto auto minmax(0, 1fr); gap: 14px; padding: 0 16px; }
+  .dk-top .wordmark > span, .dk-fx span { display: none; }
+  .dk-nav button { padding: 0 10px; letter-spacing: 0.12em; }
+  .dk-tools { gap: 8px; }
+  .dk-main { padding-inline: 16px; }
+  .dk-draft { grid-template-columns: 160px minmax(0, 1fr) 160px; gap: 12px; }
+  .dk-work { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dk-team .dk-slot__main strong { font-size: 18px; }
+  .dk-rec__acts .chip { padding-inline: 9px; letter-spacing: 0.04em; white-space: nowrap; }
+  .dk-modes button { letter-spacing: 0; }
+  .dk-find { flex-wrap: wrap; }
+  .dk-find .search { flex-basis: 100%; }
+  .dk-find__lanes { width: 100%; }
+  .dk-find__lanes button { flex: 1; }
+  /* os mais banidos saem do Comando para os nomes caberem; a taxa de ban continua no Meta */
+  .dk-command .dk-banned { display: none; }
+  .dk-command .dk-pulse { grid-column: span 4; }
+  .dk-command .dk-tops { grid-column: span 8; }
+  .dk-hero__who { display: none; }
+  .dk-meta { grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); }
+  .dk-meta__bar { gap: 10px; }
+  .dk-meta__bar > p { display: none; }
+  .dk-lanetabs button { padding-inline: 9px; }
+
+}
+/* tela de toque: o que só aparecia ao passar o mouse fica sempre à vista, e o iPad não dá zoom ao focar a busca */
+@media (hover: none) {
+  .dk-slot__x, .dk-tile__info, .dk-rec__go { opacity: 1; }
+  .dk-find .search input { font-size: 16px; }
 }
 
 /* efeitos leves ou desligados: o vidro deixa de desfocar o que está atrás */

@@ -135,7 +135,7 @@ export function Spark({ points, pick, width = 120, height = 34, label }: { point
 }
 
 /** Tecla de atalho, como aparece ao lado de uma ação. */
-export const Key = ({ children }: { children: ReactNode }) => <kbd className="dk-key">{children}</kbd>;
+export const Key = ({ children, tone }: { children: ReactNode; tone?: 'ban' }) => <kbd className={`dk-key ${tone ? `dk-key--${tone}` : ''}`}>{children}</kbd>;
 
 /** Período do "o que mudou": desde o dia anterior ou desde a semana passada, quando o histórico tem os dois. */
 export function Span({ value, onChange, day, week }: { value: 'day' | 'week'; onChange: (v: 'day' | 'week') => void; day: string; week: string }) {

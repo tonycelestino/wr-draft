@@ -13,7 +13,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
       [['Espaço'], 'Com a busca vazia, troca o destino'],
       [['←', '↑', '↓', '→'], 'Escolhe outro resultado da busca'],
       [['Backspace'], 'Com a busca vazia, desfaz a última mudança (Ctrl+Z também)'],
-      [['Shift + 1…9'], 'Aceita a sugestão com esse número'],
+      [['Shift + 1…9'], 'Escolhe a sugestão com esse número; com o destino em Ban, marca como banida'],
       [['Shift + Enter'], 'Abre a ficha do campeão marcado'],
       [['Esc'], 'Limpa a busca e depois sai dela'],
     ],

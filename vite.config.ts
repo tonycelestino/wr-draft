@@ -18,7 +18,8 @@ export default defineConfig({
         theme_color: '#0b0a14',
         background_color: '#0b0a14',
         display: 'standalone',
-        orientation: 'portrait',
+        // livre: o tablet deitado abre o painel grande, com os atalhos do teclado
+        orientation: 'any',
         start_url: './',
         scope: './',
         icons: [
