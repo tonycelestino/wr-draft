@@ -86,50 +86,6 @@ void main() {
   gl_FragColor = vec4(vCol, a * a * vAlpha);
 }`;
 
-export const gemVert = /* glsl */ `
-attribute vec3 aBary;
-varying vec3 vN, vV, vB, vWN;
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * normal);
-  vWN = normalize(mat3(modelMatrix) * normal);
-  vV = normalize(-mv.xyz);
-  vB = aBary;
-  gl_Position = projectionMatrix * mv;
-}`;
-
-/** O cristal: azul de um lado, magenta do outro, como os dois Vs do logo. Vira ouro quando a resposta chega. */
-export const gemFrag = /* glsl */ `
-uniform vec3 uA, uB, uGoldCol; uniform float uGold, uAlpha, uPulse, uInner;
-varying vec3 vN, vV, vB, vWN;
-void main() {
-  vec3 n = normalize(vN);
-  float fres = pow(1.0 - abs(dot(n, vV)), 2.2);
-  vec3 base = mix(uA, uB, smoothstep(-0.14, 0.14, vWN.x));
-  base = mix(base, uGoldCol, uGold);
-  vec3 L = normalize(vec3(0.35, 0.8, 0.5));
-  float lit = 0.26 + 0.74 * pow(max(dot(n, L), 0.0), 1.4);
-  float spec = pow(max(dot(reflect(-vV, n), L), 0.0), 28.0);
-  float e = min(vB.x, min(vB.y, vB.z));
-  float edge = 1.0 - smoothstep(0.0, 0.04, e);
-  vec3 rf = reflect(-vV, n);
-  float env = smoothstep(0.55, 1.0, sin(rf.y * 5.0 + rf.x * 3.0 + vWN.z * 2.0) * 0.5 + 0.5);
-  vec3 col = base * (lit * 0.85 + env * 0.5) + vec3(1.0, 0.96, 0.86) * (spec * 0.9 + fres * 0.6 + edge * 0.65 + env * 0.18);
-  col *= 1.0 + uPulse * 1.4;
-  gl_FragColor = vec4(col * uInner, uAlpha);
-}`;
-
-/** Os aros de latão em volta do cristal. */
-export const hoopFrag = /* glsl */ `
-uniform float uAlpha, uPulse;
-varying vec3 vN, vV, vB, vWN;
-void main() {
-  float d = pow(abs(dot(normalize(vN), normalize(vec3(0.3, 0.9, 0.5)))), 1.5);
-  vec3 col = mix(vec3(0.42, 0.31, 0.14), vec3(0.97, 0.89, 0.68), d) * (1.0 + uPulse);
-  gl_FragColor = vec4(col, uAlpha);
-}`;
-
-/** O brilho atrás do cristal: núcleo, cruz de lente e raios que giram devagar. */
 export const haloFrag = /* glsl */ `
 uniform vec3 uCol; uniform float uAlpha, uTime, uRays, uFlare;
 varying vec2 vUv;
@@ -145,7 +101,7 @@ void main() {
   gl_FragColor = vec4(uCol * m, uAlpha);
 }`;
 
-/** Onda de choque: o anel que parte do cristal quando um pick entra. */
+/** Onda de choque: o anel que parte da caixa quando um pick entra. */
 export const ringFrag = /* glsl */ `
 uniform vec3 uCol; uniform float uR, uAlpha;
 varying vec2 vUv;

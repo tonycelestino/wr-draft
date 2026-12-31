@@ -94,11 +94,36 @@ Enquanto o Google não for ativado no painel, o botão "Continuar com Google" av
 
 A tela inicial usa o motor do [scroll-craft](https://github.com/nateherkai/scroll-craft) (cópia sem edição em `src/landing/engine/`). O brief está em `scrollcraft/builds/landing/BRIEF.md`. O hero é uma pintura original em camadas (`src/landing/art/hero/`), gerada por IA e sem arte da Riot.
 
-Por trás do conteúdo roda um mundo em WebGL (`src/landing/gl/`, three.js): a pintura em planos 3D, um cristal que acompanha a página e um campo de partículas que se redesenha a cada seção. Ele é baixado depois da primeira pintura e fica fora do cache offline. Sem WebGL, com movimento reduzido ou em aparelho que não sustenta a taxa de quadros, a página usa a versão em camadas de CSS. Para comparar: `?gl=off` desliga o 3D.
+Por trás do conteúdo roda um mundo em WebGL (`src/landing/gl/`, three.js): a pintura em planos 3D, uma caixa hextec que acompanha a página e se abre quando a resposta chega, e um campo de partículas que se redesenha a cada seção. Ele é baixado depois da primeira pintura e fica fora do cache offline. Sem WebGL, com movimento reduzido ou em aparelho que não sustenta a taxa de quadros, a página usa a versão em camadas de CSS. Para comparar: `?gl=off` desliga o 3D.
+
+### A caixa 3D
+
+A caixa é um modelo de terceiro ("Hextech Crafting Box", licença Royalty Free da CGTrader). A licença permite usar o modelo dentro do app, mas não redistribuir os arquivos. Por isso:
+
+- os originais (FBX, OBJ, texturas 4K) **nunca entram no repositório**;
+- o que entra é `src/assets/relic-hi.bin` e `relic-lo.bin` (este para telas de toque): geometria quantizada e texturas reduzidas, num formato próprio e cifrado com AES-256-GCM. Quem lê é `src/landing/gl/relic.ts`;
+- a chave fica fora do código. No deploy, vem do segredo `RELIC_KEY` do repositório; no computador, de `.env.local`, na linha `VITE_RELIC_KEY=<64 dígitos hexadecimais>`. Sem a chave o build funciona e a página roda sem a caixa.
+
+Isso dificulta a extração do modelo, não a impede: a chave precisa chegar ao navegador para abrir o arquivo.
+
+`src/assets/relic-still.webp` é uma imagem renderizada da caixa, usada na versão sem WebGL.
+
+Para gerar os arquivos de novo (trocar a chave, mudar como as peças se afastam), com os originais em mãos e o Pillow instalado:
+
+```bash
+python3 scripts/relic/textures.py <pasta-dos-mapas-4k> /tmp/relic-tex
+export VITE_RELIC_KEY=<chave>   # uma nova: openssl rand -hex 32
+node scripts/relic/pack.mjs <caixa.fbx> /tmp/relic-tex/hi src/assets/relic-hi.bin
+node scripts/relic/pack.mjs <caixa.fbx> /tmp/relic-tex/lo src/assets/relic-lo.bin
+```
+
+Ao trocar a chave, atualize também o segredo `RELIC_KEY` e o `.env.local`.
 
 ## Deploy e atualização automática
 
 `.github/workflows/sync-deploy.yml` roda todo dia: sincroniza os dados, salva o snapshot no repositório, faz o build e publica no GitHub Pages. Para ativar, em **Settings → Pages**, escolha **Source: GitHub Actions**. O agendamento só roda na branch padrão.
+
+Para a caixa 3D da tela inicial aparecer no site publicado, crie o segredo `RELIC_KEY` em **Settings → Secrets and variables → Actions** (veja "A caixa 3D" acima). Sem ele o deploy segue, com um aviso, e a página sai sem a caixa.
 
 ## Capacitor
 
