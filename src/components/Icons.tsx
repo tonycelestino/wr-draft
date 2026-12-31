@@ -46,6 +46,21 @@ export const IconSearch = () => (
     <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
   </svg>
 );
+export const IconBan = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="8.5" /><path d="m6 18 12-12" />
+  </svg>
+);
+export const IconCheck = ({ size = 16 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" aria-hidden="true">
+    <path d="m5 12.5 4.5 4.5L19 7" />
+  </svg>
+);
+export const IconBack = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 6 8 12l6 6" />
+  </svg>
+);
 
 /** Motivo de uma sugestão: o ícone repete o que a cor diz (estrela = meta, seta para cima = a favor, para baixo = contra). */
 export function ReasonIcon({ kind }: { kind: 'good' | 'bad' | 'meta' }) {
