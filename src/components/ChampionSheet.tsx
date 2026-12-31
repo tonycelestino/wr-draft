@@ -62,7 +62,8 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
 
   return (
     <div className="sheet sheet--champ" role="dialog" aria-modal="true" aria-label={champ.name} ref={ref}>
-      <div className="hero" style={{ backgroundImage: `url(${champSplash(champ)})` }}>
+      <div className="hero">
+        <div className="hero__art" style={{ backgroundImage: `url(${champSplash(champ)})` }} />
         <button className="icon hero__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
         <div className="hero__text">
           <h1>{champ.name}</h1>
@@ -121,20 +122,25 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
 
             <section>
               <h3>Runas e feitiços</h3>
-              <div className="runes">
-                {build.runes.map((r) => (
-                  <figure key={r} className={meta.runes[r]?.keystone ? 'key' : ''}>
-                    <img src={assetIcon('runes', r)} alt="" loading="lazy" />
-                    <figcaption>{meta.runes[r]?.name ?? r}</figcaption>
-                  </figure>
-                ))}
-                <span className="runes__sep" />
-                {build.spells.map((s) => (
-                  <figure key={s} className="spell">
-                    <img src={assetIcon('spells', s)} alt="" loading="lazy" />
-                    <figcaption>{meta.spells[s]?.name ?? s}</figcaption>
-                  </figure>
-                ))}
+              <div className="buildrow buildrow--stack"><span>Runas</span>
+                <div className="runes">
+                  {build.runes.map((r) => (
+                    <figure key={r} className={meta.runes[r]?.keystone ? 'key' : ''}>
+                      <img src={assetIcon('runes', r)} alt="" loading="lazy" />
+                      <figcaption>{meta.runes[r]?.name ?? r}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </div>
+              <div className="buildrow buildrow--stack"><span>Feitiços</span>
+                <div className="runes">
+                  {build.spells.map((s) => (
+                    <figure key={s} className="spell">
+                      <img src={assetIcon('spells', s)} alt="" loading="lazy" />
+                      <figcaption>{meta.spells[s]?.name ?? s}</figcaption>
+                    </figure>
+                  ))}
+                </div>
               </div>
             </section>
 

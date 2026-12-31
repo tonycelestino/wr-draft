@@ -23,6 +23,12 @@ npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 
 O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rota e elo.
 
+## Identidade visual
+
+Estilo de cinema pintado, inspirado em Arcane: fundo de fuligem, molduras de latão, azul Hextec para aliados e magenta Cintila para inimigos. As cores, as fontes (Antonio nos títulos, Inter no texto, Permanent Marker no rabisco "melhor pick!") e as formas ficam nas variáveis no topo de `src/styles.css`. O símbolo, as pinceladas e o granulado estão em `src/assets`; os ícones do PWA, em `public/icons`.
+
+A arte do duelo na tela inicial (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
+
 ## Como a recomendação funciona
 
 `src/engine.ts` pontua cada campeão jogável na rota escolhida somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.

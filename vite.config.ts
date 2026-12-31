@@ -15,8 +15,8 @@ export default defineConfig({
         short_name: 'WR Draft',
         description: 'Assistente de draft para Wild Rift: picks ideais, counters e builds atualizadas.',
         lang: 'pt-BR',
-        theme_color: '#090a12',
-        background_color: '#090a12',
+        theme_color: '#0b0a14',
+        background_color: '#0b0a14',
         display: 'standalone',
         orientation: 'portrait',
         start_url: './',
@@ -28,7 +28,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,svg}', 'icons/*.png'],
+        globPatterns: ['**/*.{js,css,html,woff2,svg}', 'icons/*.png', 'assets/*.{webp,png}'],
         globIgnores: ['**/*{cyrillic,greek,vietnamese,extra}*'],
         runtimeCaching: [
           {

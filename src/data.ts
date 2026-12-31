@@ -42,7 +42,9 @@ export async function fetchMeta(): Promise<Meta> {
 
 const DD = 'https://ddragon.leagueoflegends.com/cdn';
 export const champIcon = (meta: Meta, c: Champion) => c.icon ?? `${DD}/${meta.ddragon}/img/champion/${c.id}.png`;
-export const champSplash = (c: Champion) => c.splash ?? `${DD}/img/champion/splash/${c.id}_0.jpg`;
+// Campeões com skin de Arcane no Data Dragon usam essa ilustração na ficha; os demais, a arte base.
+const ARCANE_SKIN: Record<string, number> = { Jinx: 37, Vi: 29, Caitlyn: 28, Jayce: 24, Ekko: 36, Viktor: 24, Heimerdinger: 33, Singed: 28, Warwick: 56, Mel: 1 };
+export const champSplash = (c: Champion) => c.splash ?? `${DD}/img/champion/splash/${c.id}_${ARCANE_SKIN[c.id] ?? 0}.jpg`;
 export const assetIcon = (kind: 'items' | 'runes' | 'spells', slug: string) => `${DATA_BASE}img/${kind}/${slug}.png`;
 
 // ---------- Força no meta ----------

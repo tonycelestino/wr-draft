@@ -4,7 +4,9 @@ import type { DraftState, Meta, Rank } from './types';
 import { Draft } from './components/Draft';
 import { MetaList } from './components/MetaList';
 import { ChampionSheet } from './components/ChampionSheet';
-import { IconDraft, IconMeta } from './components/Icons';
+import { Home } from './components/Home';
+import { IconDraft, IconHome, IconMeta } from './components/Icons';
+import mark from './assets/mark.webp';
 
 const EMPTY: DraftState = { lane: 'mid', allies: [null, null, null, null], enemies: [null, null, null, null, null], bans: [] };
 
@@ -32,7 +34,7 @@ export function App() {
   const [error, setError] = useState(false);
   const [prefs, setPrefs] = usePersisted<{ rank: Rank }>('wr-draft:prefs', { rank: 'diamond' });
   const [draft, setDraft] = usePersisted<DraftState>('wr-draft:draft', EMPTY);
-  const [tab, setTab] = useState<'draft' | 'meta'>('draft');
+  const [tab, setTab] = useState<'home' | 'draft' | 'meta'>('home');
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
 
   useEffect(() => {
@@ -42,18 +44,25 @@ export function App() {
   if (!meta) {
     return (
       <div className="splash">
-        <div className="splash__mark" />
+        <img className="splash__mark" src={mark} alt="" width={72} height={72} />
+        <span className="brand__name"><b>WR</b> Draft</span>
         <p>{error ? 'Sem conexão e sem dados salvos. Conecte-se e abra de novo.' : 'Carregando o meta…'}</p>
       </div>
     );
   }
 
+  const dirty = [...draft.allies, ...draft.enemies, ...draft.bans].some(Boolean);
+  const go = (next: typeof tab) => {
+    setTab(next);
+    window.scrollTo(0, 0);
+  };
+
   return (
     <div className="app">
-      <header className="top">
+      <header className={`top ${tab === 'home' ? 'top--clear' : ''}`}>
         <div className="brand">
-          <span className="brand__mark" />
-          <span className="brand__name">WR Draft</span>
+          <img className="brand__mark" src={mark} alt="" width={38} height={38} />
+          <span className="brand__name"><b>WR</b> Draft</span>
         </div>
         <label className="rank">
           <span className="sr">Elo</span>
@@ -66,7 +75,9 @@ export function App() {
       </header>
 
       <main>
-        {tab === 'draft' ? (
+        {tab === 'home' ? (
+          <Home meta={meta} rank={prefs.rank} lane={draft.lane} dirty={dirty} onLane={(lane) => setDraft({ ...draft, lane })} onStart={() => go('draft')} onOpen={(id, lane) => setOpen({ id, lane })} />
+        ) : tab === 'draft' ? (
           <Draft meta={meta} rank={prefs.rank} draft={draft} setDraft={setDraft} onReset={() => setDraft({ ...EMPTY, lane: draft.lane })} onOpen={(id, lane) => setOpen({ id, lane })} />
         ) : (
           <MetaList meta={meta} rank={prefs.rank} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
@@ -83,9 +94,10 @@ export function App() {
         </footer>
       </main>
 
-      <nav className="tabs">
-        <button className={tab === 'draft' ? 'on' : ''} onClick={() => setTab('draft')}><IconDraft /><span>Draft</span></button>
-        <button className={tab === 'meta' ? 'on' : ''} onClick={() => setTab('meta')}><IconMeta /><span>Meta</span></button>
+      <nav className="tabs" aria-label="Abas">
+        <button className={tab === 'home' ? 'on' : ''} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => go('home')}><IconHome /><span>Início</span></button>
+        <button className={tab === 'draft' ? 'on' : ''} aria-current={tab === 'draft' ? 'page' : undefined} onClick={() => go('draft')}><IconDraft /><span>Draft</span></button>
+        <button className={tab === 'meta' ? 'on' : ''} aria-current={tab === 'meta' ? 'page' : undefined} onClick={() => go('meta')}><IconMeta /><span>Meta</span></button>
       </nav>
 
       {open && meta.champions[open.id] && (
