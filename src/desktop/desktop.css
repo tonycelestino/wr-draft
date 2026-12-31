@@ -943,18 +943,12 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   .dk-table--trend { --cols: 20px minmax(150px, 1.7fr) minmax(64px, 1fr) 54px minmax(48px, 0.7fr) minmax(48px, 0.7fr) 48px; }
   .dk-table--trend .dk-table__head > :last-child, .dk-table--trend .dk-row > :last-child { display: none; }
 }
-/* com quatro salas, a barra de cima perde os textos mais cedo que o resto do painel */
-@media (max-width: 1360px) {
-  .dk-fx span { display: none; }
-}
-@media (max-width: 1279px) {
+/* com quatro salas, a barra de cima perde os textos um pouco antes do resto do painel */
+@media (max-width: 1219px) {
   .dk-top { grid-template-columns: auto auto minmax(0, 1fr); gap: 14px; padding: 0 16px; }
-  .dk-top .wordmark > span { display: none; }
+  .dk-top .wordmark > span, .dk-fx span { display: none; }
   .dk-nav button { padding: 0 10px; letter-spacing: 0.12em; }
   .dk-tools { gap: 8px; }
-}
-@media (max-width: 1079px) {
-  .dk-nav .dk-key { display: none; }
 }
 /* tablet deitado */
 @media (max-width: 1179px) {

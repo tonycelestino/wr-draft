@@ -103,7 +103,7 @@ test('? abre a lista de atalhos, que segura os outros', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-for (const [width, height] of [[1024, 700], [1080, 740], [1180, 740], [1300, 760], [1440, 860]]) {
+for (const [width, height] of [[1024, 700], [1080, 740], [1180, 740], [1220, 740], [1300, 760], [1440, 860]]) {
   test(`tela ${width}×${height}: painel grande, sem sobrar para o lado`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const [key, view] of [['1', '.dk-command'], ['2', '.dk-draft'], ['3', '.dk-meta'], ['4', '.mt']]) {
