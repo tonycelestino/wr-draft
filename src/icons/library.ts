@@ -384,6 +384,18 @@ export const ICONS = {
     label: 'Início', group: 'interface', use: 'A faísca da marca; aba Início.',
     layers: [['line', 'M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4Z']],
   },
+  cinema: {
+    label: 'Cinema', group: 'interface', use: 'Efeitos visuais completos (claquete).',
+    layers: [['line', 'M4 10h16v10H4Z'], ['line', 'M4 10 3 6.3 18.5 3l1 3.7Z'], ['line', 'M7.6 5.3l2.6 3M12.6 4.3l2.6 3'], ['accent', spark(12, 15, 3.2)]],
+  },
+  tela: {
+    label: 'Tela', group: 'interface', use: 'Efeitos visuais leves (monitor).',
+    layers: [['line', 'M3 4h18v13H3Z'], ['line', 'M12 17v3.5M7.5 20.5h9'], ['accent', spark(12, 10.5, 3.2)]],
+  },
+  'tela-sem-efeitos': {
+    label: 'Sem efeitos', group: 'interface', use: 'Efeitos visuais desligados ou indisponíveis.',
+    layers: [['line', 'M3 4h18v13H3Z'], ['line', 'M12 17v3.5M7.5 20.5h9'], ['accent-line', 'M9 13.5l6-6']],
+  },
   buscar: { label: 'Buscar', group: 'interface', use: 'Busca de campeão.', layers: [['line', ring(11, 11, 6.5)], ['line', 'M16 16l4.5 4.5']] },
   filtro: { label: 'Filtro', group: 'interface', use: 'Filtrar por rota, classe ou tier.', layers: [['line', 'M4 5h16l-6 7v7l-4 2v-9Z']] },
   adicionar: { label: 'Adicionar', group: 'interface', use: 'Vaga livre no draft ou no pool.', layers: [['line', 'M12 5v14M5 12h14']] },
