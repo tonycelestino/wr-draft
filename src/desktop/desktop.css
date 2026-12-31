@@ -675,6 +675,7 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 }
 /* a janela dos favoritos tem a altura do que mostra: não sobra um fundo vazio no primeiro passo */
 .dk-veil .sheet.setup { height: fit-content; max-height: min(820px, 90vh); }
+.dk-veil .sheet.erase { width: min(540px, 92vw); height: fit-content; max-height: 90vh; overflow-y: auto; }
 .dk-veil .setup__body { padding: 16px 40px 32px; }
 .dk-veil .sheet__bar { padding: 18px 24px 12px; }
 .dk-veil .setup__lanes { grid-template-columns: repeat(5, minmax(0, 1fr)); }

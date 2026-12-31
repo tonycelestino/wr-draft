@@ -14,6 +14,7 @@ import { Matches } from './matches/Matches';
 import { useAuth } from './auth/AuthProvider';
 import { Avatar } from './components/Avatar';
 import { AvatarPicker } from './components/AvatarPicker';
+import { DeleteAccount } from './components/DeleteAccount';
 import { Profile } from './components/Profile';
 import type { Session, Tab } from './session';
 
@@ -201,8 +202,8 @@ export function App() {
 
       {profile && account && (
         <div className="sheet">
-          <Profile meta={meta} account={account} pool={store.pool} rank={rank} setRank={setRank} covered={profile === 'avatar' || !!editing}
-            onAvatar={() => setProfile('avatar')} onEditPool={() => setEditing(true)} onClose={() => setProfile(null)} />
+          <Profile meta={meta} account={account} pool={store.pool} rank={rank} setRank={setRank} covered={profile !== 'view' || !!editing}
+            onAvatar={() => setProfile('avatar')} onDelete={() => setProfile('delete')} onEditPool={() => setEditing(true)} onClose={() => setProfile(null)} />
         </div>
       )}
 
@@ -210,6 +211,8 @@ export function App() {
         <AvatarPicker meta={meta} account={account} favorites={Object.values(store.pool).flat()} onClose={() => setProfile('view')}
           onSave={(avatar) => { updateProfile({ avatar }); setProfile('view'); }} />
       )}
+
+      {profile === 'delete' && account && <DeleteAccount pool={store.pool} onClose={() => setProfile('view')} />}
 
       {(first || editing) && (
         <PoolSetup meta={meta} rank={rank} onRank={setRank} onMain={(main_lane) => updateProfile({ main_lane })} initial={store.pool} first={first} name={account?.name} focus={typeof editing === 'string' ? editing : undefined} onSave={store.save} onClose={() => setEditing(false)} />

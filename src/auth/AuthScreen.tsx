@@ -193,7 +193,7 @@ export function AuthScreen({ mode, onMode, onBack }: Props) {
           </>
         )}
       </div>
-      <p className="auth__foot">Projeto de fã, sem vínculo com a Riot Games.</p>
+      <p className="auth__foot">Projeto de fã, sem vínculo com a Riot Games. · <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
     </div>
   );
 }

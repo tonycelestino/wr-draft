@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { saveFile } from '../auth/privacy';
 import { MAX_NAME, type Account } from '../auth/profile';
 import { laneLabel, LANES, RANKS } from '../data';
 import { useQuota } from '../quota';
@@ -15,11 +16,12 @@ interface Props {
   rank: Rank;
   setRank: (rank: Rank) => void;
   onAvatar: () => void;
+  onDelete: () => void;
   onEditPool: () => void;
   onClose: () => void;
   /** No computador o perfil é uma sala, em colunas; no celular, uma folha com botão de voltar. */
   wide?: boolean;
-  /** Há uma janela por cima (avatar ou favoritos): o Esc é dela. */
+  /** Há uma janela por cima (avatar, favoritos ou exclusão): o Esc é dela. */
   covered: boolean;
 }
 
@@ -27,9 +29,9 @@ type Field = 'name' | 'lane' | 'rank' | 'password' | null;
 
 const LATER = 'Salvo neste aparelho. Vai para a conta quando a conexão voltar.';
 
-/** Perfil: quem é a pessoa, como ela joga, quanto usou da IA e a segurança da conta. */
-export function Profile({ meta, account, pool, rank, setRank, onAvatar, onEditPool, onClose, wide, covered }: Props) {
-  const { updateProfile, changePassword, signOut, signOutEverywhere } = useAuth();
+/** Perfil: quem é a pessoa, como ela joga, quanto usou da IA, a segurança da conta e a privacidade. */
+export function Profile({ meta, account, pool, rank, setRank, onAvatar, onDelete, onEditPool, onClose, wide, covered }: Props) {
+  const { updateProfile, changePassword, signOut, signOutEverywhere, exportData } = useAuth();
   const quota = useQuota();
   const [field, setField] = useState<Field>(null);
   const [name, setName] = useState(account.name);
@@ -37,6 +39,9 @@ export function Profile({ meta, account, pool, rank, setRank, onAvatar, onEditPo
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // O arquivo é juntado num toque e salvo em outro: a folha de compartilhar só abre a partir de um toque recente
+  const [file, setFile] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(false);
 
   useEffect(() => setName(account.name), [account.name]);
   useEffect(() => {
@@ -84,6 +89,21 @@ export function Profile({ meta, account, pool, rank, setRank, onAvatar, onEditPo
   const everywhere = async () => {
     setError('');
     if (!(await signOutEverywhere())) setError('Sem conexão: não deu para sair dos outros aparelhos.');
+  };
+
+  const download = async () => {
+    if (preparing) return;
+    setError('');
+    setNote('');
+    if (file) {
+      setFile(null);
+      return saveFile(file);
+    }
+    setPreparing(true);
+    const json = await exportData();
+    setPreparing(false);
+    if (!json) return setError('Não deu para juntar os dados. Confira a conexão e tente de novo.');
+    setFile(new File([json], `wr-draft-meus-dados-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' }));
   };
 
   const nameForm = (
@@ -164,6 +184,19 @@ export function Profile({ meta, account, pool, rank, setRank, onAvatar, onEditPo
             )}
             <div className="profile__row"><button className="profile__line" onClick={signOut}>Sair deste aparelho</button></div>
             <div className="profile__row"><button className="profile__line" onClick={everywhere}>Sair de todos os aparelhos</button></div>
+          </section>
+
+          <section className="profile__card">
+            <h2>Privacidade</h2>
+            <div className="profile__row">
+              <div className="profile__line">
+                <span>Meus dados</span>
+                <span className="profile__value" role="status">{file ? 'Arquivo pronto' : ''}</span>
+                <button className="link" onClick={download} disabled={preparing}>{preparing ? 'Juntando…' : file ? 'Salvar arquivo' : 'Baixar'}</button>
+              </div>
+            </div>
+            <div className="profile__row"><a className="profile__line" href="./privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></div>
+            <div className="profile__row"><button className="profile__line profile__line--bad" onClick={onDelete}>Excluir conta</button></div>
           </section>
         </div>
       </div>

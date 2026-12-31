@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 // base relativa: funciona no GitHub Pages (subpasta) e dentro do Capacitor
 export default defineConfig({
   base: './',
+  // A política de privacidade é uma página à parte: abre sem conta e tem endereço próprio
+  build: { rolldownOptions: { input: { app: 'index.html', privacidade: 'privacidade.html' } } },
   plugins: [
     react(),
     VitePWA({
