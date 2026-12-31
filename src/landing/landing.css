@@ -48,78 +48,71 @@ img, svg, canvas, video { max-width: none; }
 /* ---------- 1 · Abertura ---------- */
 .lp-hero__stage { --mx: 0; --my: 0; height: 100svh; min-height: 560px; overflow: clip; background: var(--bg); }
 .lp--still .lp-hero__stage { --sc-p: 0; position: relative; }
-.lp-plane { position: absolute; inset: -5%; will-change: transform; }
-.lp-plane img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* A pintura é uma caixa de proporção fixa que cobre o palco: as três camadas
+   ficam sempre registradas entre si, qualquer que seja o tamanho da tela. */
+.lp-scene { --ox: 50%; --oy: 54%; position: absolute; left: 50%; top: 0; width: max(100vw, 177.78svh); aspect-ratio: 16 / 9; translate: -50% -13%; }
+.lp-plane { position: absolute; inset: 0; transform-origin: var(--ox) var(--oy); will-change: transform; }
+.lp-plane picture { display: contents; }
+.lp-plane img { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Cada plano tem a sua taxa: é a diferença entre elas que o olho lê como distância. */
-.lp-plane--sky { transform: translate3d(calc(var(--mx) * -8px), calc(var(--sc-p) * -2vh + var(--my) * -5px), 0) scale(calc(1 + var(--sc-p) * 0.05)); }
-.lp-plane--far, .lp-plane--mid { inset: -5% -5% 12%; }
-.lp-plane--far { transform-origin: 50% 70%; transform: translate3d(calc(var(--mx) * -16px), calc(var(--sc-p) * 1vh + var(--my) * -8px), 0) scale(calc(1 + var(--sc-p) * 0.14)); }
-.lp-plane--mid { transform-origin: 50% 70%; transform: translate3d(calc(var(--mx) * -34px), calc(var(--sc-p) * 9vh + var(--my) * -14px), 0) scale(calc(1 + var(--sc-p) * 0.5)); }
-.lp-plane--far img, .lp-plane--mid img { object-position: 50% 100%; }
-/* Profundidade de campo: o fundo entra em foco enquanto o plano próximo sai. */
-.lp-plane--far .is-soft { filter: blur(3px); opacity: calc(1 - var(--sc-p) * 2.4); }
-.lp-plane--far .is-sharp { opacity: 0.92; }
-.lp-plane--mid .is-soft { filter: blur(7px); opacity: calc((var(--sc-p) - 0.42) * 2.6); }
-.lp-plane--fgl, .lp-plane--fgr { inset: auto; width: max(64vw, 520px); aspect-ratio: 1.6; filter: blur(6px); }
-.lp-plane--fgl img, .lp-plane--fgr img { object-fit: contain; }
-.lp-plane--fgl { left: -4vw; top: -13%; transform: translate3d(calc(var(--sc-p) * -62vw + var(--mx) * -56px), calc(var(--sc-p) * -8vh + var(--my) * -24px), 0) scale(calc(1 + var(--sc-p) * 0.7)); }
-.lp-plane--fgr { right: -10vw; bottom: -38%; transform: translate3d(calc(var(--sc-p) * 62vw + var(--mx) * -56px), calc(var(--sc-p) * 10vh + var(--my) * -24px), 0) scale(calc(1 + var(--sc-p) * 0.7)); }
+.lp-plane--sky { transform: translate3d(calc(var(--mx) * -6px), calc(var(--my) * -4px), 0) scale(calc(1.03 + var(--sc-p) * 0.05)); }
+.lp-plane--city { transform: translate3d(calc(var(--mx) * -18px), calc(var(--my) * -9px), 0) scale(calc(1.02 + var(--sc-p) * 0.24)); }
+.lp-plane--fg { transform: translate3d(calc(var(--mx) * -46px), calc(var(--sc-p) * 9% + var(--my) * -20px), 0) scale(calc(1.04 + var(--sc-p) * 0.95)); }
+/* Profundidade de campo: a cidade entra em foco enquanto o primeiro plano sai. */
+.lp-plane .is-soft { will-change: opacity; }
+.lp-plane--city .is-soft { filter: blur(3px); opacity: calc(0.7 - var(--sc-p) * 3); }
+.lp-plane--fg .is-soft { filter: blur(12px); opacity: calc((var(--sc-p) - 0.08) * 3.2); }
+.lp-plane--fg .is-sharp { opacity: calc(1.5 - var(--sc-p) * 3.4); }
+.lp-plane--fg { opacity: calc(2.6 - var(--sc-p) * 2.3); }
 .lp-mist {
-  position: absolute; inset: 30% -30% 8%;
+  position: absolute; inset: 44% -20% 0;
   background:
-    radial-gradient(42% 30% at 30% 62%, rgba(127, 233, 255, 0.13), transparent 70%),
-    radial-gradient(46% 34% at 72% 48%, rgba(255, 122, 184, 0.12), transparent 70%),
-    radial-gradient(60% 26% at 50% 86%, rgba(169, 164, 186, 0.16), transparent 72%);
+    radial-gradient(40% 34% at 30% 40%, rgba(127, 233, 255, 0.1), transparent 70%),
+    radial-gradient(44% 36% at 72% 36%, rgba(255, 122, 184, 0.1), transparent 70%),
+    radial-gradient(60% 40% at 50% 70%, rgba(169, 164, 186, 0.14), transparent 72%);
   animation: lp-mist 36s ease-in-out infinite alternate;
 }
-@keyframes lp-mist { to { transform: translate3d(7%, -2%, 0); } }
+@keyframes lp-mist { to { transform: translate3d(6%, -3%, 0); } }
 /* A centelha sobre a ponte: o ponto onde os dois lados se encontram. */
-.lp-spark {
-  position: absolute; left: 50%; top: 52%; width: 20px; height: 20px; margin: -10px;
-  transform: translate3d(calc(var(--mx) * -30px), calc(var(--sc-p) * -3vh + var(--my) * -12px), 0) scale(calc(1 + var(--sc-p) * 0.9));
-}
-.lp-spark::before { content: ''; position: absolute; inset: -46px; background: radial-gradient(closest-side, rgba(255, 241, 201, 0.5), rgba(255, 241, 201, 0)); animation: lp-twinkle 3.2s ease-in-out infinite; }
+.lp-spark { position: absolute; left: 49.8%; top: 50.8%; width: 18px; height: 18px; margin: -9px; }
+.lp-spark::before { content: ''; position: absolute; inset: -40px; background: radial-gradient(closest-side, rgba(255, 241, 201, 0.55), rgba(255, 241, 201, 0)); animation: lp-twinkle 3.2s ease-in-out infinite; }
 .lp-spark::after { content: ''; position: absolute; inset: 0; background: #fff1c9; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
 @keyframes lp-twinkle { 50% { opacity: 0.45; transform: scale(0.86); } }
 .lp-embers { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-/* Sombra só onde o texto fica, e o chão da cena se desfaz na página. */
-.lp-hero__floor {
-  position: absolute; inset: 0; pointer-events: none;
-  background:
-    linear-gradient(transparent 30%, rgba(11, 10, 20, 0.9) 50%, var(--bg) 60%);
-}
+/* Sombra só onde o texto fica; ela cede quando o texto sai e a câmera avança. */
+.lp-hero__scrim { position: absolute; inset: 0; pointer-events: none; opacity: calc(1 - var(--sc-p) * 1.5); background: linear-gradient(transparent 40%, rgba(11, 10, 20, 0.5) 60%, rgba(11, 10, 20, 0.72) 100%); }
+.lp--still .lp-hero__scrim { opacity: 1; }
+/* O chão da cena se desfaz na página. */
+.lp-hero__floor { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(transparent 60%, var(--bg) 86%); }
 .lp-hero__copy { position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(26px + var(--safe-b)); display: grid; gap: 14px; justify-items: start; z-index: 20; }
-.lp-hero__copy h1 { font: 700 clamp(2.7rem, 1.2rem + 7.4vw, 6.2rem)/0.98 var(--display); letter-spacing: 0.015em; text-transform: uppercase; max-width: 12.5em; }
-.lp-hero__copy .lp-lede { color: var(--text); opacity: 0.86; }
+.lp-hero__copy h1 { font: 700 clamp(2.3rem, 11.4vw, 3.1rem)/0.98 var(--display); letter-spacing: 0.015em; text-transform: uppercase; max-width: 11.5em; text-shadow: 0 2px 24px rgba(11, 10, 20, 0.6); }
+.lp-hero__copy .lp-lede { color: var(--text); opacity: 0.9; text-shadow: 0 1px 12px rgba(11, 10, 20, 0.8); }
 .lp-hero__copy .lp-cta { margin-top: 8px; }
 .lp-hero__beat {
-  position: absolute; left: var(--gutter); right: var(--gutter); bottom: 16vh; z-index: 20;
+  position: absolute; left: var(--gutter); right: var(--gutter); bottom: 12vh; z-index: 20;
   font: 700 clamp(2rem, 1.2rem + 4vw, 4.2rem)/1.04 var(--display); letter-spacing: 0.02em; text-transform: uppercase; max-width: 15em; text-wrap: balance;
+  text-shadow: 0 2px 28px rgba(11, 10, 20, 0.95), 0 0 80px rgba(11, 10, 20, 0.8);
 }
 .lp .sc-split--line { padding-top: 0.16em; margin-top: -0.16em; padding-bottom: 0.2em; margin-bottom: -0.2em; }
 /* Entrada única: a cena assenta enquanto a página abre. */
-.lp-plane--far img.is-sharp { animation: lp-settle 1.5s var(--ease) both; }
-.lp-plane--mid img.is-sharp { animation: lp-settle 1.7s var(--ease) 0.08s both; }
-.lp-plane--fgl img { animation: lp-sweep-l 1.6s var(--ease) 0.1s both; }
-.lp-plane--fgr img { animation: lp-sweep-r 1.6s var(--ease) 0.1s both; }
-@keyframes lp-settle { from { opacity: 0; transform: translate3d(0, 4%, 0) scale(1.05); } }
-@keyframes lp-sweep-l { from { opacity: 0; transform: translate3d(-28%, 10%, 0); } }
-@keyframes lp-sweep-r { from { opacity: 0; transform: translate3d(28%, -10%, 0); } }
+.lp-scene { animation: lp-settle 1.8s var(--ease) both; }
+@keyframes lp-settle { from { opacity: 0; scale: 1.06; } }
 
 @media (min-width: 900px) {
-  .lp-hero__floor { background: linear-gradient(90deg, rgba(11, 10, 20, 0.86), rgba(11, 10, 20, 0.55) 34%, transparent 58%), linear-gradient(transparent 66%, var(--bg) 90%); }
-  .lp-hero__copy { bottom: 9vh; right: auto; gap: 18px; }
-  .lp-hero__beat { bottom: 22vh; }
-  .lp-spark { top: 55%; }
+  .lp-hero__scrim { background: linear-gradient(90deg, rgba(11, 10, 20, 0.78), rgba(11, 10, 20, 0.42) 34%, transparent 56%); mask-image: linear-gradient(transparent 26%, #000 58%); }
+  .lp-hero__copy { bottom: 8vh; right: auto; gap: 18px; }
+  .lp-hero__copy h1 { font-size: clamp(3.2rem, 1.4rem + 4.4vw, 5.4rem); }
+  .lp-hero__beat { bottom: 12vh; }
+}
+/* Telas em pé recebem a pintura vertical, recomposta: as duas cidades cabem inteiras. */
+@media (max-aspect-ratio: 1/1) {
+  .lp-scene { --oy: 45%; width: max(100vw, 56.25svh); aspect-ratio: 9 / 16; translate: -50% -3%; }
+  .lp-spark { left: 50%; top: 47.3%; }
+  .lp-mist { inset: 48% -20% 20%; }
+  .lp-plane--fg { transform: translate3d(0, calc(var(--sc-p) * 5%), 0) scale(calc(1.03 + var(--sc-p) * 0.6)); }
+  .lp-hero__floor { background: linear-gradient(transparent 80%, var(--bg) 99%); }
 }
 @media (max-width: 899px) {
-  /* No celular a cena é recomposta: pinceladas menores e fora do caminho do texto. */
-  .lp-plane--fgl, .lp-plane--fgr { width: 130vw; filter: blur(4px); }
-  .lp-plane--fgl { left: -3vw; top: 10%; }
-  .lp-plane--fgr { right: auto; left: 3vw; bottom: auto; top: 34%; }
-  .lp-plane--far, .lp-plane--mid { inset: -5% -5% 46%; transform-origin: 50% 80%; }
-  .lp-spark { top: 35.5%; }
-  .lp-hero__copy h1 { font-size: clamp(2.3rem, 11.4vw, 3.1rem); }
   .lp-cta .btn { padding: 14px 22px; font-size: 16px; }
 }
 
@@ -225,9 +218,34 @@ img, svg, canvas, video { max-width: none; }
 .lp-close__copy .lp-cta { justify-content: center; margin-top: 10px; }
 .lp-foot { position: absolute; inset: auto var(--gutter) calc(18px + var(--safe-b)); margin: 0 auto; font-size: 11.5px; color: var(--muted); max-width: 60ch; }
 
+/* Telas baixas (celular deitado): nada pode ficar preso abaixo da dobra de um palco fixo. */
+@media (max-height: 560px) {
+  .lp-hero__stage, .lp-close__stage { min-height: 0; }
+  .lp-hero__copy { gap: 8px; bottom: calc(14px + var(--safe-b)); }
+  .lp-hero__copy h1 { font-size: clamp(1.7rem, 10svh, 2.6rem); max-width: 16em; }
+  .lp-hero__copy .lp-lede, .lp-close__copy .lp-lede, .lp-draft__copy .eyebrow { display: none; }
+  .lp-hero__copy .lp-cta, .lp-close__copy .lp-cta { margin-top: 2px; }
+  .lp-cta .btn { padding: 10px 18px; font-size: 14px; }
+  .lp-hero__beat { bottom: 8vh; font-size: clamp(1.4rem, 9svh, 2.2rem); }
+  .lp-draft__grid { grid-template-columns: 1fr minmax(300px, 380px); align-items: center; gap: 24px; padding-top: 44px; padding-bottom: 6px; }
+  .lp-draft h2 { font-size: clamp(1.2rem, 7svh, 1.8rem); }
+  .lp-panel { padding: 10px 12px; gap: 6px; }
+  .lp-panel .slot { height: 40px; }
+  .lp-panel .slot__name { display: none; }
+  .lp-rank .pick { height: 46px; padding-block: 2px; }
+  .lp-rank .pick img { width: 34px; height: 34px; }
+  .lp-card { min-height: 0; padding: 14px; gap: 10px; }
+  .lp-card p.muted { display: none; }
+  .lp-mark { width: min(30vw, 34svh); }
+  .lp-close__stage { grid-template-columns: auto auto; justify-content: center; align-items: center; text-align: left; padding-top: 44px; padding-bottom: 40px; }
+  .lp-close__copy { justify-items: start; }
+  .lp-close h2 { font-size: clamp(1.4rem, 9svh, 2.2rem); }
+  .lp-foot { text-align: center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lp-plane, .lp-spark { transform: none !important; }
-  .lp-plane img, .lp-spark::before, .lp-mist, .lp-lock img, .lp-rank .pick__score { animation: none !important; }
+  .lp-plane { transform: none !important; opacity: 1 !important; }
+  .lp-scene, .lp-spark::before, .lp-mist, .lp-lock img, .lp-rank .pick__score { animation: none !important; }
   .lp-rank .pick, .lp-scribble { transition: none; }
   .lp-embers { display: none; }
 }

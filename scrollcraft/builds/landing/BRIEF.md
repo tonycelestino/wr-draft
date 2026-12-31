@@ -36,8 +36,9 @@ encanto ("ele pensa de verdade") → confiança (ficha e fontes) → resolução
 
 ## Atos
 
-1. **Abertura**, pin 2. Cena em cinco planos com taxas diferentes; a câmera avança até a
-   ponte entre os dois lados da cidade, o fundo entra em foco e o plano próximo sai.
+1. **Abertura**, pin 2. Pintura em três camadas (céu, cidades e ponte, primeiro plano) mais
+   névoa, centelha e brasas, cada uma com a sua taxa; a câmera avança até a ponte entre os
+   dois lados da cidade, a cidade entra em foco e o primeiro plano desfoca e sai de quadro.
    Título cinético que recebe o visitante; segunda fala no meio do avanço.
 2. **Como funciona**, flow com entrada escalonada. Três afirmações simples, sem números.
 3. **O relógio do draft**, pin 3.6 (pico e assinatura). O motor real (`recommend()`) roda
@@ -53,8 +54,12 @@ encanto ("ele pensa de verdade") → confiança (ficha e fontes) → resolução
 ## Regras que valem aqui
 
 - Nenhum número inventado: tudo vem do `meta.json` carregado na hora.
-- Nenhuma arte da Riot no hero; a cena é original (hoje em SVG gerado por
-  `art.mjs`; pode ser trocada por camadas pintadas).
-- Celular é composto à parte (planos reposicionados, texto embaixo, painel em coluna).
+- Nenhuma arte da Riot no hero. A cena é uma pintura original gerada por IA na conta
+  Higgsfield do Tony (placa-mãe no Muse Image 2.0; recomposição vertical e recorte das
+  camadas no Nano Banana 3) e está em `src/landing/art/hero/`: céu, cidades com a ponte e
+  primeiro plano, em versão deitada (`d-*`, 1920x1080) e em pé (`m-*`, 1080x1920).
+  As duas pinceladas do fecho são SVG gerados por `art.mjs`.
+- Celular é composto à parte (pintura vertical própria, texto embaixo, painel em coluna);
+  telas baixas (celular deitado) têm um arranjo compacto.
 - Movimento reduzido: nada fixa, nada depende da rolagem, a demonstração mostra o estado final.
 - O motor (`src/landing/engine/scrollcraft.{js,css}`) é cópia sem edição do scroll-craft 0.3.1.

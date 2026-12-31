@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { appUrl, supabase } from './supabase';
+import { appUrl, providerEnabled, supabase } from './supabase';
 import { useAuth } from './AuthProvider';
 import './auth.css';
 
@@ -107,6 +107,10 @@ export function AuthScreen({ mode, onMode, onBack }: Props) {
     if (!supabase) return setError('As contas ainda não foram configuradas neste ambiente.');
     setBusy(true);
     setError('');
+    if (!(await providerEnabled('google'))) {
+      setBusy(false);
+      return setError('O login com Google ainda não foi ativado. Por enquanto, use e-mail e senha.');
+    }
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: appUrl() } });
     if (error) {
       setError(explain(error));

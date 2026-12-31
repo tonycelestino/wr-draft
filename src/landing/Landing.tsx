@@ -5,11 +5,12 @@ import { LaneIcon } from '../components/Icons';
 import { buildDemo, type Demo } from './demo';
 import './engine/scrollcraft.js';
 import './landing.css';
-import sky from './art/sky.svg';
-import far from './art/far.svg';
-import mid from './art/mid.svg';
-import fgLeft from './art/fg-left.svg';
-import fgRight from './art/fg-right.svg';
+import dSky from './art/hero/d-sky.webp';
+import dCity from './art/hero/d-city.webp';
+import dFg from './art/hero/d-fg.webp';
+import mSky from './art/hero/m-sky.webp';
+import mCity from './art/hero/m-city.webp';
+import mFg from './art/hero/m-fg.webp';
 import veeBlue from './art/vee-blue.svg';
 import veePink from './art/vee-pink.svg';
 
@@ -21,9 +22,18 @@ declare global {
 
 const STEPS = [0.1, 0.25, 0.4, 0.55, 0.7];
 const ROW = 68;
+const ROW_SHORT = 50;
 
 const Wordmark = () => (
   <span className="wordmark"><img src="./icons/logo.svg" alt="" /><span><b>WR</b>Draft</span></span>
+);
+
+/** Uma camada da pintura: versão deitada para telas largas, em pé para telas altas. */
+const Plate = ({ wide, tall, soft }: { wide: string; tall: string; soft?: boolean }) => (
+  <picture>
+    <source media="(max-aspect-ratio: 1/1)" srcSet={tall} />
+    <img className={soft ? 'is-soft' : 'is-sharp'} src={wide} alt="" decoding="async" />
+  </picture>
 );
 
 /** Brasas subindo entre os planos. Para sozinho fora da tela. */
@@ -92,6 +102,14 @@ function useStep(still: boolean) {
 }
 
 function DraftPanel({ meta, demo, step }: { meta: Meta; demo: Demo; step: number }) {
+  const [short, setShort] = useState(() => matchMedia('(max-height: 560px)').matches);
+  useEffect(() => {
+    const mq = matchMedia('(max-height: 560px)');
+    const on = () => setShort(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const row = short ? ROW_SHORT : ROW;
   const locked = Math.min(step, 5);
   const frame = demo.frames[locked];
   const place = new Map(frame.map((s, i) => [s.champ.id, { i, s }]));
@@ -110,13 +128,13 @@ function DraftPanel({ meta, demo, step }: { meta: Meta; demo: Demo; step: number
         ))}
       </div>
       <h3>Melhores picks</h3>
-      <div className="lp-rank" style={{ height: ROW * 3 }}>
+      <div className="lp-rank" style={{ height: row * 3 }}>
         {demo.pool.map((c) => {
           const at = place.get(c.id);
           const i = at && at.i < 3 ? at.i : 3;
           const why = at?.s.reasons.find((r) => r.kind === 'good') ?? at?.s.reasons[0];
           return (
-            <div key={c.id} className={`pick ${i === 0 ? 'pick--best' : ''}`} style={{ transform: `translate3d(0, ${i * ROW}px, 0)`, opacity: i < 3 ? 1 : 0 }} aria-hidden={i > 2}>
+            <div key={c.id} className={`pick ${i === 0 ? 'pick--best' : ''}`} style={{ transform: `translate3d(0, ${i * row}px, 0)`, opacity: i < 3 ? 1 : 0 }} aria-hidden={i > 2}>
               <span className="pick__rank">{Math.min(i + 1, 3)}</span>
               <img src={champIcon(meta, c)} alt="" />
               <span className="pick__body">
@@ -254,14 +272,21 @@ export function Landing() {
         {/* 1 · Abertura: cena em camadas, a câmera avança até a ponte */}
         <section className="lp-hero" {...act('pin', '2', '#0B0A14')}>
           <div className="lp-hero__stage" ref={stage} {...stageProp}>
-            <div className="lp-plane lp-plane--sky"><img src={sky} alt="" /></div>
-            <div className="lp-plane lp-plane--far"><img className="is-soft" src={far} alt="" /><img className="is-sharp" src={far} alt="" /></div>
-            <div className="lp-mist" />
-            <div className="lp-plane lp-plane--mid"><img className="is-sharp" src={mid} alt="" /><img className="is-soft" src={mid} alt="" /></div>
-            <div className="lp-spark" />
+            <div className="lp-scene">
+              <div className="lp-plane lp-plane--sky"><Plate wide={dSky} tall={mSky} /></div>
+              <div className="lp-plane lp-plane--city">
+                <Plate wide={dCity} tall={mCity} />
+                {!still && <Plate wide={dCity} tall={mCity} soft />}
+                <div className="lp-spark" />
+              </div>
+              <div className="lp-mist" />
+              <div className="lp-plane lp-plane--fg">
+                <Plate wide={dFg} tall={mFg} />
+                {!still && <Plate wide={dFg} tall={mFg} soft />}
+              </div>
+            </div>
             <canvas className="lp-embers" ref={embers} aria-hidden="true" />
-            <div className="lp-plane lp-plane--fgl"><img src={fgLeft} alt="" /></div>
-            <div className="lp-plane lp-plane--fgr"><img src={fgRight} alt="" /></div>
+            <div className="lp-hero__scrim" />
             <div className="lp-hero__floor" />
             <div className="lp-hero__copy">
               <p className="eyebrow" {...cue('0 0.4 0')}>Assistente de draft para Wild Rift</p>
