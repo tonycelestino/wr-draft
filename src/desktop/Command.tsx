@@ -13,6 +13,7 @@ import { weekOf, type Day } from '../history';
 import { LANE_IDS, mostBanned, topOf } from './insight';
 import { cycle, useKeys } from './keys';
 import { Bar, Face, Key, order, Panel, Span, TierBadge, useRows } from './parts';
+import { useArt } from '../art';
 
 /** Sala de comando: a rota desta partida, o pool dela e o estado do meta no elo, tudo numa tela. */
 const short = (date: string) => fmtDate(date).replace(/\.$/, '');
@@ -52,6 +53,7 @@ export function Command({ s, days, busy }: { s: Session; days: Day[]; busy: bool
   // A arte acompanha a rota: o principal dela ou, sem favoritos, o mais forte do meta
   const face = rows[0]?.champ ?? null;
   const art = face ? champSplash(face) : duelo;
+  const artRef = useArt(face?.id, art, 0.62, 0.32);
   const rankLabel = RANKS.find((r) => r.id === rank)!.label;
 
   const start = () => {
@@ -78,7 +80,7 @@ export function Command({ s, days, busy }: { s: Session; days: Day[]; busy: bool
   return (
     <div className="dk-view dk-command">
       <section className="dk-hero dk-panel" style={order(0)} onPointerMove={drift}>
-        <div className="dk-hero__art" key={art} style={{ backgroundImage: `url(${art})` }} />
+        <div className="dk-hero__art" key={art} ref={artRef} style={{ backgroundImage: `url(${art})` }} />
         <div className="dk-hero__body">
           <p className="eyebrow">Sala de comando · {rankLabel} · patch {meta.patch ?? '—'}</p>
           <h1>Qual rota agora?</h1>

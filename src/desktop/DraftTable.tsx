@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as KeyPress } from 'react';
-import { champIcon, champSplash, laneLabel, LANES } from '../data';
+import { champIcon, laneLabel, LANES } from '../data';
 import { assignLanes, draftScore, emptyDraft, rankPool, recommend, suggestPoolBans, SYNERGY_LABEL, THREAT_LABEL, type DraftScore, type PoolEntry, type Suggestion } from '../engine';
 import { IconBan, IconClose, IconPlus, IconSearch, LaneIcon } from '../components/Icons';
 import { FavBox } from '../components/Fav';
@@ -15,6 +15,7 @@ import type { Champion, DraftState, Lane } from '../types';
 import { defenseHint, duel, LANE_IDS, lean, profile, type Profile } from './insight';
 import { cycle, keyOf, shiftDigit, step, useKeys, vacated, type Place } from './keys';
 import { Face, Key, order, Panel, useMedia } from './parts';
+import { ChampArt } from '../components/ChampArt';
 
 export type PulseKind = 'ally' | 'enemy' | 'ban' | 'pick';
 type Side = 'allies' | 'enemies';
@@ -363,7 +364,7 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
     const [label, icon] = CLASS[c.tags[0]] ?? [c.tags[0] ?? '', 'lutador' as IconName];
     return (
       <div key={key} className={`dk-slot dk-slot--full ${over === key ? 'over' : ''}`} {...dropProps(key, { side, index })}>
-        <span className="dk-slot__art" style={{ backgroundImage: `url(${champSplash(c)})` }} />
+        <ChampArt className="dk-slot__art" champ={c} atX={side === 'enemies' ? 0.32 : 0.68} atY={0.4} />
         <button className="dk-slot__main" onClick={() => s.setOpen({ id: c.id, lane: (side === 'enemies' ? enemyLanes : allyLanes).get(c.id) })} aria-label={`${word} ${index + 1}: ${c.name}. Abrir ficha`}>
           <strong>{c.name}</strong>
           {label && <em><Icon name={icon} size={14} /> {label}</em>}
@@ -394,7 +395,7 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
         <div className="dk-slots">
           {mine ? (
             <div className={`dk-slot dk-slot--full dk-slot--me ${over === 'pick' ? 'over' : ''}`} {...dropProps('pick', { side: 'pick' })}>
-              <span className="dk-slot__art" style={{ backgroundImage: `url(${champSplash(mine)})` }} />
+              <ChampArt className="dk-slot__art" champ={mine} atX={0.68} atY={0.4} />
               <button className="dk-slot__main" onClick={() => s.setOpen({ id: mine.id, lane: draft.lane })} aria-label={`Você: ${mine.name}. Abrir ficha`}>
                 <strong>{mine.name}</strong>
                 <em><LaneIcon lane={draft.lane} size={14} /> Você · {laneLabel(draft.lane)}</em>

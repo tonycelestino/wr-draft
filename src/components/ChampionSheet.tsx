@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { labelPt, stylePt } from '../answers';
-import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
+import { assetIcon, champIcon, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
 import { linksFor, strongAgainst } from '../engine';
 import { series, useHistoryDays } from '../history';
 import { isFav } from '../pool/favorites';
@@ -9,6 +9,7 @@ import { Delta } from './Delta';
 import { FavBox, FavNote } from './Fav';
 import { IconClose, LaneIcon } from './Icons';
 import { Trend } from './Trend';
+import { ChampArt } from './ChampArt';
 
 interface Props {
   meta: Meta;
@@ -82,7 +83,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, pool, onRank, o
   return (
     <div className="sheet sheet--champ" role="dialog" aria-modal="true" aria-label={champ.name} ref={ref}>
       <div className="hero">
-        <div className="hero__art" style={{ backgroundImage: `url(${champSplash(champ)})` }} />
+        <ChampArt className="hero__art" champ={champ} atY={0.36} zoom={1.28} />
         <button className="icon hero__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
         <div className="hero__text">
           <h1>{champ.name}</h1>

@@ -37,7 +37,7 @@ Estilo de cinema pintado, inspirado em Arcane: fundo de fuligem, molduras de lat
 
 Os ícones da interface saem de uma biblioteca própria: os desenhos ficam em `src/icons/library.ts` (grade de 24, traço de 1,75, pontas retas) e o componente `<Icon name="vitoria" />` em `src/icons/Icon.tsx`. O traço segue a cor do texto; a luz do ícone (a faísca, uma gema ou um lado iluminado) segue `--icon-accent` ou a prop `accent`. Azul e magenta só entram como acento em ícones de aliado e inimigo.
 
-A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
+A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`). Cada ilustração é enquadrada pelo rosto do campeão (`src/art.ts`, lista `FOCUS`, marcada à mão). Campeão novo sem entrada ali usa o enquadramento padrão; se trocar a skin de um campeão, confira o ponto dele.
 
 ## Desktop
 
