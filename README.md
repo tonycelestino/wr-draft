@@ -194,7 +194,7 @@ A aba **Partidas** (no painel de tela grande, a sala `4`) guarda as partidas do 
 Há dois jeitos de importar, no botão **Importar prints**:
 
 - **Uma partida, com análise.** Quatro prints do fim do jogo: o placar e, em Stats, as telas Data (página General), Item e Graph (aba Gold). A página Gold de Data é opcional: com ela a análise sabe de onde veio o ouro de cada time (abates, tropas, monstros, torres). Em qualquer ordem; a leitura reconhece cada tela pelo conteúdo.
-- **Histórico de partidas.** Prints da lista de histórico do perfil. Cada print traz várias partidas com resultado, campeão, placar, ouro e data. Até 12 prints por vez, lidos de quatro em quatro.
+- **Histórico de partidas.** Prints da lista de histórico do perfil. Cada print traz várias partidas com resultado, campeão, placar, ouro e data. Até 12 prints por vez, lidos de quatro em quatro. O retrato da lista é pequeno: a leitura dá o nome mais parecido e marca os que são palpite, e a revisão pede para conferir esses antes de salvar.
 
 O caminho de uma partida:
 
@@ -215,7 +215,7 @@ O que fica guardado são números, rotas e ids de campeão. Não existe campo pa
 | Dar nome aos 10 campeões do placar | `claude-sonnet-5-6` | 9 de 10 nomeados e 1 em branco, igual em 2 rodadas; 6 a 8 s | US$ 0,012 |
 | Escrever a análise | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
 | **Uma partida inteira** | | soma das três chamadas, medidas em separado | **cerca de US$ 0,03** |
-| Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | 120 de 120 campos; campeão nomeado em metade das linhas num trio de prints e em todas no outro; 11 s | US$ 0,022 |
+| Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | números iguais aos da medição anterior nas 30 linhas de dois trios de prints; campeão nomeado nas 50 linhas de 10 prints, igual em 2 rodadas, com 1 nome errado (marcado como palpite); 12 a 15 s | US$ 0,025 |
 
 O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad): em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
 

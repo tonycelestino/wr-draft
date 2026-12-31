@@ -137,6 +137,7 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
   }, [rows]);
   const plan = useMemo(() => store.preview(listed), [store, listed]);
   const blank = rows.filter((r) => !r.champion).length;
+  const guessed = rows.filter((r) => r.unsure).length;
 
   const save = async () => {
     setFailure(null);
@@ -316,6 +317,12 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
                 {plan.update.length ? `, ${plan.update.length} ${plan.update.length === 1 ? 'completa' : 'completam'} partida já detalhada` : ''}
                 {plan.repeated ? `, ${plan.repeated} já no arquivo ou repetida${plan.repeated > 1 ? 's' : ''}` : ''}. Toque em um retrato para trocar o campeão.
               </p>
+              {guessed > 0 && (
+                <p className="notice mt-warn">
+                  {guessed === 1 ? 'Em uma partida o campeão é um palpite da leitura' : `Em ${guessed} partidas o campeão é um palpite da leitura`}: confira {guessed === 1 ? 'o retrato marcado' : 'os retratos marcados'} com “?” e toque para trocar.{' '}
+                  <button className="link" onClick={() => setRows(rows.map((r) => (r.unsure ? { ...r, unsure: false } : r)))}>Estão certos</button>
+                </p>
+              )}
               {filled && blank > 0 && (
                 <p className="mt-small">
                   <button className="link" onClick={() => { setRows(rows.map((r) => (r.champion ? r : { ...r, champion: filled }))); setFilled(null); }}>
@@ -326,7 +333,7 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
               <ul className="mt-list mt-list--review">
                 {rows.map((r, i) => (
                   <li key={i} className={`mt-row mt-row--${r.result}`}>
-                    <button className="mt-review__face" onClick={() => setPicking(i)} aria-label={`Partida ${i + 1}: ${r.champion ? meta.champions[r.champion]?.name : 'campeão não reconhecido'}. Trocar`}>
+                    <button className={`mt-review__face${r.unsure ? ' mt-review__face--guess' : ''}`} onClick={() => setPicking(i)} aria-label={`Partida ${i + 1}: ${r.champion ? `${meta.champions[r.champion]?.name}${r.unsure ? ', palpite' : ''}` : 'campeão não reconhecido'}. Trocar`}>
                       <Face meta={meta} id={r.champion} />
                     </button>
                     <span className="mt-row__main">
@@ -356,7 +363,9 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
             if (mode === 'detail') patch(picking, { champion: id });
             else {
               setFilled(rows[picking].champion ? null : id);
-              setRows(rows.map((r, i) => (i === picking ? { ...r, champion: id } : r)));
+              // Corrigir um palpite corrige as outras linhas com o mesmo palpite: são o mesmo retrato
+              const guess = rows[picking].unsure ? rows[picking].champion : null;
+              setRows(rows.map((r, i) => (i === picking || (guess && r.unsure && r.champion === guess) ? { ...r, champion: id, unsure: false } : r)));
             }
             setPicking(null);
           }}

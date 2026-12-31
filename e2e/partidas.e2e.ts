@@ -24,7 +24,7 @@ const IDS = NAMES.map((n) => Object.values(meta.champions).find((c) => c.name ==
 const ANALYSIS = 'Observações:\n1. Você morreu 5 vezes e Amumu terminou com 9 assistências.\n2. A vantagem caiu de -3,2 para -10,9 mil entre os minutos 12 e 15.\n3. O inimigo fez 11700 de ouro em torres contra 2100 do seu time.\n\nAções para a próxima partida:\n1. Defenda a torre do meio antes do minuto 12.\n2. Termine o terceiro item antes de lutar.';
 const LIST = [
   { champion: 'MasterYi', result: 'loss', kills: 3, deaths: 5, assists: 1, gold: 11000, badge: null, date: '12/28/2026', time: '21:14' },
-  { champion: 'MasterYi', result: 'win', kills: 9, deaths: 2, assists: 4, gold: 12800, badge: 'mvp', date: '12/28/2026', time: '20:40' },
+  { champion: 'MasterYi', unsure: true, result: 'win', kills: 9, deaths: 2, assists: 4, gold: 12800, badge: 'mvp', date: '12/28/2026', time: '20:40' },
   { champion: null, result: 'win', kills: 4, deaths: 3, assists: 10, gold: 9900, badge: null, date: '12/27/2026', time: '19:02' },
 ];
 // Um PNG de 1x1: a leitura é simulada, a imagem só precisa abrir no navegador
@@ -151,6 +151,11 @@ test.describe('no celular', () => {
     await page.getByRole('button', { name: 'Ler os 2 prints' }).click();
     const dialog = page.getByRole('dialog', { name: 'Histórico de partidas' });
     await expect(dialog.getByText('3 partidas lidas: 2 novas, 1 completa partida já detalhada')).toBeVisible();
+    // Um nome veio como palpite: a revisão marca a linha até a pessoa conferir
+    await expect(dialog.getByText('Em uma partida o campeão é um palpite da leitura')).toBeVisible();
+    await expect(dialog.locator('.mt-review__face--guess')).toHaveCount(1);
+    await dialog.getByRole('button', { name: 'Estão certos' }).click();
+    await expect(dialog.locator('.mt-review__face--guess')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Salvar 3 partidas' }).click();
 
     await expect(page.locator('.mt-row')).toHaveCount(3);

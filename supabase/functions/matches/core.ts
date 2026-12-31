@@ -90,6 +90,8 @@ export interface MatchData {
 /** Uma linha da lista de histórico do jogo. */
 export interface ListRow {
   champion: string | null;
+  /** O nome do campeão é um palpite da leitura: a revisão pede para conferir. */
+  unsure?: boolean;
   result: Result;
   kills: number;
   deaths: number;
@@ -247,6 +249,8 @@ export function toMatch(raw: unknown, meta: MetaLite): MatchData | null {
 /** As linhas de um print da lista de histórico. Linha sem placar legível é descartada. */
 export function toRows(raw: unknown, meta: MetaLite): ListRow[] {
   const out: ListRow[] = [];
+  /** O número do retrato de cada linha, segundo o modelo: linhas com o mesmo retrato têm o mesmo número. */
+  const groups: (number | null)[] = [];
   for (const row of list(obj(raw).rows).slice(0, 80)) {
     const p = obj(row);
     const res = result(p.r ?? p.result);
@@ -257,8 +261,24 @@ export function toRows(raw: unknown, meta: MetaLite): ListRow[] {
     if (!res || kills === null || deaths === null || assists === null || gold === null) continue;
     const date = typeof p.date === 'string' && /^\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}$/.test(p.date.trim()) ? p.date.trim() : null;
     const time = typeof p.time === 'string' && /^\d{1,2}:\d{2}$/.test(p.time.trim()) ? p.time.trim() : null;
-    out.push({ champion: championId(p.c ?? p.champion, meta), result: res, kills, deaths, assists, gold, badge: badge(p.b ?? p.badge), date, time });
+    const champion = championId(p.c ?? p.champion, meta);
+    out.push({ champion, ...(champion && p.u === true ? { unsure: true } : {}), result: res, kills, deaths, assists, gold, badge: badge(p.b ?? p.badge), date, time });
+    groups.push(int(p.p, 1, 80));
   }
+  // O mesmo retrato às vezes sai com nome numa linha e em branco na outra: o grupo que só tem um nome empresta esse nome às linhas em branco
+  const named = new Map<number, Set<string>>();
+  out.forEach((r, i) => {
+    const g = groups[i];
+    if (g !== null && r.champion) named.set(g, (named.get(g) ?? new Set()).add(r.champion));
+  });
+  out.forEach((r, i) => {
+    const g = groups[i];
+    const ids = g === null ? undefined : named.get(g);
+    if (!r.champion && ids?.size === 1) {
+      r.champion = [...ids][0];
+      r.unsure = true;
+    }
+  });
   return out;
 }
 
@@ -444,12 +464,14 @@ export function listPrompt(meta: MetaLite): string {
   return [
     'These are screenshots of the match history list of League of Legends: Wild Rift. Each row is one match of the same player: a champion portrait, VICTORY, DEFEAT or REMAKE, sometimes an MVP or SVP badge next to the result, K/D/A, gold, and the date and time.',
     'Return every row of every image, images in the order given, rows top to bottom. Skip a row that is cut off.',
-    'For "c", name the champion in the portrait exactly as written in this list, or null when you are not sure: ' + names(meta) + '.',
+    'For "c", name the champion in the portrait exactly as written in this list: ' + names(meta) + '. The portrait is a small round crop of the champion\'s splash art, so give the closest match; use null only when no champion in the list resembles it.',
+    '"u" is true when the name is a guess you would not bet on, otherwise false.',
+    '"p" is a number for the portrait picture: rows that show the same portrait get the same number, in every image; a different portrait gets a new number. Compare the portraits with each other before naming them: the same portrait always gets the same champion.',
     '"b" is "mvp" or "svp" only when those letters are written on the row; any other icon is null.',
     'Copy numbers exactly as shown, without thousands separators. Copy the date exactly as written (do not reorder day and month).',
     '',
     'Return ONLY this JSON, no markdown:',
-    '{"rows":[{"c":"champion|null","r":"win|loss|remake","k":int,"d":int,"a":int,"g":gold,"b":"mvp|svp|null","date":"as written","time":"HH:MM"}]}',
+    '{"rows":[{"p":int,"c":"champion|null","u":true|false,"r":"win|loss|remake","k":int,"d":int,"a":int,"g":gold,"b":"mvp|svp|null","date":"as written","time":"HH:MM"}]}',
   ].join('\n');
 }
 
