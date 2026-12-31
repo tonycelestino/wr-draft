@@ -158,7 +158,7 @@ export default function Desktop({ s }: { s: Session }) {
       )}
 
       {s.open && meta.champions[s.open.id] && (
-        <Dossier meta={meta} rank={rank} champ={meta.champions[s.open.id]} lane={s.open.lane} days={days} onRank={s.setRank} onClose={() => s.setOpen(null)} onOpen={(id) => s.setOpen({ id })} />
+        <Dossier meta={meta} rank={rank} champ={meta.champions[s.open.id]} lane={s.open.lane} pool={s.store.pool} days={days} onRank={s.setRank} onClose={() => s.setOpen(null)} onOpen={(id) => s.setOpen({ id })} />
       )}
     </div>
   );

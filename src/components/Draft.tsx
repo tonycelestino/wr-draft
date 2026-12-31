@@ -266,8 +266,8 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
         </div>
       )}
 
-      {target && target.side === 'any' && <Picker meta={meta} rank={rank} title="Registrar pick ou ban" taken={taken} onPlace={assign} free={free} onClose={() => setTarget(null)} />}
-      {target && target.side !== 'any' && <Picker meta={meta} rank={rank} title={target.side === 'bans' ? 'Banir campeão' : target.side === 'allies' ? 'Pick aliado' : 'Pick inimigo'} taken={taken} onPick={place} onClose={() => setTarget(null)} />}
+      {target && target.side === 'any' && <Picker meta={meta} rank={rank} title="Registrar pick ou ban" taken={taken} favorites={favorites} onPlace={assign} free={free} onClose={() => setTarget(null)} />}
+      {target && target.side !== 'any' && <Picker meta={meta} rank={rank} title={target.side === 'bans' ? 'Banir campeão' : target.side === 'allies' ? 'Pick aliado' : 'Pick inimigo'} taken={taken} favorites={favorites} onPick={place} onClose={() => setTarget(null)} />}
     </>
   );
 }

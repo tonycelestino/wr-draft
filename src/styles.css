@@ -684,3 +684,22 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .quota--out { color: var(--bad); }
 .plan__body .quota { text-align: left; margin-top: 0; }
 .board--empty .note { margin: 0; }
+
+/* ---------- Favorito: a fita no canto do retrato ---------- */
+.favbox { position: relative; flex: none; display: inline-grid; font-style: normal; line-height: 0; }
+.favmark {
+  position: absolute; top: -2px; right: 3px; z-index: 1; width: clamp(9px, 27%, 16px); height: auto; overflow: visible;
+  fill: var(--gold-hi); stroke: var(--bg); stroke-width: 1.4; paint-order: stroke; pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+.favmark__spark { fill: var(--bg); stroke: none; }
+/* nas grades o retrato ocupa a largura do botão, e a moldura da fita acompanha */
+.grid .favbox, .dk-tile__main .favbox { display: block; width: 100%; }
+.grid button:disabled .favmark, .dk-tile__main:disabled .favmark { opacity: 0.45; }
+/* na ficha: "seu favorito em tal rota" */
+.favnote { display: flex; align-items: center; gap: 7px; font: 600 12px/1.2 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-hi); }
+/* holofote da tier list: os favoritos da rota sobem e os outros recuam */
+.spot { display: flex; align-items: center; gap: 6px; min-height: 32px; margin: -4px 0; padding: 0 10px; border: 1px solid var(--line); background: var(--panel); font: 600 12px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.spot.on { color: var(--gold-hi); border-color: var(--gold); background: #2a2530; }
+.row { transition: opacity 0.25s; }
+.table--spot .row:not(.is-fav) { opacity: 0.32; }
