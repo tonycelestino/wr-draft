@@ -9,7 +9,7 @@ import { isFav } from '../pool/favorites';
 import type { Session } from '../session';
 import type { Lane } from '../types';
 import { metaShift, type Mover } from '../shift';
-import { weekOf, type Day } from './history';
+import { weekOf, type Day } from '../history';
 import { LANE_IDS, mostBanned, topOf } from './insight';
 import { Bar, Face, order, Panel, Span, TierBadge, useRows } from './parts';
 
@@ -105,7 +105,7 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
         title={ids.length ? `Seu pool · ${laneLabel(lane)}` : `Melhores picks · ${laneLabel(lane)}`}
         aside={offline
           ? <button className="link" onClick={store.retry}>Tentar de novo</button>
-          : <button className="link" onClick={() => s.setEditing(true)}>{mine.length ? 'Editar favoritos' : 'Escolher favoritos'}</button>}
+          : <button className="link" onClick={() => s.setEditing(lane)}>{ids.length ? 'Editar favoritos' : 'Escolher favoritos'}</button>}
       >
         {offline && <p className="notice">Não deu para carregar seus favoritos. Estes são os mais fortes do meta.</p>}
         {!ids.length && !offline && <p className="muted note">Você não tem favoritos em {laneLabel(lane)}. Estes são os mais fortes do meta.</p>}

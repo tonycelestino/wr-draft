@@ -7,7 +7,7 @@ import { FavBox, FavNote } from '../components/Fav';
 import { IconClose, LaneIcon } from '../components/Icons';
 import { isFav } from '../pool/favorites';
 import type { Champion, Lane, Link, Meta, Pool, Rank } from '../types';
-import { series, type Day } from './history';
+import { series, type Day } from '../history';
 import { Spark, TierBadge, WinBar } from './parts';
 
 interface Props {

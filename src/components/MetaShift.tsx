@@ -41,7 +41,14 @@ export function MetaShift({ meta, rank, pool, onOpen }: { meta: Meta; rank: Rank
   }, [meta.statsDate]);
 
   const shift = useMemo(() => metaShift(meta, rank, span === 'week' ? week : null), [meta, rank, span, week]);
-  if (!shift) return null;
+  if (!shift) {
+    return (
+      <section className="block shift" aria-label="O que mudou no meta">
+        <div className="block__head"><h2>O que mudou</h2></div>
+        <p className="muted note">Ainda não há um dia anterior para comparar. As mudanças aparecem a partir do segundo dia de dados.</p>
+      </section>
+    );
+  }
   const rows: Mover[] = shift[tab];
 
   return (

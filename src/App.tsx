@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { cachedMeta, fetchMeta, fmtDate, RANKS } from './data';
-import type { DraftState, Meta, Rank } from './types';
+import type { DraftState, Lane, Meta, Rank } from './types';
 import { emptyDraft } from './engine';
 import { usePool } from './pool/usePool';
 import { PoolSetup } from './components/PoolSetup';
@@ -62,7 +62,7 @@ export function App() {
   const [menu, setMenu] = useState(false);
   const { account, signOut } = useAuth();
   const store = usePool(account?.id ?? null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<Lane | boolean>(false);
   const [strategy, setStrategy] = useState(false);
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
 
@@ -141,7 +141,7 @@ export function App() {
             meta={meta} rank={prefs.rank} pool={store.pool} lane={draft.lane} ongoing={ongoing} offline={store.status === 'offline'}
             onStart={(lane) => { setDraft(emptyDraft(lane)); go('draft'); }}
             onResume={() => go('draft')}
-            onEdit={() => setEditing(true)}
+            onEdit={setEditing}
             onRetry={store.retry}
             onOpen={(id, lane) => setOpen({ id, lane })}
           />
@@ -150,7 +150,7 @@ export function App() {
             meta={meta} rank={prefs.rank} draft={draft} setDraft={setDraft} favorites={store.pool[draft.lane] ?? NONE}
             onReset={() => setDraft(emptyDraft(draft.lane))}
             onOpen={(id, lane) => setOpen({ id, lane })}
-            onEditPool={() => setEditing(true)}
+            onEditPool={() => setEditing(draft.lane)}
             onStrategy={() => setStrategy(true)}
           />
         ) : (
@@ -179,7 +179,7 @@ export function App() {
       )}
 
       {(first || editing) && (
-        <PoolSetup meta={meta} rank={prefs.rank} initial={store.pool} first={first} name={account?.name} onSave={store.save} onClose={() => setEditing(false)} />
+        <PoolSetup meta={meta} rank={prefs.rank} initial={store.pool} first={first} name={account?.name} focus={typeof editing === 'string' ? editing : undefined} onSave={store.save} onClose={() => setEditing(false)} />
       )}
 
       {open && meta.champions[open.id] && (

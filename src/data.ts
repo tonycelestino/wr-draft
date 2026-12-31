@@ -104,6 +104,18 @@ export function standings(meta: Meta, lane: Lane, rank: Rank): Map<string, Stand
   return out;
 }
 
+/** A partir de quanto a taxa de vitória é pintada como forte, e abaixo de quanto como fraca. */
+export const WR_STRONG = 52;
+export const WR_WEAK = 49;
+/**
+ * A classe de cor de uma taxa de vitória: 'up' a partir de 52%, 'down' abaixo de 49%, neutra entre os dois.
+ * Vale o número como aparece na tela (uma casa): 51,96% é mostrado como 52,0% e pinta como 52,0%.
+ */
+export function wrTone(wr: number): 'up' | 'down' | '' {
+  const shown = Math.round(wr * 10) / 10;
+  return shown >= WR_STRONG ? 'up' : shown < WR_WEAK ? 'down' : '';
+}
+
 export const fmtPct = (n: number) => `${n.toFixed(1)}%`;
 
 export function fmtDate(iso: string) {

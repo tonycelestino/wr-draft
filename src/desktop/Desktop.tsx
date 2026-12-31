@@ -10,7 +10,7 @@ import { Command } from './Command';
 import { Dossier } from './Dossier';
 import { DraftTable, type PulseKind } from './DraftTable';
 import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
-import { useHistory } from './history';
+import { useHistory } from '../history';
 import { lean as leanOf } from './insight';
 import { Observatory } from './Observatory';
 import { Key } from './parts';
@@ -153,7 +153,7 @@ export default function Desktop({ s }: { s: Session }) {
 
       {(s.first || s.editing) && (
         <div className="dk-veil">
-          <PoolSetup meta={meta} rank={rank} initial={s.store.pool} first={s.first} name={account?.name} onSave={s.store.save} onClose={() => s.setEditing(false)} />
+          <PoolSetup meta={meta} rank={rank} initial={s.store.pool} first={s.first} name={account?.name} focus={typeof s.editing === 'string' ? s.editing : undefined} onSave={s.store.save} onClose={() => s.setEditing(false)} />
         </div>
       )}
 

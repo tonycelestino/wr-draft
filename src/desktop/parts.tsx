@@ -5,7 +5,8 @@ import { champIcon } from '../data';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, Meta, Tier } from '../types';
-import type { Point } from './history';
+import type { Point } from '../history';
+import { pathOf, trendLayout } from '../trend';
 
 interface Fit {
   /** Altura que não é linha: títulos e folgas dentro do recipiente. */
@@ -109,21 +110,26 @@ export function WinBar({ value, span = 6 }: { value: number; span?: number }) {
   );
 }
 
-/** Linha de tendência de uma taxa ao longo dos dias guardados. */
+/** Linha de tendência de uma taxa ao longo dos dias guardados. Dia sem dado deixa um vão: a linha não o atravessa. */
 export function Spark({ points, pick, width = 120, height = 34, label }: { points: Point[]; pick: (p: Point) => number; width?: number; height?: number; label?: string }) {
   if (points.length < 2) return null;
-  const values = points.map(pick);
-  const min = Math.min(...values), max = Math.max(...values);
-  const pad = 4;
-  const x = (i: number) => pad + (i / (points.length - 1)) * (width - pad * 2);
-  const y = (v: number) => (max === min ? height / 2 : height - pad - ((v - min) / (max - min)) * (height - pad * 2));
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
-  const rising = values[values.length - 1] >= values[0];
+  const { dots, runs } = trendLayout(points.map((p) => ({ date: p.date, value: pick(p) })), width, height, 4);
+  const last = dots[dots.length - 1];
+  const rising = last.value >= dots[0].value;
   return (
     <svg className={`dk-spark ${rising ? 'up' : 'down'}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-      <path d={`${d} L${x(values.length - 1).toFixed(1)} ${height} L${x(0).toFixed(1)} ${height} Z`} className="dk-spark__fill" />
-      <path d={d} className="dk-spark__line" />
-      <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r="2.6" />
+      {runs.map((run) => {
+        const d = pathOf(run);
+        // Um dia isolado entre dois vãos não tem linha: aparece como ponto
+        if (run.length < 2) return run[0] !== last && <circle key={run[0].date} cx={run[0].x} cy={run[0].y} r="1.6" />;
+        return (
+          <g key={run[0].date}>
+            <path d={`${d} L${run[run.length - 1].x.toFixed(1)} ${height} L${run[0].x.toFixed(1)} ${height} Z`} className="dk-spark__fill" />
+            <path d={d} className="dk-spark__line" />
+          </g>
+        );
+      })}
+      <circle cx={last.x} cy={last.y} r="2.6" />
     </svg>
   );
 }

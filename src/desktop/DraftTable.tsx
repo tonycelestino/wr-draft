@@ -4,10 +4,13 @@ import { assignLanes, draftScore, emptyDraft, rankPool, recommend, suggestPoolBa
 import { IconBan, IconClose, IconPlus, IconSearch, LaneIcon } from '../components/Icons';
 import { FavBox } from '../components/Fav';
 import { PickName, PickWhy } from '../components/PickCard';
+import { QuotaLine } from '../components/QuotaLine';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
+import { useQuota } from '../quota';
 import type { Session } from '../session';
 import { deliver, draftCard } from '../share';
+import { cached, draftKey } from '../strategy';
 import type { Champion, DraftState, Lane } from '../types';
 import { defenseHint, duel, LANE_IDS, lean, profile, type Profile } from './insight';
 import { Face, Key, order, Panel, useMedia } from './parts';
@@ -115,6 +118,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const banHints = useMemo(() => suggestPoolBans(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
+  const quota = useQuota();
   // Quantos pares aparecem na faixa do placar antes do "+N": em tela baixa, só o que cabe numa linha
   const maxEdges = useMedia('(max-height: 760px)') ? 4 : 7;
 
@@ -453,7 +457,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                 </ol>
               ) : (
                 <p className="muted note">
-                  Você ainda não tem favoritos em {laneLabel(draft.lane)}. <button className="link" onClick={() => s.setEditing(true)}>Escolher favoritos</button>
+                  Você ainda não tem favoritos em {laneLabel(draft.lane)}. <button className="link" onClick={() => s.setEditing(draft.lane)}>Escolher favoritos</button>
                 </p>
               )}
               {pool.length > 0 && fallback && <p className="notice">Nenhum favorito sobrou. As melhores opções fora do seu pool estão logo abaixo.</p>}
@@ -500,6 +504,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
             {mine && (
               <div className="dk-recs__cta">
                 <button className="paint" onClick={() => s.setStrategy(true)}>Gerar estratégia</button>
+                <QuotaLine quota={quota} saved={!!cached(draftKey(meta, rank, draft))} />
               </div>
             )}
           </Panel>

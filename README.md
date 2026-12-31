@@ -8,7 +8,7 @@ Assistente de draft para Wild Rift: você cadastra seus campeões favoritos por 
 npm install
 npm run dev      # desenvolvimento
 npm run build    # gera dist/
-npm test         # testes do motor, do pool, do pedido de estratégia e das telas de dados
+npm test         # testes do motor, do pool, do pedido de estratégia, das telas de dados, do gráfico e do saldo
 npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 ```
 
@@ -53,7 +53,7 @@ A balança do draft mostra o placar do motor (`draftScore`, o mesmo do celular):
 
 A ficha larga mostra a build em etapas (início, botas, núcleo, build completa), o estilo da build e as trocas por situação em português, e troca o elo sem fechar. A Mesa de Draft tem o botão Compartilhar, que gera a mesma imagem do celular (`src/share.ts`) e baixa o PNG quando o navegador não tem folha de compartilhar.
 
-O desktop baixa os últimos 30 dias de `public/data/history` (`src/desktop/history.ts`) para desenhar a tendência na ficha. O "Pulso do meta" e o recorte por rota no Observatório usam o mesmo "o que mudou" do celular (`src/shift.ts`): quem subiu, quem caiu e quem passou a ter estatística, desde o dia anterior ou, quando o histórico tem um dia perto de sete dias atrás, desde a semana passada. A coluna de tendência na tabela do Meta aparece quando houver pelo menos 3 dias guardados.
+O desktop baixa os últimos 30 dias de `public/data/history` (`src/history.ts`) para desenhar a tendência na ficha; o celular baixa 14, só ao abrir uma ficha. O "Pulso do meta" e o recorte por rota no Observatório usam o mesmo "o que mudou" do celular (`src/shift.ts`): quem subiu, quem caiu e quem passou a ter estatística, desde o dia anterior ou, quando o histórico tem um dia perto de sete dias atrás, desde a semana passada. A coluna de tendência na tabela do Meta aparece quando houver pelo menos 3 dias guardados.
 
 Atalhos: `1` `2` `3` trocam de sala; no draft, `/` foca a busca, `Enter` coloca o primeiro resultado, e `B` `A` `I` `P` escolhem o destino (ban, aliado, inimigo, seu pick). `Esc` fecha a ficha.
 
@@ -97,6 +97,12 @@ Os dados de matchup são listas de counters (cerca de três por rota), não taxa
 
 As rotas aparecem como Barão, Selva, Meio, Dragão e Suporte (internamente `top`, `jungle`, `mid`, `adc`, `support`).
 
+### Registrar picks e bans por toque
+
+No celular, **Registrar pick ou ban** abre a lista de campeões sem destino fixo: um toque escolhe o campeão e a barra de baixo pergunta o lado (aliado, inimigo ou ban). O campeão vai para a primeira vaga livre daquele lado e a lista continua aberta para o próximo, que é como os picks chegam numa seleção ao vivo. Lado cheio fica desligado e avisa. Tocar num espaço vazio do time continua funcionando como antes. No teclado, Enter escolhe o primeiro resultado da busca e Tab chega aos três lados.
+
+Sem pick nos dois lados, o placar mostra uma linha dizendo o que falta, em vez de sumir.
+
 ### Compartilhar o draft
 
 Com o placar na tela, **Compartilhar draft** desenha o draft em uma imagem 1080×1350 (`src/share.ts`): arte do pick, os dois times, o placar e o endereço do app. No celular abre a folha de compartilhar do aparelho; onde ela não aceita arquivo, a imagem é baixada. A arte e os ícones vêm do Data Dragon, que libera o uso em canvas; uma imagem de outro domínio sem essa liberação fica de fora do desenho, sem quebrar o resto.
@@ -105,13 +111,25 @@ Com o placar na tela, **Compartilhar draft** desenha o draft em uma imagem 1080�
 
 A aba Meta abre com **O que mudou** (`src/shift.ts`): quem subiu e quem caiu de taxa de vitória e quem apareceu em uma rota, em todas as rotas do elo escolhido. A comparação padrão é com o dia anterior do histórico. Quando o histórico tem um dia entre 5 e 9 dias atrás, aparece também a comparação com a semana; dia ausente não é interpolado. Só entra quem tem pelo menos 1% de pick, porque abaixo disso a taxa balança demais.
 
+A cor da taxa de vitória (verde a partir de 52%, vermelho abaixo de 49%) sai de um lugar só, `wrTone` em `src/data.ts`, e vale para o celular e o desktop. A regra olha o número como ele aparece na tela, com uma casa.
+
 ## Ficha do campeão
 
 A ficha acompanha a rota e o elo, e o elo pode ser trocado ali mesmo. A build aparece em etapas (início, botas, núcleo, build completa), com o estilo que o guia marca e as trocas por situação em português ("anti-cura", "contra controle"). Confrontos e sinergias são os da rota selecionada.
 
+### Tendência
+
+A ficha desenha a taxa de vitória do campeão, dia a dia, na rota e no elo escolhidos (`src/components/Trend.tsx`, geometria em `src/trend.ts`). O celular baixa as últimas duas semanas do histórico só quando uma ficha abre.
+
+- **Dia ausente não é inventado.** A posição no eixo é a do calendário e a linha só liga dias seguidos; um dia sem dado deixa um vão, e a legenda diz quantos faltam. O minigráfico do desktop segue a mesma regra.
+- **Toque, mouse e teclado.** Tocar ou passar o mouse escolhe o dia mais perto; com o foco no gráfico, as setas andam de dia em dia e Home/End vão às pontas. O dia escolhido é lido embaixo, com a variação desde o dia guardado anterior.
+- Com menos de dois dias guardados, a seção explica o que falta.
+
+Toda seção da ficha que pode faltar (trocas por situação, ordem de habilidades, counters, sinergias) aparece com uma linha escrita dizendo que não há registro, em vez de sumir.
+
 ## Pool de favoritos
 
-Até três campeões por rota, em ordem de preferência. O cadastro abre no primeiro acesso e fica em **conta → Meus favoritos**. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
+Até três campeões por rota, em ordem de preferência. No primeiro acesso o cadastro pergunta as rotas e depois os campeões; daí em diante, **conta → Meus favoritos** (ou "Editar favoritos" no Início) abre uma tela só com as cinco rotas, onde dá para adicionar e tirar campeões de qualquer uma. Pedida a partir de uma rota sem favoritos, a edição já abre a busca dela. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
 
 Fora do pool, o favorito leva uma fita dourada no canto do retrato (`src/components/Fav.tsx`, a silhueta do ícone `favorito`): na tier list e no mapa do meta, no Panorama, nas listas de alta e queda, na grade do draft e nos confrontos da ficha, que também diz "Seu favorito em tal rota". Onde a tela mostra uma rota, vale o pool daquela rota (`isFav` em `src/pool/favorites.ts`): favorito do Meio não é marcado na coluna do Suporte. No Meta, o botão **Meus favoritos** apaga os outros campeões e, na tabela, traz os seus para o topo.
 
@@ -121,7 +139,7 @@ Com o pick confirmado, **Gerar estratégia** chama a função `strategy` do Supa
 
 - O app envia só a rota, o elo e os ids dos campeões. A função confere o login, valida os ids contra o `meta.json` publicado e monta o pedido no servidor (`brief.ts`); nenhum texto livre do navegador chega ao modelo.
 - O mesmo draft não é gerado duas vezes: a resposta fica na tabela `strategies` e numa cópia no aparelho.
-- Limite de 30 estratégias por usuário a cada 24 horas.
+- Limite de 30 estratégias por usuário a cada 24 horas. O saldo aparece antes de gerar, embaixo do botão, e de novo no fim do plano (`src/quota.ts`): o app conta as estratégias da própria conta nas últimas 24 horas, a mesma conta que a função faz. No limite, o aviso diz a que horas a próxima libera. Um draft que já tem estratégia salva não gasta, e o botão avisa.
 - Sem a chave configurada, sem internet ou no limite, a tela mostra um resumo montado só com os dados do app.
 
 Segredos da função (painel do Supabase → Edge Functions → Secrets):
@@ -130,7 +148,7 @@ Segredos da função (painel do Supabase → Edge Functions → Secrets):
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | sim | Chave da API da Anthropic. Só existe aqui; nunca no repositório nem no navegador. |
 | `STRATEGY_MODEL` | não | Troca o modelo (padrão `claude-opus-5-6`). |
-| `STRATEGY_DAILY_LIMIT` | não | Troca o limite diário por usuário (padrão 30). |
+| `STRATEGY_DAILY_LIMIT` | não | Troca o limite diário por usuário (padrão 30). Se mudar, defina `VITE_STRATEGY_DAILY_LIMIT` com o mesmo valor no build, para o saldo mostrado bater. |
 | `META_URL` | não | De onde a função lê o meta (padrão: o `meta.json` do GitHub Pages). |
 
 Para publicar a função de novo: `supabase functions deploy strategy --no-verify-jwt` (ela confere o login no próprio código). O banco está em `supabase/migrations/`.
