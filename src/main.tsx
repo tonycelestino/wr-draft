@@ -1,17 +1,19 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
-import '@fontsource/antonio/600.css';
-import '@fontsource/antonio/700.css';
-import '@fontsource/permanent-marker/400.css';
+import '@fontsource-variable/antonio';
+import '@fontsource/permanent-marker';
 import '@fontsource-variable/inter';
 import './styles.css';
-import { App } from './App';
+import { AuthProvider } from './auth/AuthProvider';
+import { Root } from './Root';
 
 registerSW({ immediate: true });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AuthProvider>
+      <Root />
+    </AuthProvider>
   </StrictMode>,
 );

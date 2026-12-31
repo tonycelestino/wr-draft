@@ -6,7 +6,7 @@ import { MetaList } from './components/MetaList';
 import { ChampionSheet } from './components/ChampionSheet';
 import { Home } from './components/Home';
 import { IconDraft, IconHome, IconMeta } from './components/Icons';
-import mark from './assets/mark.webp';
+import { useAuth } from './auth/AuthProvider';
 
 const EMPTY: DraftState = { lane: 'mid', allies: [null, null, null, null], enemies: [null, null, null, null, null], bans: [] };
 
@@ -35,6 +35,8 @@ export function App() {
   const [prefs, setPrefs] = usePersisted<{ rank: Rank }>('wr-draft:prefs', { rank: 'diamond' });
   const [draft, setDraft] = usePersisted<DraftState>('wr-draft:draft', EMPTY);
   const [tab, setTab] = useState<'home' | 'draft' | 'meta'>('home');
+  const [menu, setMenu] = useState(false);
+  const { account, signOut } = useAuth();
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
 
   useEffect(() => {
@@ -44,8 +46,7 @@ export function App() {
   if (!meta) {
     return (
       <div className="splash">
-        <img className="splash__mark" src={mark} alt="" width={72} height={72} />
-        <span className="brand__name"><b>WR</b> Draft</span>
+        <img src="./icons/logo.svg" alt="" />
         <p>{error ? 'Sem conexão e sem dados salvos. Conecte-se e abra de novo.' : 'Carregando o meta…'}</p>
       </div>
     );
@@ -60,10 +61,8 @@ export function App() {
   return (
     <div className="app">
       <header className={`top ${tab === 'home' ? 'top--clear' : ''}`}>
-        <div className="brand">
-          <img className="brand__mark" src={mark} alt="" width={38} height={38} />
-          <span className="brand__name"><b>WR</b> Draft</span>
-        </div>
+        <span className="wordmark"><img src="./icons/logo.svg" alt="" /><span><b>WR</b>Draft</span></span>
+        <div className="top__tools">
         <label className="rank">
           <span className="sr">Elo</span>
           <select value={prefs.rank} onChange={(e) => setPrefs({ rank: e.target.value as Rank })}>
@@ -72,6 +71,23 @@ export function App() {
             ))}
           </select>
         </label>
+        {account && (
+          <div className="account">
+            <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
+              {account.name.slice(0, 1)}
+            </button>
+            {menu && (
+              <div className="account__menu">
+                <div>
+                  <strong>{account.name}</strong>
+                  <span>{account.email}</span>
+                </div>
+                <button onClick={signOut}>Sair da conta</button>
+              </div>
+            )}
+          </div>
+        )}
+        </div>
       </header>
 
       <main>
@@ -84,7 +100,7 @@ export function App() {
         )}
         <footer className="foot">
           <p>
-            Patch {meta.patch ?? '—'} · estatísticas de {fmtDate(meta.statsDate)} · sincronizado {fmtDate(meta.updatedAt)}
+            Patch {meta.patch ?? '?'} · estatísticas de {fmtDate(meta.statsDate)} · sincronizado {fmtDate(meta.updatedAt)}
             {error && ' · offline'}
           </p>
           <p>

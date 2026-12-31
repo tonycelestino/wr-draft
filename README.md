@@ -25,13 +25,39 @@ O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rot
 
 ## Identidade visual
 
-Estilo de cinema pintado, inspirado em Arcane: fundo de fuligem, molduras de latão, azul Hextec para aliados e magenta Cintila para inimigos. As cores, as fontes (Antonio nos títulos, Inter no texto, Permanent Marker no rabisco "melhor pick!") e as formas ficam nas variáveis no topo de `src/styles.css`. O símbolo, as pinceladas e o granulado estão em `src/assets`; os ícones do PWA, em `public/icons`.
+Estilo de cinema pintado, inspirado em Arcane: fundo de fuligem, molduras de latão, azul Hextec para aliados e magenta Cintila para inimigos. As cores, as fontes (Antonio nos títulos, Inter no texto, Permanent Marker no rabisco "melhor pick!") e as formas ficam nas variáveis no topo de `src/styles.css`. As pinceladas e o granulado estão em `src/assets`; o símbolo e os ícones do PWA, em `public/icons`.
 
-A arte do duelo na tela inicial (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
+A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
 
 ## Como a recomendação funciona
 
 `src/engine.ts` pontua cada campeão jogável na rota escolhida somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.
+
+## Contas e tela inicial
+
+O app abre numa tela inicial pública (`src/landing/`) e só mostra o assistente para quem está logado. O login usa o Supabase Auth (e-mail e senha, ou Google).
+
+A configuração fica no arquivo `.env` na raiz, já apontando para o projeto `wr-draft` (região `sa-east-1`):
+
+```
+VITE_SUPABASE_URL=https://<ref-do-projeto>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+A chave publicável é pública por natureza e pode ficar no repositório. A chave `service_role` e o segredo do OAuth do Google nunca entram aqui.
+
+No painel do Supabase, em Authentication:
+
+- **URL Configuration**: Site URL `https://tonycelestino.github.io/wr-draft/` e, em Redirect URLs, essa mesma URL e `http://localhost:5173/`.
+- **Providers → Google**: ative e cole o Client ID e o Client Secret de um cliente OAuth "Web application" criado no Google Cloud, cujo "Authorized redirect URI" é `https://<ref-do-projeto>.supabase.co/auth/v1/callback`.
+
+Sem essas variáveis o app ainda compila, mas as telas de conta avisam que o login não foi configurado.
+
+O bloqueio é feito no navegador: os dados de campeões são arquivos públicos no GitHub Pages. A conta serve para identificar o usuário, não para esconder os dados.
+
+Enquanto o Google não for ativado no painel, o botão "Continuar com Google" avisa isso em vez de redirecionar.
+
+A tela inicial usa o motor do [scroll-craft](https://github.com/nateherkai/scroll-craft) (cópia sem edição em `src/landing/engine/`). O brief está em `scrollcraft/builds/landing/BRIEF.md`. O hero é uma pintura original em camadas (`src/landing/art/hero/`), gerada por IA e sem arte da Riot.
 
 ## Deploy e atualização automática
 
