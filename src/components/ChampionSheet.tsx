@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { labelPt, stylePt } from '../answers';
 import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
 import { linksFor, strongAgainst } from '../engine';
+import { series, useHistoryDays } from '../history';
 import type { Champion, Lane, Link, Meta, Rank } from '../types';
 import { Delta } from './Delta';
 import { IconClose, LaneIcon } from './Icons';
+import { Trend } from './Trend';
 
 interface Props {
   meta: Meta;
@@ -43,6 +45,9 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
   const weak = useMemo(() => linksFor(champ, lane, 'counters'), [champ, lane]);
   const pals = useMemo(() => linksFor(champ, lane, 'synergies'), [champ, lane]);
   const beats = useMemo(() => strongAgainst(meta, champ.id, lane), [meta, champ.id, lane]);
+  // Duas semanas de histórico, baixadas só quando uma ficha abre
+  const days = useHistoryDays(14);
+  const trend = useMemo(() => (days ? series(days, rank, lane, champ.id).map((p) => ({ date: p.date, value: p.wr })) : []), [days, rank, lane, champ.id]);
 
   const items = (slugs: string[]) => (
     <div className="items">
@@ -120,6 +125,19 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
           <p className="muted note">Sem estatísticas oficiais em {laneLabel(lane)} neste elo.</p>
         )}
 
+        {standing && (
+          <section>
+            <h3>Tendência da vitória</h3>
+            {trend.length >= 2 ? (
+              <Trend points={trend} label={`Taxa de vitória de ${champ.name} em ${laneLabel(lane)}, dia a dia`} />
+            ) : (
+              <p className="muted note">
+                {days === null ? 'Carregando o histórico…' : trend.length === 1 ? 'Só há um dia guardado para esta rota e elo. A linha aparece a partir do segundo.' : 'Ainda não há histórico guardado para esta rota e elo.'}
+              </p>
+            )}
+          </section>
+        )}
+
         {build ? (
           <>
             {build.lane !== lane && <p className="muted note">Sem guia para {laneLabel(lane)}: mostrando a build de {laneLabel(build.lane)}.</p>}
@@ -134,7 +152,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
               </ol>
             </section>
 
-            {build.situational.length > 0 && (
+            {build.situational.length > 0 ? (
               <section>
                 <h3>Trocas por situação</h3>
                 {build.situational.map((s, i) => (
@@ -150,6 +168,11 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
                   </div>
                 ))}
                 <p className="muted hint">Quando o time inimigo tiver isso, troque o primeiro item pelo segundo.</p>
+              </section>
+            ) : (
+              <section>
+                <h3>Trocas por situação</h3>
+                <p className="muted note">O guia não registra trocas por situação para esta build.</p>
               </section>
             )}
 
@@ -177,7 +200,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
               </div>
             </section>
 
-            {build.skillOrder.length > 0 && (
+            {build.skillOrder.length > 0 ? (
               <section>
                 <h3>Ordem de habilidades</h3>
                 <p className="prio">
@@ -194,21 +217,30 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
                   ))}
                 </div>
               </section>
+            ) : (
+              <section>
+                <h3>Ordem de habilidades</h3>
+                <p className="muted note">O guia não traz a ordem de habilidades deste campeão.</p>
+              </section>
             )}
           </>
         ) : (
           <p className="muted note">Ainda não há guia de build para este campeão.</p>
         )}
 
-        {weak.links.length > 0 && (
-          <section>
-            <h3 className="enemy">Fraco contra</h3>
-            {!weak.exact && <p className="muted note">Sem registro para {laneLabel(lane)}: estes valem para outras rotas do campeão.</p>}
-            {champs(weak.links, !weak.exact)}
-          </section>
-        )}
-        {beats.length > 0 && (<section><h3 className="ally">Forte contra</h3>{champs(beats.map((c) => ({ id: c.id, lane: null })))}</section>)}
-        {pals.links.length > 0 && (<section><h3>Combina com</h3>{champs(pals.links, true)}</section>)}
+        <section>
+          <h3 className="enemy">Fraco contra</h3>
+          {weak.links.length > 0 && !weak.exact && <p className="muted note">Sem registro para {laneLabel(lane)}: estes valem para outras rotas do campeão.</p>}
+          {weak.links.length > 0 ? champs(weak.links, !weak.exact) : <p className="muted note">Nenhum counter registrado para {champ.name}.</p>}
+        </section>
+        <section>
+          <h3 className="ally">Forte contra</h3>
+          {beats.length > 0 ? champs(beats.map((c) => ({ id: c.id, lane: null }))) : <p className="muted note">Nenhum guia registra {champ.name} como counter em {laneLabel(lane)}.</p>}
+        </section>
+        <section>
+          <h3>Combina com</h3>
+          {pals.links.length > 0 ? champs(pals.links, true) : <p className="muted note">Nenhuma sinergia registrada para {champ.name}.</p>}
+        </section>
 
         {champ.source && (
           <p className="muted src">Build e matchups: <a href={champ.source} target="_blank" rel="noreferrer">guia completo no WildRiftFire</a></p>

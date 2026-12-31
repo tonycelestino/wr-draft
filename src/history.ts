@@ -1,8 +1,8 @@
-// O histórico diário (public/data/history), que o celular não baixa: no desktop sobra banda e memória
-// para trazer os últimos dias e desenhar a tendência de cada campeão.
+// O histórico diário (public/data/history). O desktop traz 30 dias ao abrir; o celular traz 14,
+// e só quando a ficha de um campeão pede a tendência.
 import { useEffect, useState } from 'react';
-import { DATA_BASE } from '../data';
-import type { Lane, Rank } from '../types';
+import { DATA_BASE } from './data';
+import type { Lane, Rank } from './types';
 
 /** [vitória, pick, ban, posição oficial] */
 type Row = [number, number, number, number?];
@@ -17,34 +17,42 @@ export interface Point {
   br: number;
 }
 
-const DAYS = 30;
-let loading: Promise<Day[]> | null = null;
+const loading = new Map<number, Promise<Day[]>>();
 
-async function load(): Promise<Day[]> {
+async function load(keep: number): Promise<Day[]> {
   const index = (await (await fetch(`${DATA_BASE}history/index.json`, { cache: 'no-cache' })).json()) as { dates?: string[] };
-  const dates = [...(index.dates ?? [])].sort().slice(-DAYS);
+  const dates = [...(index.dates ?? [])].sort().slice(-keep);
   const days = await Promise.all(dates.map((d) => fetch(`${DATA_BASE}history/${d}.json`).then((r) => (r.ok ? (r.json() as Promise<Day>) : null), () => null)));
   return days.filter((d): d is Day => !!d?.ranks);
 }
 
-/** Os últimos dias guardados, do mais antigo para o mais novo. Vazio enquanto carrega ou se não deu para buscar. */
-export function useHistory(): Day[] {
-  const [days, setDays] = useState<Day[]>([]);
+/**
+ * Os últimos `keep` dias guardados, do mais antigo para o mais novo.
+ * null enquanto carrega; lista vazia quando não deu para buscar ou ainda não há histórico.
+ */
+export function useHistoryDays(keep = 30): Day[] | null {
+  const [days, setDays] = useState<Day[] | null>(null);
   useEffect(() => {
     let gone = false;
-    loading ??= load();
-    loading.then(
+    let job = loading.get(keep);
+    if (!job) loading.set(keep, (job = load(keep)));
+    job.then(
       (d) => !gone && setDays(d),
       () => {
-        loading = null;
+        loading.delete(keep);
+        if (!gone) setDays([]);
       },
     );
     return () => {
       gone = true;
     };
-  }, []);
+  }, [keep]);
   return days;
 }
+
+const NONE: Day[] = [];
+/** Como useHistoryDays, mas sem distinguir "carregando" de "vazio". */
+export const useHistory = (keep = 30): Day[] => useHistoryDays(keep) ?? NONE;
 
 /** A sequência de um campeão numa rota e elo; dias sem o campeão ficam de fora. */
 export function series(days: Day[], rank: Rank, lane: Lane, id: string): Point[] {

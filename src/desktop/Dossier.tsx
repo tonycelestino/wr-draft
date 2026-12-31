@@ -4,7 +4,7 @@ import { linksFor, strongAgainst } from '../engine';
 import { Delta } from '../components/Delta';
 import { IconClose, LaneIcon } from '../components/Icons';
 import type { Champion, Lane, Link, Meta, Rank } from '../types';
-import { series, type Day } from './history';
+import { series, type Day } from '../history';
 import { Spark, TierBadge, WinBar } from './parts';
 
 interface Props {

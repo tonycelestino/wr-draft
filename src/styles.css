@@ -635,3 +635,43 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .plan__wait { color: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .plan__wait { animation: none; } }
 .plan__foot { font-size: 12px; }
+
+/* ---------- Tendência (gráfico por dia) ---------- */
+.trend { display: grid; gap: 6px; }
+.trend__plot { height: 96px; padding: 0; background: var(--panel-2); border: 1px solid var(--line); touch-action: pan-y; cursor: crosshair; }
+.trend__plot:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.trend__plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.trend__line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.trend__guide { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.trend__plot circle { fill: var(--gold); }
+.trend__plot circle.on { fill: var(--gold-hi); stroke: var(--bg); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.trend__read { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; min-height: 24px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.trend__read b { font: 700 20px/1 var(--display); color: var(--gold-hi); }
+.trend__read em { font-style: normal; font-size: 12px; color: var(--muted); }
+.trend__read em.up { color: var(--good); }
+.trend__read em.down { color: var(--bad); }
+.trend__ends { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* ---------- Registro por toque: campeão, depois o lado ---------- */
+.log { margin-top: 4px; }
+.sheet--place .grid { padding-bottom: 16px; }
+.grid button.on { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.grid button.on span { color: var(--gold-hi); }
+.place { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 12px 16px calc(12px + var(--safe-b)); display: grid; gap: 10px; background: var(--panel); border-top: 1px solid var(--line-strong); }
+.place__who { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; color: var(--soft); }
+.place__who img { width: 36px; height: 36px; clip-path: var(--cut); }
+.place__who b { color: var(--text); }
+.place__sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.place__btn { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--panel-2); font-size: 14px; font-weight: 700; color: var(--text); }
+.place__btn small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.place__btn--allies { color: var(--ally); border-color: rgba(76, 203, 245, 0.55); }
+.place__btn--enemies { color: var(--enemy); border-color: rgba(245, 83, 159, 0.55); }
+.place__btn--bans { color: var(--bad); border-color: rgba(255, 106, 77, 0.55); }
+.place__btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- Saldo de estratégias ---------- */
+.quota { margin-top: 8px; font-size: 12px; line-height: 1.4; text-align: center; color: var(--muted); }
+.quota--low { color: var(--gold-hi); }
+.quota--out { color: var(--bad); }
+.plan__body .quota { text-align: left; margin-top: 0; }
+.board--empty .note { margin: 0; }

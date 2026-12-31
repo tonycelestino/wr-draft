@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { standings } from '../src/data';
 import { draftScore, emptyDraft } from '../src/engine';
-import { series, type Day } from '../src/desktop/history';
+import { series, type Day } from '../src/history';
 import { along, defenseHint, duel, lean, LEAN_SPAN, median, mostBanned, MOVER_MIN_PICK, movers, pickAxis, profile, topOf, winAxis } from '../src/desktop/insight';
 import type { Champion, Lane, Meta } from '../src/types';
 

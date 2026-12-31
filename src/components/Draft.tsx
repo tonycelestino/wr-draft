@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react';
 import { champIcon, laneLabel } from '../data';
 import { draftScore, rankPool, recommend, suggestPoolBans, type PoolEntry } from '../engine';
+import { useQuota } from '../quota';
+import { cached, draftKey } from '../strategy';
 import type { DraftState, Lane, Meta, Rank } from '../types';
 import { IconBan, IconClose, IconPlus, LaneIcon } from './Icons';
 import { Lanes } from './Lanes';
 import { PickCard, PickName, PickWhy } from './PickCard';
-import { Picker } from './Picker';
+import { Picker, type Side } from './Picker';
+import { QuotaLine } from './QuotaLine';
 import { Scoreboard } from './Scoreboard';
 import { ShareDraft } from './ShareDraft';
 
-type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' };
+type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' } | { side: 'any' };
+const MAX_BANS = 10;
 
 interface Props {
   meta: Meta;
@@ -35,6 +39,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const bans = useMemo(() => suggestPoolBans(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
+  const quota = useQuota();
 
   const picks = [...draft.allies, ...draft.enemies].filter((x): x is string => !!x);
   const taken = [...picks, ...draft.bans, ...(draft.pick ? [draft.pick] : [])];
@@ -46,10 +51,23 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
   const shown = fallback ? Math.max(limit, 6) : limit;
 
   const place = (id: string) => {
-    if (!target) return;
+    if (!target || target.side === 'any') return;
     if (target.side === 'bans') setDraft({ ...draft, bans: [...draft.bans, id] });
     else setDraft({ ...draft, [target.side]: draft[target.side].map((v, i) => (i === target.index ? id : v)) });
     setTarget(null);
+  };
+  /** Vagas livres em cada lado, para o registro por toque. */
+  const free: Record<Side, number> = {
+    allies: draft.allies.filter((v) => !v).length,
+    enemies: draft.enemies.filter((v) => !v).length,
+    bans: MAX_BANS - draft.bans.length,
+  };
+  /** O campeão vai para a primeira vaga livre do lado escolhido. */
+  const assign = (id: string, side: Side) => {
+    if (!free[side]) return;
+    if (side === 'bans') return ban(id);
+    const at = draft[side].findIndex((v) => !v);
+    setDraft({ ...draft, [side]: draft[side].map((v, i) => (i === at ? id : v)), pick: draft.pick === id ? null : draft.pick });
   };
   const clear = (side: 'allies' | 'enemies', index: number) =>
     setDraft({ ...draft, [side]: draft[side].map((v, i) => (i === index ? null : v)) });
@@ -86,6 +104,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
         {lanes && (
           <Lanes value={draft.lane} onChange={(lane) => { setDraft({ ...draft, lane, pick: null }); setLanes(false); }} />
         )}
+        <button className="btn btn--ghost btn--wide log" onClick={() => setTarget({ side: 'any' })}><span>Registrar pick ou ban</span></button>
       </section>
 
       <section className="block">
@@ -181,7 +200,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
               </button>
             ) : null;
           })}
-          {draft.bans.length < 10 && (
+          {draft.bans.length < MAX_BANS && (
             <button className="ban ban--add" onClick={() => setTarget({ side: 'bans' })} aria-label="Adicionar ban"><IconPlus /></button>
           )}
           {!draft.bans.length && <span className="muted bans__hint">Registre aqui os bans dos dois times.</span>}
@@ -212,8 +231,17 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
         </div>
       </section>
 
-      {board && <Scoreboard score={board} />}
-      {board && <ShareDraft meta={meta} rank={rank} draft={draft} score={board} />}
+      {board ? (
+        <>
+          <Scoreboard score={board} />
+          <ShareDraft meta={meta} rank={rank} draft={draft} score={board} />
+        </>
+      ) : (
+        <section className="block board board--empty" aria-label="Placar do draft">
+          <div className="block__head"><h2>Placar do draft</h2></div>
+          <p className="muted note">O placar aparece quando houver pelo menos um inimigo e alguém do seu time (você ou um aliado).</p>
+        </section>
+      )}
 
       <section className="block">
         <div className="block__head">
@@ -234,10 +262,12 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
       {mine && (
         <div className="cta">
           <button className="paint" onClick={onStrategy}>Gerar estratégia</button>
+          <QuotaLine quota={quota} saved={!!cached(draftKey(meta, rank, draft))} />
         </div>
       )}
 
-      {target && <Picker meta={meta} rank={rank} title={target.side === 'bans' ? 'Banir campeão' : target.side === 'allies' ? 'Pick aliado' : 'Pick inimigo'} taken={taken} onPick={place} onClose={() => setTarget(null)} />}
+      {target && target.side === 'any' && <Picker meta={meta} rank={rank} title="Registrar pick ou ban" taken={taken} onPlace={assign} free={free} onClose={() => setTarget(null)} />}
+      {target && target.side !== 'any' && <Picker meta={meta} rank={rank} title={target.side === 'bans' ? 'Banir campeão' : target.side === 'allies' ? 'Pick aliado' : 'Pick inimigo'} taken={taken} onPick={place} onClose={() => setTarget(null)} />}
     </>
   );
 }

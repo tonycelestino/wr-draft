@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { champIcon, fmtDate, fmtPct, laneLabel, LANES, RANKS, standings } from '../data';
+import { champIcon, fmtDate, fmtPct, laneLabel, LANES, RANKS, standings, wrTone } from '../data';
 import { Delta } from '../components/Delta';
 import { LaneIcon } from '../components/Icons';
 import type { Session } from '../session';
 import type { Champion, Lane, Tier } from '../types';
-import { series, type Day } from './history';
+import { series, type Day } from '../history';
 import { along, LANE_IDS, median, movers, pickAxis, winAxis } from './insight';
 import { Bar, Face, order, Panel, Spark, TierBadge, WinBar } from './parts';
 
@@ -116,7 +116,7 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
                     <span><strong>{r.champ.name}</strong><em>{r.champ.tags.map((t) => CLASS[t] ?? t).join(' · ')}</em></span>
                   </span>
                   <span className="dk-row__wr">
-                    <b className={r.stat.wr >= 52 ? 'up' : r.stat.wr < 49 ? 'down' : ''}>{fmtPct(r.stat.wr)}</b>
+                    <b className={wrTone(r.stat.wr)}>{fmtPct(r.stat.wr)}</b>
                     <WinBar value={r.stat.wr} />
                   </span>
                   <span>{meta.deltaFrom && r.stat.d ? <Delta value={r.stat.d[0]} tone what="Vitória" /> : <i className="dk-none">—</i>}</span>
