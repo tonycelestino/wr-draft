@@ -129,7 +129,7 @@ Toda seção da ficha que pode faltar (trocas por situação, ordem de habilidad
 
 ## Pool de favoritos
 
-Até três campeões por rota, em ordem de preferência. O cadastro abre no primeiro acesso e fica em **conta → Meus favoritos**. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
+Até três campeões por rota, em ordem de preferência. No primeiro acesso o cadastro pergunta as rotas e depois os campeões; daí em diante, **conta → Meus favoritos** (ou "Editar favoritos" no Início) abre uma tela só com as cinco rotas, onde dá para adicionar e tirar campeões de qualquer uma. Pedida a partir de uma rota sem favoritos, a edição já abre a busca dela. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
 
 ## Estratégia por IA
 

@@ -153,7 +153,7 @@ export default function Desktop({ s }: { s: Session }) {
 
       {(s.first || s.editing) && (
         <div className="dk-veil">
-          <PoolSetup meta={meta} rank={rank} initial={s.store.pool} first={s.first} name={account?.name} onSave={s.store.save} onClose={() => s.setEditing(false)} />
+          <PoolSetup meta={meta} rank={rank} initial={s.store.pool} first={s.first} name={account?.name} focus={typeof s.editing === 'string' ? s.editing : undefined} onSave={s.store.save} onClose={() => s.setEditing(false)} />
         </div>
       )}
 

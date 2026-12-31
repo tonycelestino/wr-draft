@@ -19,7 +19,7 @@ interface Props {
   offline: boolean;
   onStart: (lane: Lane) => void;
   onResume: () => void;
-  onEdit: () => void;
+  onEdit: (lane: Lane) => void;
   onRetry: () => void;
   onOpen: (id: string, lane: Lane) => void;
 }
@@ -81,7 +81,7 @@ export function Home({ meta, rank, pool, lane: last, ongoing, offline, onStart, 
           <h2>{ids.length ? 'Seu pool' : 'Melhores picks'}</h2>
           {offline
             ? <span className="muted">{laneLabel(lane)} · pelo meta atual</span>
-            : <button className="link" onClick={onEdit}>{mine.length ? 'Editar favoritos' : 'Escolher favoritos'}</button>}
+            : <button className="link" onClick={() => onEdit(lane)}>{ids.length ? 'Editar favoritos' : 'Escolher favoritos'}</button>}
         </div>
         {!ids.length && !offline && <p className="muted note">Você não tem favoritos em {laneLabel(lane)}. Estes são os mais fortes do meta.</p>}
         <ol className="picks">

@@ -596,7 +596,16 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .slots--pool { grid-template-columns: repeat(3, minmax(0, 96px)); }
 .slots--pool .slot { border-color: var(--line-strong); color: var(--gold); }
 .slots--pool .slot--full { border-color: var(--gold); }
+.setup__list { display: grid; gap: 22px; }
 .setup__foot { display: grid; gap: 4px; }
+/* edição: as cinco rotas cabem numa tela, o nome à esquerda e as vagas à direita */
+.setup__body--edit .setup__list { gap: 0; }
+.setup__body--edit .setup__lane { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.setup__body--edit .setup__lane h2 { flex-wrap: wrap; margin: 0; }
+.setup__lane small { flex-basis: 100%; font: 400 12px/1.2 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.setup__body--edit .slots--pool { grid-template-columns: repeat(3, 68px); }
+.setup__body--edit .setup__foot { position: sticky; bottom: 0; margin: 0 -16px calc(-28px - var(--safe-b)); padding: 14px 16px calc(20px + var(--safe-b)); background: linear-gradient(transparent, var(--bg) 22%); }
+.setup__body--edit .setup__foot .paint { margin-top: 0; }
 
 /* ---------- Estratégia ---------- */
 .hero__text .eyebrow { font-size: 12px; color: var(--gold-hi); }
