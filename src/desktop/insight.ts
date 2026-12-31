@@ -2,37 +2,17 @@
 // nada de rede, nada de tela.
 import { standings, type Standing } from '../data';
 import { threatGrade, type DraftScore } from '../engine';
+import { metaShift, type Mover, type Shift, type Snapshot } from '../shift';
 import type { Champion, Lane, Meta, Rank } from '../types';
 
 export const LANE_IDS: Lane[] = ['top', 'jungle', 'mid', 'adc', 'support'];
 
 // ---------- Pulso do meta ----------
-export interface Mover {
-  champ: Champion;
-  lane: Lane;
-  wr: number;
-  /** Variação da taxa de vitória, em pontos percentuais. */
-  delta: number;
-}
-
-/** Abaixo disto de escolha o campeão oscila demais de um dia para o outro para a variação dizer algo. */
-export const MOVER_MIN_PICK = 1;
-
-/** Quem mais subiu e quem mais caiu em taxa de vitória desde o dia anterior, no elo (e na rota, se informada). */
-export function movers(meta: Meta, rank: Rank, count = 5, only?: Lane): { up: Mover[]; down: Mover[] } {
-  if (!meta.deltaFrom) return { up: [], down: [] };
-  const rows: Mover[] = [];
-  for (const champ of Object.values(meta.champions)) {
-    for (const lane of LANE_IDS) {
-      if (only && lane !== only) continue;
-      const stat = champ.stats[lane]?.[rank];
-      if (!stat?.d || stat.pr < MOVER_MIN_PICK) continue;
-      rows.push({ champ, lane, wr: stat.wr, delta: stat.d[0] });
-    }
-  }
-  const up = rows.filter((r) => r.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, count);
-  const down = rows.filter((r) => r.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, count);
-  return { up, down };
+/** Quem mais subiu e quem mais caiu em uma rota só: o mesmo "o que mudou" do app, recortado. */
+export function laneShift(meta: Meta, rank: Rank, lane: Lane, base?: Snapshot | null, count = 3): Pick<Shift, 'up' | 'down'> {
+  const all = metaShift(meta, rank, base, Infinity);
+  const only = (list: Mover[]) => list.filter((m) => m.lane === lane).slice(0, count);
+  return { up: only(all?.up ?? []), down: only(all?.down ?? []) };
 }
 
 export interface Ranked {

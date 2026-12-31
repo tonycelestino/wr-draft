@@ -4,15 +4,16 @@ import { Delta } from '../components/Delta';
 import { LaneIcon } from '../components/Icons';
 import type { Session } from '../session';
 import type { Champion, Lane, Tier } from '../types';
-import { series, type Day } from '../history';
-import { along, LANE_IDS, median, movers, pickAxis, winAxis } from './insight';
-import { Bar, Face, order, Panel, Spark, TierBadge, WinBar } from './parts';
+import { series, weekOf, type Day } from '../history';
+import { along, laneShift, LANE_IDS, median, pickAxis, winAxis } from './insight';
+import { Bar, Face, order, Panel, Span, Spark, TierBadge, WinBar } from './parts';
 
 type Sort = 'power' | 'wr' | 'pr' | 'br' | 'pos' | 'delta';
 type Mode = 'lane' | 'board';
 const TIERS: Tier[] = ['S+', 'S', 'A', 'B', 'C'];
 const CLASS: Record<string, string> = { Fighter: 'Lutador', Tank: 'Tanque', Mage: 'Mago', Assassin: 'Assassino', Marksman: 'Atirador', Support: 'Suporte' };
 const root = Math.sqrt;
+const day = (date: string) => fmtDate(date).replace(/\.$/, '');
 
 /** Observatório do meta: a tabela completa de uma rota ao lado do mapa de vitória por escolha, ou todas as rotas de uma vez. */
 export function Observatory({ s, days }: { s: Session; days: Day[] }) {
@@ -41,7 +42,9 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
   const maxPick = Math.max(1, ...rows.map((r) => r.stat.pr));
   const maxBan = Math.max(1, ...rows.map((r) => r.stat.br));
   const trend = days.length >= 3;
-  const moved = useMemo(() => movers(meta, rank, 3, lane), [meta, rank, lane]);
+  const [span, setSpan] = useState<'day' | 'week'>('day');
+  const week = useMemo(() => weekOf(days, meta.statsDate), [days, meta.statsDate]);
+  const moved = useMemo(() => laneShift(meta, rank, lane, span === 'week' ? week : null), [meta, rank, lane, span, week]);
 
   // ---------- mapa: escolha (raiz) na horizontal, vitória na vertical, ban no tamanho ----------
   const map = useMemo(() => {
@@ -167,11 +170,12 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
             </div>
             {moved.up.length + moved.down.length > 0 && (
               <div className="dk-map__movers">
+                {week && meta.deltaFrom && <Span value={span} onChange={setSpan} day={day(meta.deltaFrom)} week={day(week.date)} />}
                 {moved.up.length > 0 && (
-                  <p><b className="up">Em alta</b>{moved.up.map((m) => <button key={m.champ.id} onClick={() => s.setOpen({ id: m.champ.id, lane })}><Face meta={meta} champ={m.champ} size={24} /> {m.champ.name} <Delta value={m.delta} tone /></button>)}</p>
+                  <p><b className="up">Em alta</b>{moved.up.map((m) => <button key={m.champ.id} onClick={() => s.setOpen({ id: m.champ.id, lane })}><Face meta={meta} champ={m.champ} size={24} /> {m.champ.name} <Delta value={m.dwr} tone /></button>)}</p>
                 )}
                 {moved.down.length > 0 && (
-                  <p><b className="down">Em queda</b>{moved.down.map((m) => <button key={m.champ.id} onClick={() => s.setOpen({ id: m.champ.id, lane })}><Face meta={meta} champ={m.champ} size={24} /> {m.champ.name} <Delta value={m.delta} tone /></button>)}</p>
+                  <p><b className="down">Em queda</b>{moved.down.map((m) => <button key={m.champ.id} onClick={() => s.setOpen({ id: m.champ.id, lane })}><Face meta={meta} champ={m.champ} size={24} /> {m.champ.name} <Delta value={m.dwr} tone /></button>)}</p>
                 )}
               </div>
             )}
