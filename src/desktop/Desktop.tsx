@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { initials } from '../auth/initials';
 import { fmtDate, RANKS } from '../data';
 import type { DraftState } from '../types';
 import { draftScore } from '../engine';
@@ -129,7 +130,7 @@ export default function Desktop({ s: base }: { s: Session }) {
           {account && (
             <div className="account" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
               <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
-                {account.name.slice(0, 1)}
+                {initials(account.name)}
               </button>
               {menu && (
                 <div className="account__menu">
