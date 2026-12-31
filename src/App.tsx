@@ -12,7 +12,9 @@ import { Home } from './components/Home';
 import { IconDraft, IconHome, IconMatches, IconMeta } from './components/Icons';
 import { Matches } from './matches/Matches';
 import { useAuth } from './auth/AuthProvider';
-import { initials } from './auth/initials';
+import { Avatar } from './components/Avatar';
+import { AvatarPicker } from './components/AvatarPicker';
+import { Profile } from './components/Profile';
 import type { Session, Tab } from './session';
 
 // O painel de tela grande (e o WebGL dele) só é baixado por quem abre o app num computador ou num tablet deitado.
@@ -62,11 +64,24 @@ export function App() {
   const [tab, setTab] = useState<Tab>('home');
   const wide = useWide();
   const [menu, setMenu] = useState(false);
-  const { account, signOut } = useAuth();
+  const { account, signOut, updateProfile } = useAuth();
   const store = usePool(account?.id ?? null);
   const [editing, setEditing] = useState<Lane | boolean>(false);
   const [strategy, setStrategy] = useState(false);
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
+  const [profile, setProfile] = useState<Session['profile']>(null);
+  const ongoing = [...draft.allies, ...draft.enemies, ...draft.bans, draft.pick].some(Boolean);
+  // O elo e a rota principal acompanham a conta, de um aparelho para outro
+  const rank = account?.rank ?? prefs.rank;
+  const setRank = (next: Rank) => {
+    setPrefs({ rank: next });
+    if (account) updateProfile({ rank: next });
+  };
+  const main = account?.lane;
+  useEffect(() => {
+    // Sem draft em andamento, o app parte da rota principal
+    if (main && !ongoing && draft.lane !== main) setDraft(emptyDraft(main));
+  }, [main]);
 
   useEffect(() => {
     fetchMeta().then(setMeta, () => setError(true));
@@ -82,17 +97,17 @@ export function App() {
   }
 
   const go = (next: Tab) => {
+    setProfile(null);
     setTab(next);
     window.scrollTo(0, 0);
   };
   const lanes = Object.keys(store.pool);
   // Quem acabou de criar a conta monta o pool antes de qualquer coisa
   const first = store.status === 'ready' && !lanes.length;
-  const ongoing = [...draft.allies, ...draft.enemies, ...draft.bans, draft.pick].some(Boolean);
 
   if (wide) {
     const session: Session = {
-      meta, stale: error, rank: prefs.rank, setRank: (rank) => setPrefs({ rank }), draft, setDraft, tab, go, account, signOut, store, first, ongoing,
+      meta, stale: error, rank, setRank, profile, setProfile, draft, setDraft, tab, go, account, signOut, store, first, ongoing,
       editing, setEditing, strategy, setStrategy, open, setOpen,
     };
     return (
@@ -109,7 +124,7 @@ export function App() {
         <div className="top__tools">
         <label className="rank">
           <span className="sr">Elo</span>
-          <select value={prefs.rank} onChange={(e) => setPrefs({ rank: e.target.value as Rank })}>
+          <select value={rank} onChange={(e) => setRank(e.target.value as Rank)}>
             {RANKS.map((r) => (
               <option key={r.id} value={r.id}>{r.label}</option>
             ))}
@@ -118,7 +133,7 @@ export function App() {
         {account && (
           <div className="account">
             <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
-              {initials(account.name)}
+              <Avatar account={account} meta={meta} />
             </button>
             {menu && (
               <div className="account__menu">
@@ -126,6 +141,7 @@ export function App() {
                   <strong>{account.name}</strong>
                   <span>{account.email}</span>
                 </div>
+                <button onClick={() => { setMenu(false); setProfile('view'); }}>Meu perfil</button>
                 <button onClick={() => { setMenu(false); setEditing(true); }}>Meus favoritos</button>
                 <button onClick={signOut}>Sair da conta</button>
               </div>
@@ -139,8 +155,8 @@ export function App() {
         {tab === 'home' ? (
           <Home
             // As rotas do usuário mudaram (acabou de montar ou editar o pool): a tela recomeça já na rota dele
-            key={lanes.join()}
-            meta={meta} rank={prefs.rank} pool={store.pool} lane={draft.lane} ongoing={ongoing} offline={store.status === 'offline'}
+            key={`${lanes.join()}:${draft.lane}`}
+            meta={meta} rank={rank} pool={store.pool} lane={draft.lane} ongoing={ongoing} offline={store.status === 'offline'}
             onStart={(lane) => { setDraft(emptyDraft(lane)); go('draft'); }}
             onResume={() => go('draft')}
             onEdit={setEditing}
@@ -149,16 +165,16 @@ export function App() {
           />
         ) : tab === 'draft' ? (
           <Draft
-            meta={meta} rank={prefs.rank} draft={draft} setDraft={setDraft} favorites={store.pool[draft.lane] ?? NONE}
+            meta={meta} rank={rank} draft={draft} setDraft={setDraft} favorites={store.pool[draft.lane] ?? NONE}
             onReset={() => setDraft(emptyDraft(draft.lane))}
             onOpen={(id, lane) => setOpen({ id, lane })}
             onEditPool={() => setEditing(draft.lane)}
             onStrategy={() => setStrategy(true)}
           />
         ) : tab === 'meta' ? (
-          <MetaList meta={meta} rank={prefs.rank} pool={store.pool} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
+          <MetaList meta={meta} rank={rank} pool={store.pool} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
         ) : (
-          <Matches meta={meta} rank={prefs.rank} uid={account?.id ?? null} />
+          <Matches meta={meta} rank={rank} uid={account?.id ?? null} />
         )}
         <footer className="foot">
           <p>
@@ -180,15 +196,27 @@ export function App() {
       </nav>
 
       {strategy && draft.pick && meta.champions[draft.pick] && (
-        <Strategy meta={meta} rank={prefs.rank} draft={draft} onClose={() => setStrategy(false)} />
+        <Strategy meta={meta} rank={rank} draft={draft} onClose={() => setStrategy(false)} />
+      )}
+
+      {profile && account && (
+        <div className="sheet">
+          <Profile meta={meta} account={account} pool={store.pool} rank={rank} setRank={setRank} covered={profile === 'avatar' || !!editing}
+            onAvatar={() => setProfile('avatar')} onEditPool={() => setEditing(true)} onClose={() => setProfile(null)} />
+        </div>
+      )}
+
+      {profile === 'avatar' && account && (
+        <AvatarPicker meta={meta} account={account} favorites={Object.values(store.pool).flat()} onClose={() => setProfile('view')}
+          onSave={(avatar) => { updateProfile({ avatar }); setProfile('view'); }} />
       )}
 
       {(first || editing) && (
-        <PoolSetup meta={meta} rank={prefs.rank} initial={store.pool} first={first} name={account?.name} focus={typeof editing === 'string' ? editing : undefined} onSave={store.save} onClose={() => setEditing(false)} />
+        <PoolSetup meta={meta} rank={rank} onRank={setRank} onMain={(main_lane) => updateProfile({ main_lane })} initial={store.pool} first={first} name={account?.name} focus={typeof editing === 'string' ? editing : undefined} onSave={store.save} onClose={() => setEditing(false)} />
       )}
 
       {open && meta.champions[open.id] && (
-        <ChampionSheet meta={meta} rank={prefs.rank} champ={meta.champions[open.id]} lane={open.lane} pool={store.pool} onRank={(rank) => setPrefs({ rank })} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />
+        <ChampionSheet meta={meta} rank={rank} champ={meta.champions[open.id]} lane={open.lane} pool={store.pool} onRank={setRank} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />
       )}
     </div>
   );

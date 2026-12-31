@@ -4,7 +4,7 @@ import type { Lane, Meta, Rank } from '../types';
 import { FavBox } from './Fav';
 import { IconBan, IconClose, IconSearch, LaneIcon } from './Icons';
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
 interface Props {
   meta: Meta;
