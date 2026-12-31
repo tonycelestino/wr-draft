@@ -29,9 +29,11 @@ const ROW_SHORT = 50;
 
 /** Os três passos do ato "Como funciona": cada um ocupa um trecho da rolagem. */
 const HOW = [
-  { cue: '0.04 0.37', title: 'Diga sua rota.', text: 'Barão, Selva, Meio, Dragão ou Suporte. O ranking muda de uma para a outra.' },
-  { cue: '0.39 0.69', title: 'Marque os picks.', text: 'Aliados, inimigos e bans, na ordem em que aparecem na sua tela.' },
-  { cue: '0.71 1', title: 'Receba a resposta.', text: 'O melhor campeão para aquele draft, com o motivo escrito ao lado.' },
+  { cue: '0.03 0.21', tick: 'Rota', title: 'Diga sua rota.', text: 'Barão, Selva, Meio, Dragão ou Suporte. O ranking muda de uma para a outra.' },
+  { cue: '0.23 0.41', tick: 'Picks', title: 'Marque os picks.', text: 'Aliados, inimigos e bans, na ordem em que aparecem na sua tela.' },
+  { cue: '0.43 0.61', tick: 'Escolha', title: 'Faça a escolha.', text: 'O melhor campeão para aquele draft, com o motivo escrito ao lado.' },
+  { cue: '0.63 0.81', tick: 'Estratégia', title: 'Leve a estratégia.', text: 'Build, runas e um plano de jogo escrito para aquele draft.' },
+  { cue: '0.83 1', tick: 'Victory', title: 'Victory.', text: 'O resto é com você. Entre na partida sabendo o que fazer.' },
 ];
 
 const Wordmark = () => (
@@ -342,8 +344,8 @@ export function Landing() {
           </div>
         </section>
 
-        {/* 2 · Como funciona: três passos, e o campo de partículas desenha cada um */}
-        <section className="lp-how" data-gl="how" {...act('pin', '3.2', '#0B0A14')}>
+        {/* 2 · Como funciona: cinco passos, e o campo de partículas desenha cada um */}
+        <section className="lp-how" data-gl="how" {...act('pin', '4.8', '#0B0A14')}>
           <div className="lp-how__stage" {...stageProp}>
             <span className="lp-ghost" aria-hidden="true">Draft</span>
             {!still && <div className="lp-orb" aria-hidden="true"><i /><i /><i /></div>}
@@ -351,10 +353,10 @@ export function Landing() {
               <p className="eyebrow lp-rule">Como funciona</p>
               {still ? (
                 <>
-                  <h2>Você marca.<br />Ele responde.</h2>
+                  <h2>Da rota<br />ao Victory.</h2>
                   <p className="lp-lede">{beat}</p>
                   <dl className="lp-ledger">
-                    {HOW.map((h) => <div key={h.title}><dt>{h.title.replace('.', '')}</dt><dd>{h.text}</dd></div>)}
+                    {HOW.map((h) => <div key={h.tick}><dt>{h.tick}</dt><dd>{h.text}</dd></div>)}
                   </dl>
                 </>
               ) : (
@@ -366,10 +368,11 @@ export function Landing() {
                         <p className="lp-lede">{h.text}</p>
                         {i === 0 && <ul className="lp-lanes">{LANES.map((l) => <li key={l.id}><LaneIcon lane={l.id} size={18} />{l.label}</li>)}</ul>}
                         {i === 1 && <ul className="lp-legend"><li data-k="ally">Aliados</li><li data-k="enemy">Inimigos</li><li data-k="ban">Bans</li></ul>}
+                        {i === 3 && <ul className="lp-lanes"><li>Build</li><li>Runas</li><li>Plano de jogo</li></ul>}
                       </div>
                     ))}
                   </div>
-                  <ol className="lp-ticks" aria-hidden="true"><li>Rota</li><li>Picks</li><li>Resposta</li></ol>
+                  <ol className="lp-ticks" aria-hidden="true">{HOW.map((h) => <li key={h.tick}>{h.tick}</li>)}</ol>
                 </>
               )}
             </div>

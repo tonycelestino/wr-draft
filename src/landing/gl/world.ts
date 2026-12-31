@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { loadRelic, type Relic } from './relic';
 import * as S from './shaders';
-import { buildShapes, FX, SHAPE, type Slots } from './shapes';
+import { allyBase, buildShapes, FX, SHAPE, type Slots } from './shapes';
 
 export type WorldOpts = {
   canvas: HTMLCanvasElement;
@@ -177,7 +177,7 @@ export function createWorld({ canvas, root, art, relic: relicUrl, onReady, onLos
     const spark = [mark.x, mark.y + mark.s * 0.117];
     const beacon = [how.x, how.y + how.s * 0.62];
     // caixa: x, y, escala, brilho, ouro, raios, abertura, giro, corpo, quanto gira sozinha
-    const FACE = -Math.PI / 2, Q = -Math.PI / 4, GY = 0.3, hw = how.s;
+    const FACE = -Math.PI / 2, Q = -Math.PI / 4, TURN = Q - Math.PI * 2, GY = 0.3, hw = how.s, base = allyBase(how);
     const atPanel = [panel[0], panel[1], tall ? 0.06 : 0.095, 1, 0, 0.3, 0, Q, 1, 1];
     const atDock = [dock[0], dock[1], 0.06, 1, 0.7, 0.3, 1, Q, 1, 1];
     tRelic = [
@@ -188,13 +188,21 @@ export function createWorld({ canvas, root, art, relic: relicUrl, onReady, onLos
       { y: H(0.95), v: [0, -GY * 1.7, 1.7, 1, 0, 0.3, 0, FACE, 1, 0] },
       { y: H(1), v: [0, -GY * 2.7, 2.7, 0, 0, 0, 0, FACE, 0, 0] },
       { y: W(0) - vh * 0.45, v: [beacon[0], beacon[1], hw * 0.07, 0, 0, 0.2, 0, Q, 0, 1] },
-      { y: W(0.05), v: [beacon[0], beacon[1], hw * 0.11, 1, 0, 0.35, 0, Q, 1, 1] },
-      { y: W(0.33), v: [beacon[0], beacon[1], hw * 0.11, 1, 0, 0.35, 0, Q, 1, 1] },
-      { y: W(0.45), v: [how.x, how.y, hw * 0.22, 1, 0, 0.25, 0, Q, 1, 0] },
-      { y: W(0.64), v: [how.x, how.y, hw * 0.22, 1, 0, 0.25, 0, Q - 0.6, 1, 0] },
-      // a resposta: uma volta inteira enquanto a armadura se afasta
-      { y: W(0.76), v: [how.x, how.y, hw * 0.3, 1, 1, 0.9, 1, Q - Math.PI * 2, 1, 0] },
-      { y: W(1), v: [how.x, how.y, hw * 0.3, 1, 1, 0.9, 1, Q - Math.PI * 2 - 0.4, 1, 0] },
+      // rota: a caixa é o farol acima do mapa
+      { y: W(0.04), v: [beacon[0], beacon[1], hw * 0.11, 1, 0, 0.35, 0, Q, 1, 1] },
+      { y: W(0.19), v: [beacon[0], beacon[1], hw * 0.11, 1, 0, 0.35, 0, Q, 1, 1] },
+      // picks: no centro, entre os dez lugares
+      { y: W(0.27), v: [how.x, how.y, hw * 0.22, 1, 0, 0.25, 0, Q, 1, 0] },
+      { y: W(0.39), v: [how.x, how.y, hw * 0.22, 1, 0, 0.25, 0, Q - 0.6, 1, 0] },
+      // escolha: uma volta inteira enquanto a armadura se afasta
+      { y: W(0.47), v: [how.x, how.y, hw * 0.3, 1, 1, 0.9, 1, TURN, 1, 0] },
+      { y: W(0.59), v: [how.x, how.y, hw * 0.3, 1, 1, 0.9, 1, TURN - 0.3, 1, 0] },
+      // estratégia: vira a peça na base aliada da prancheta
+      { y: W(0.67), v: [base[0], base[1], hw * 0.12, 1, 1, 0.45, 1, TURN - 0.3, 1, 0] },
+      { y: W(0.79), v: [base[0], base[1], hw * 0.12, 1, 1, 0.45, 1, TURN - 0.5, 1, 0] },
+      // victory: de volta ao centro, menor, entre as asas, girando devagar
+      { y: W(0.87), v: [how.x, how.y + hw * 0.1, hw * 0.17, 1, 1, 1, 1, TURN - 0.5, 1, 1] },
+      { y: W(1), v: [how.x, how.y + hw * 0.1, hw * 0.17, 1, 1, 1, 1, TURN - 0.5, 1, 1] },
       { y: D(0.06), v: atPanel }, { y: D(1), v: atPanel },
       { y: P(0.12), v: atDock }, { y: P(1), v: atDock },
       { y: F(0.4), v: [dock[0], 1.5, 0.05, 0, 0.7, 0, 1, Q, 0, 1] },
@@ -219,8 +227,14 @@ export function createWorld({ canvas, root, art, relic: relicUrl, onReady, onLos
       { y: H(1), v: [0.8, 0.42, 0] },
       { y: H(1) + vh * 0.22, v: [1, 0.05, 0] },
       { y: W(0.04), v: [1, 0, 0] },
-      { y: W(0.64), v: [1, 0, 0] },
-      { y: W(0.78), v: [1, 0.1, 0.8] },
+      { y: W(0.41), v: [1, 0, 0] },
+      { y: W(0.47), v: [1, 0.1, 0.8] },
+      { y: W(0.6), v: [1, 0, 0.7] },
+      { y: W(0.68), v: [1, 0, 0.3] },
+      { y: W(0.8), v: [1, 0, 0.3] },
+      { y: W(0.86), v: [1, 0.26, 1] },
+      { y: W(0.93), v: [1, 0.03, 1] },
+      { y: W(1), v: [1, 0, 1] },
       { y: D(0.06), v: [1, 0, 0] },
       { y: D(1), v: [1, 0, 0] },
       { y: P(0.14), v: [0.9, 0, 1] },
@@ -230,9 +244,11 @@ export function createWorld({ canvas, root, art, relic: relicUrl, onReady, onLos
     ];
     tShape = [
       { y: H(0), s: SHAPE.EMBERS }, { y: H(0.9), s: SHAPE.EMBERS },
-      { y: W(0.07), s: SHAPE.MAP }, { y: W(0.33), s: SHAPE.MAP },
-      { y: W(0.45), s: SHAPE.SLOTS }, { y: W(0.64), s: SHAPE.SLOTS },
-      { y: W(0.76), s: SHAPE.CORE }, { y: W(1), s: SHAPE.CORE },
+      { y: W(0.05), s: SHAPE.MAP }, { y: W(0.19), s: SHAPE.MAP },
+      { y: W(0.27), s: SHAPE.SLOTS }, { y: W(0.39), s: SHAPE.SLOTS },
+      { y: W(0.47), s: SHAPE.CORE }, { y: W(0.59), s: SHAPE.CORE },
+      { y: W(0.67), s: SHAPE.PLAN }, { y: W(0.79), s: SHAPE.PLAN },
+      { y: W(0.87), s: SHAPE.CREST }, { y: W(1), s: SHAPE.CREST },
       { y: D(0.08), s: SHAPE.FIELD }, { y: D(1), s: SHAPE.FIELD },
       { y: P(0.14), s: SHAPE.RIBBON }, { y: P(1), s: SHAPE.RIBBON },
       { y: F(0.55), s: SHAPE.FIELD }, { y: C(0.05), s: SHAPE.FIELD },

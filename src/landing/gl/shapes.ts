@@ -1,9 +1,9 @@
 // As formas que o campo de partículas assume ao longo da página.
 // Unidades: meia altura da tela = 1; x vai de -proporção a +proporção.
 
-export const SHAPE = { EMBERS: 0, MAP: 1, SLOTS: 2, CORE: 3, FIELD: 4, RIBBON: 5, LOGO: 6 } as const;
+export const SHAPE = { EMBERS: 0, MAP: 1, SLOTS: 2, CORE: 3, FIELD: 4, RIBBON: 5, LOGO: 6, PLAN: 7, CREST: 8 } as const;
 /** por forma: tremor em repouso, tamanho do ponto, sobe como brasa (1) ou não (0) */
-export const FX = [[0.02, 1.9, 1], [0.01, 1, 0], [0.01, 1, 0], [0.016, 1, 0], [0.05, 1.3, 0], [0.028, 1.05, 0], [0.006, 0.95, 0]];
+export const FX = [[0.02, 1.9, 1], [0.01, 1, 0], [0.01, 1, 0], [0.016, 1, 0], [0.05, 1.3, 0], [0.028, 1.05, 0], [0.006, 0.95, 0], [0.007, 1, 0], [0.012, 1.05, 0]];
 
 export type Slots = { how: { x: number; y: number; s: number }; mark: { x: number; y: number; s: number } };
 
@@ -29,9 +29,31 @@ function along(pts: number[][], t: number) {
   return pts[0];
 }
 
+/** o tabuleiro do mapa, visto de cima e inclinado: das coordenadas do mapa (-0.85 a 0.85) para a cena */
+function board(how: Slots['how'], x0: number, y0: number, lift = 0): V3 {
+  const xr = (x0 - y0) * 0.7071, yr = (x0 + y0) * 0.7071, k = how.s * 0.82;
+  return [how.x + xr * k, how.y + yr * 0.56 * k + lift, -yr * 0.83 * k];
+}
+/** onde a base aliada do tabuleiro cai na tela, vista pela câmera das partículas (a 5 de distância) */
+export function allyBase(how: Slots['how']): [number, number] {
+  const p = board(how, -0.85, -0.85), k = 5 / (5 - p[2]);
+  return [p[0] * k, p[1] * k];
+}
+
+// O plano tático: três avanços saindo da base, um objetivo no rio e os alvos marcados.
+// Cada avanço é uma curva de três pontos nas coordenadas do mapa.
+const MOVES = [
+  [[-0.6, -0.6], [-0.24, -0.24], [0.1, 0.1]],
+  [[-0.82, -0.4], [-0.98, 0.5], [-0.2, 0.5]],
+  [[-0.4, -0.82], [0.5, -0.98], [0.44, -0.74]],
+];
+const GOAL = [0.5, -0.5], MARKS = [[0.3, 0.3], [0.04, 0.52]];
+/** as penas de cada asa do emblema: comprimento relativo, da mais baixa à mais alta */
+const PLUME = [0.4, 0.54, 0.67, 0.79, 0.89, 0.96, 1];
+
 export function buildShapes(n: number, aspect: number, slots: Slots) {
   const pos = FX.map(() => new Float32Array(n * 3)), col = FX.map(() => new Float32Array(n * 3));
-  const r = rng(7);
+  const r = rng(7), r2 = rng(11); // as formas mais novas sorteiam à parte, para não mexer nas antigas
   const put = (s: number, i: number, x: number, y: number, z: number, c: V3, b: number) => {
     pos[s].set([x, y, z], i * 3); col[s].set([c[0] * b, c[1] * b, c[2] * b], i * 3);
   };
@@ -65,8 +87,8 @@ export function buildShapes(n: number, aspect: number, slots: Slots) {
       } else if (f < 0.88) { p = [(r() * 2 - 1) * 0.84, (r() * 2 - 1) * 0.84]; b = 0.07 + r() * 0.1; j = 0; }
       if (f < 0.88) {
         const x0 = p[0] + (r() - 0.5) * j * 2, y0 = p[1] + (r() - 0.5) * j * 2;
-        const xr = (x0 - y0) * 0.7071, yr = (x0 + y0) * 0.7071, k = how.s * 0.82;
-        put(SHAPE.MAP, i, how.x + xr * k, how.y + yr * 0.56 * k + z, -yr * 0.83 * k, c, b);
+        const q = board(how, x0, y0, z);
+        put(SHAPE.MAP, i, q[0], q[1], q[2], c, b);
       } else dust(SHAPE.MAP, i, COOL, 0.1);
     }
 
@@ -123,6 +145,68 @@ export function buildShapes(n: number, aspect: number, slots: Slots) {
         const a = r() * 6.2832, d = mark.s * (1.3 + r() * 0.7);
         put(SHAPE.LOGO, i, mark.x + Math.cos(a) * d, mark.y + Math.sin(a) * d, -1 + r() * 2, GOLD, 0.1 + r() * 0.18);
       }
+    }
+
+    // a estratégia: o mapa vira prancheta, com os avanços em ouro, o objetivo no rio e os alvos em magenta
+    {
+      const A = [-0.85, -0.85], B = [0.85, 0.85], u2 = r2();
+      let p: number[] | null = null, c: V3 = COOL, b = 0.2, lift = 0;
+      if (f < 0.22) {
+        const lane = i % 3;
+        p = along(lane === 0 ? [A, [-0.85, 0.85], B] : lane === 1 ? [A, B] : [A, [0.85, -0.85], B], u2);
+        p = [p[0] + (r2() - 0.5) * 0.02, p[1] + (r2() - 0.5) * 0.02]; c = sides(u2); b = 0.36 + r2() * 0.2;
+      } else if (f < 0.27) {
+        p = [-0.85 + u2 * 1.7, 0.85 - u2 * 1.7 + Math.sin(u2 * 9) * 0.04]; c = HEX; b = 0.2;
+      } else if (f < 0.63) {
+        const m = MOVES[i % 3], w = (r2() - 0.5) * 0.026;
+        if (u2 < 0.84) {
+          // o traço, tracejado
+          const t = (Math.floor(r2() * 9) + r2() * 0.64) / 9, k = 1 - t;
+          const x = k * k * m[0][0] + 2 * k * t * m[1][0] + t * t * m[2][0], y = k * k * m[0][1] + 2 * k * t * m[1][1] + t * t * m[2][1];
+          const dx = k * (m[1][0] - m[0][0]) + t * (m[2][0] - m[1][0]), dy = k * (m[1][1] - m[0][1]) + t * (m[2][1] - m[1][1]), d = Math.hypot(dx, dy) || 1;
+          p = [x - (dy / d) * w, y + (dx / d) * w];
+        } else {
+          // a ponta da seta
+          const dx = m[2][0] - m[1][0], dy = m[2][1] - m[1][1], d = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + (r2() < 0.5 ? 2.55 : -2.55), t = r2() * 0.15;
+          p = [m[2][0] + (dx / d) * 0.05 + Math.cos(a) * t + w * 0.4, m[2][1] + (dy / d) * 0.05 + Math.sin(a) * t + w * 0.4];
+        }
+        c = GOLD; b = 0.7 + r2() * 0.3; lift = 0.012;
+      } else if (f < 0.72) {
+        const ring = r2() < 0.8, a = r2() * 6.2832, d = ring ? 0.19 + (r2() - 0.5) * 0.014 : Math.sqrt(r2()) * 0.04;
+        p = [GOAL[0] + Math.cos(a) * d, GOAL[1] + Math.sin(a) * d]; c = ring ? GOLD : WHITE; b = ring ? 0.85 : 1; lift = 0.012;
+      } else if (f < 0.8) {
+        // traços retos no mapa: com o tabuleiro girado, aparecem como um X na tela
+        const m = MARKS[i % 2], t = (r2() * 2 - 1) * 0.12, w = (r2() - 0.5) * 0.02, cross = r2() < 0.5;
+        p = cross ? [m[0] + t, m[1] + w] : [m[0] + w, m[1] + t]; c = PINK; b = 0.8 + r2() * 0.2; lift = 0.012;
+      } else if (f < 0.87) {
+        const a = r2() * 6.2832, edge = r2() < 0.5, d = edge ? 0.2 + (r2() - 0.5) * 0.012 : Math.sqrt(r2()) * 0.15;
+        p = [B[0] + Math.cos(a) * d, B[1] + Math.sin(a) * d]; c = PINK; b = edge ? 0.7 : 0.45;
+      }
+      if (p) { const q = board(how, p[0], p[1], lift); put(SHAPE.PLAN, i, q[0], q[1], q[2], c, b); }
+      else put(SHAPE.PLAN, i, (r2() * 2 - 1) * aspect * 1.25, (r2() * 2 - 1) * 1.25, -4 + r2() * 5.5, COOL, 0.1);
+    }
+
+    // victory: duas asas abertas em volta da caixa, o V embaixo e os raios subindo por trás
+    {
+      const s = how.s, reach = Math.min(s * 1.2, aspect * 0.92, aspect - Math.abs(how.x) - 0.06), cx = how.x, cy = how.y + s * 0.1;
+      if (f < 0.58) {
+        // cada pena é uma lâmina: sai do ombro, afina até a ponta e arqueia para cima
+        const side = i % 2 ? 1 : -1, k = Math.min(6, Math.floor(r2() * 7)), t = Math.pow(r2(), 0.7);
+        const dir = ((-20 + k * 10.5) * Math.PI) / 180, len = Math.max(s * 0.3, reach - s * 0.36) * PLUME[k];
+        const w = (r2() - 0.5) * s * 0.075 * Math.pow(1 - t, 0.6), bow = t * t * len * 0.16;
+        const x = s * (0.36 + k * 0.012) + Math.cos(dir) * len * t - Math.sin(dir) * (bow + w);
+        const y = s * (-0.2 + k * 0.066) + Math.sin(dir) * len * t + Math.cos(dir) * (bow + w);
+        put(SHAPE.CREST, i, cx + side * x, cy + y, -0.05 - t * 0.2, mix3(k % 2 ? BRASS : GOLD, WHITE, t * t * 0.9), 0.4 + t * 0.6);
+      } else if (f < 0.68) {
+        const side = i % 2 ? 1 : -1, inner = r2() < 0.36, t = r2(), g = inner ? 0.6 : 1;
+        put(SHAPE.CREST, i, cx + side * s * 0.34 * g * (1 - t) + (r2() - 0.5) * s * 0.02, cy - s * (0.4 + (inner ? 0.02 : 0)) - s * 0.3 * g * t + (r2() - 0.5) * s * 0.02, 0, inner ? BRASS : GOLD, 0.6 + r2() * 0.4);
+      } else if (f < 0.75) {
+        const a = r2() * 6.2832, d = s * 0.33 * (1 + (r2() - 0.5) * 0.02);
+        put(SHAPE.CREST, i, cx + Math.cos(a) * d, cy + Math.sin(a) * d, -0.1, GOLD, 0.4 + r2() * 0.3);
+      } else if (f < 0.87) {
+        const k = Math.floor(r2() * 9), a = ((58 + k * 8) * Math.PI) / 180 + (r2() - 0.5) * 0.012, t = r2(), d = s * (0.4 + t * (k % 2 ? 0.7 : 1.1));
+        put(SHAPE.CREST, i, cx + Math.cos(a) * d, cy + Math.sin(a) * d, -0.5, WHITE, 0.3 * (1 - t) * (1 - t) + 0.03);
+      } else put(SHAPE.CREST, i, (r2() * 2 - 1) * aspect * 1.25, (r2() * 2 - 1) * 1.25, -4 + r2() * 5.5, GOLD, 0.16);
     }
   }
   return { pos, col };
