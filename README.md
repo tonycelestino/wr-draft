@@ -62,7 +62,7 @@ Os atalhos são para quem está com o celular ou o tablet numa mão e registra o
 
 | Onde | Teclas |
 | --- | --- |
-| Qualquer sala | `1` `2` `3` trocam de sala, `R` a rota, `E` o elo (com Shift, para trás), `?` mostra os atalhos |
+| Qualquer sala | `1` `2` `3` `4` trocam de sala, `R` a rota, `E` o elo (com Shift, para trás), `?` mostra os atalhos |
 | Draft | `B` `A` `I` `P` marcam ban, aliado, inimigo ou seu pick e abrem a busca; `/` ou Espaço só abre a busca; `Shift+1…9` escolhe a sugestão com esse número ou, com o destino em Ban, marca como banida; `Backspace` ou `Ctrl+Z` desfaz; `G` gera a estratégia; `N` começa outro draft |
 | Na busca | `Enter` coloca o campeão marcado, as setas mudam a marca, `Shift+Enter` abre a ficha; com a busca vazia, Espaço troca o destino e `Backspace` desfaz |
 | Comando | `N` começa o draft na rota marcada |
@@ -182,6 +182,49 @@ De onde sai cada sinal:
 - **Cura, escudo e controle:** o sync conta quantas habilidades de cada campeão falam disso nos textos do Data Dragon (`scripts/kit.mjs`). É leitura por palavra-chave do kit de PC: indica presença, não intensidade, e pode errar em campeões que mudam no Wild Rift. Por isso o aviso sempre diz quem o gerou.
 - **Crítico e velocidade de ataque:** os itens da build registrada de cada inimigo.
 - **Dano, assassinos e tanques:** tipo de dano e classe do campeão.
+
+## Partidas
+
+A aba **Partidas** (no painel de tela grande, a sala `4`) guarda as partidas do jogador e diz o que mudar no próximo jogo. O Wild Rift não tem API pública de histórico: a entrada são prints das telas do próprio jogo, lidos por IA na função `matches` do Supabase (`supabase/functions/matches/`).
+
+Há dois jeitos de importar, no botão **Importar prints**:
+
+- **Uma partida, com análise.** Quatro prints do fim do jogo: o placar e, em Stats, as telas Data (página General), Item e Graph (aba Gold). A página Gold de Data é opcional: com ela a análise sabe de onde veio o ouro de cada time (abates, tropas, monstros, torres). Em qualquer ordem; a leitura reconhece cada tela pelo conteúdo.
+- **Histórico de partidas.** Prints da lista de histórico do perfil. Cada print traz várias partidas com resultado, campeão, placar, ouro e data. Até 12 prints por vez, lidos de quatro em quatro.
+
+O caminho de uma partida:
+
+1. O navegador reduz cada print para 1200 px de largura (`src/matches/image.ts`) e envia à função. Os prints não são guardados em lugar nenhum.
+2. A função lê os números (`read`) e devolve a partida já conferida por `toMatch` em `core.ts`: números em faixa, listas com teto, textos só como rótulo curto. O placar vai de novo, a 1800 px, para a chamada que dá nome aos dez retratos (`names`); retrato sem certeza volta em branco, não com um palpite.
+3. A tela de **revisão** mostra tudo antes de salvar: o jogador marca a própria linha, troca campeão pelo retrato, corrige números, e vê avisos quando as contas entre as telas não fecham (abates do time contra o placar, ouro do placar contra o gráfico). Sem as quatro telas obrigatórias a partida não é salva.
+4. O app grava a linha na tabela `matches` com a sessão do usuário (RLS) e pede a análise (`analyze`). A função relê a linha do banco, passa pela mesma conferência e monta o pedido no servidor com as contas prontas: soma do ouro de cada time por origem e a janela de até três minutos em que a vantagem mais mudou. A resposta são três observações com números da partida e duas ações para o próximo jogo.
+
+O que fica guardado são números, rotas e ids de campeão. Não existe campo para apelido de jogador, nem no banco nem no pedido ao modelo.
+
+**Retrospecto e arquivo.** `src/matches/stats.ts` calcula, sem IA, vitórias, KDA, ouro médio, sequência, MVP/SVP e o aproveitamento por campeão (a comparação de melhor e pior só entra com 3 partidas ou mais por campeão). A mesma partida não entra duas vezes: prints repetidos caem pela impressão digital do placar, e a partida vista pela lista (que traz a data) e pelo detalhe (que traz o resto) é reconhecida pelo placar e pelo ouro do jogador e vira uma linha só.
+
+**Modelos e custo.** Cada etapa usa o modelo que se saiu melhor na medição com prints reais (iPad, uma partida de 5 prints e 6 prints de lista, em 31/12/2026, esforço `low`, preço de tabela da API):
+
+| Etapa | Modelo padrão | Medido | Custo por chamada |
+| --- | --- | --- | --- |
+| Ler os números de uma partida (5 prints) | `claude-haiku-5-5` | 160 de 160 campos certos em 3 rodadas, com os prints fora de ordem; 32 a 39 s | US$ 0,005 |
+| Dar nome aos 10 campeões do placar | `claude-sonnet-5-6` | 9 de 10 nomeados e 1 em branco, igual em 2 rodadas; 6 a 8 s | US$ 0,012 |
+| Escrever a análise | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
+| **Uma partida inteira** | | soma das três chamadas, medidas em separado | **cerca de US$ 0,03** |
+| Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | 120 de 120 campos; campeão nomeado em metade das linhas num trio de prints e em todas no outro; 11 s | US$ 0,022 |
+
+O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad) e a função publicada ainda não foi exercitada de ponta a ponta: em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
+
+Limite de 20 chamadas de cada tipo por usuário a cada 24 horas (tabela `match_calls`, escrita só pela função); o saldo aparece antes de ler e antes de analisar. Segredos da função, além do `ANTHROPIC_API_KEY` e do `META_URL` que ela divide com a `strategy`:
+
+| Segredo | Obrigatório | Para quê |
+| --- | --- | --- |
+| `MATCHES_READ_MODEL` | não | Modelo que lê os números (padrão `claude-haiku-5-5`). |
+| `MATCHES_NAMES_MODEL` | não | Modelo que dá nome aos retratos e lê a lista de histórico (padrão `claude-sonnet-5-6`). |
+| `MATCHES_ANALYSIS_MODEL` | não | Modelo que escreve a análise (padrão `claude-sonnet-5-6`). |
+| `MATCHES_DAILY_LIMIT` | não | Limite diário por usuário e por tipo de chamada (padrão 20). Se mudar, defina `VITE_MATCHES_DAILY_LIMIT` igual no build. |
+
+Para publicar: aplicar `supabase/migrations/20261231120000_matches.sql` e `supabase functions deploy matches --no-verify-jwt` (a função confere o login no próprio código). Enquanto a função não estiver publicada, a aba abre e mostra o arquivo, e a importação avisa que a leitura ainda não está ligada. `tests/matches.test.ts` cobre a conferência, as contas e o arquivo; `e2e/partidas.e2e.ts` percorre a importação inteira com o servidor simulado.
 
 ## Contas e tela inicial
 

@@ -930,12 +930,21 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   .dk-table--trend { --cols: 20px minmax(150px, 1.7fr) minmax(64px, 1fr) 54px minmax(48px, 0.7fr) minmax(48px, 0.7fr) 48px; }
   .dk-table--trend .dk-table__head > :last-child, .dk-table--trend .dk-row > :last-child { display: none; }
 }
-/* tablet deitado: a barra de cima perde os textos */
-@media (max-width: 1179px) {
+/* com quatro salas, a barra de cima perde os textos mais cedo que o resto do painel */
+@media (max-width: 1360px) {
+  .dk-fx span { display: none; }
+}
+@media (max-width: 1279px) {
   .dk-top { grid-template-columns: auto auto minmax(0, 1fr); gap: 14px; padding: 0 16px; }
-  .dk-top .wordmark > span, .dk-fx span { display: none; }
+  .dk-top .wordmark > span { display: none; }
   .dk-nav button { padding: 0 10px; letter-spacing: 0.12em; }
   .dk-tools { gap: 8px; }
+}
+@media (max-width: 1079px) {
+  .dk-nav .dk-key { display: none; }
+}
+/* tablet deitado */
+@media (max-width: 1179px) {
   .dk-main { padding-inline: 16px; }
   .dk-draft { grid-template-columns: 160px minmax(0, 1fr) 160px; gap: 12px; }
   .dk-work { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -971,3 +980,29 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 @media (prefers-reduced-motion: reduce) {
   .desk *, .desk *::before, .desk *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Partidas ---------- */
+.desk .mt { max-width: 1280px; margin: 0 auto; padding: 8px 0 24px; animation: dk-in 0.6s var(--ease) both; }
+.desk .mt-head { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px; margin-bottom: 20px; }
+.desk .mt-title { font-size: 52px; }
+.desk .mt-lead { font-size: 15px; max-width: 64ch; }
+.desk .mt-import { width: 300px; margin: 0; }
+.desk .mt-import:hover:not(:disabled) { filter: brightness(1.1); }
+.desk .mt-cols { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.desk .mt-retro, .desk .mt-archive, .desk .mt-empty {
+  margin: 0; padding: 20px;
+  background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(18px) saturate(1.25);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(242, 221, 164, 0.05);
+}
+.desk .mt-retro { position: sticky; top: 0; }
+.desk .mt-empty { max-width: 720px; }
+.desk .mt-tile { background: rgba(11, 10, 20, 0.5); }
+.desk .mt-row { background: rgba(11, 10, 20, 0.45); transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease); }
+.desk button.mt-row:hover { background: rgba(42, 37, 48, 0.7); border-color: var(--line-strong); border-left-color: var(--dim); }
+.desk button.mt-row--win:hover { border-left-color: var(--good); }
+.desk button.mt-row--loss:hover { border-left-color: var(--bad); }
+.dk-veil .mt-body { padding: 20px 32px 32px; }
+.dk-veil .mt-choice:hover { border-color: var(--gold-hi); }
+.dk-veil .mt-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dk-veil .mt-review ul { grid-template-columns: 1fr; }
+.dk-veil .mt-review__nums:hover b, .dk-veil .mt-team__face:hover, .dk-veil .mt-review__face:hover { filter: brightness(1.25); }

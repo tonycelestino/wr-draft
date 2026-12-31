@@ -1,0 +1,193 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { toMatch, type MetaLite } from '../supabase/functions/matches/core';
+
+// A área Partidas de ponta a ponta, com o servidor simulado: importar, conferir, salvar, analisar e ver o retrospecto.
+// As respostas da função são as de uma partida inventada; nenhum print de verdade e nenhuma chamada de IA.
+
+const env = readFileSync(new URL('../.env', import.meta.url), 'utf8');
+const ref = new URL(/VITE_SUPABASE_URL=(\S+)/.exec(env)![1]).hostname.split('.')[0];
+const meta = JSON.parse(readFileSync(new URL('../public/data/meta.json', import.meta.url), 'utf8')) as MetaLite;
+
+const NAMES = ['Vayne', 'Master Yi', 'Vex', 'Miss Fortune', 'Lux', 'Teemo', 'Amumu', "Vel'Koz", "Kog'Maw", 'Blitzcrank'];
+const KDA = [[1, 4, 2], [3, 5, 1], [1, 3, 3], [2, 3, 2], [0, 4, 5], [5, 1, 6], [4, 2, 9], [6, 1, 5], [3, 2, 7], [1, 1, 12]];
+const GOLD = [9000, 11000, 9500, 10000, 8500, 13000, 12000, 13500, 12500, 9462];
+const FROM = [[500, 6000, 200, 300], [900, 2500, 3900, 400], [400, 5500, 100, 500], [700, 5600, 0, 700], [300, 900, 0, 200], [1800, 5800, 300, 2500], [1500, 2200, 4300, 2300], [2100, 6100, 100, 2600], [1900, 5700, 0, 2400], [700, 300, 0, 1900]];
+/** O que a leitura devolve: os números, sem os campeões (eles vêm da chamada de nomes). */
+const READ = toMatch({
+  result: 'loss', ak: 7, ek: 19, duration: '16:44', mode: 'RANKED',
+  players: KDA.map(([k, d, a], i) => ({ me: i === 1, k, d, a, g: GOLD[i], s: 100 + i, b: i === 7 ? 'mvp' : null, dmg: 5000 + i * 1000, dmgp: 20, tk: 8000 + i * 500, hl: 300 * i, hlp: 20, tf: 40 + i, gp: 20, gf: FROM[i] })),
+  items: [{ n: 'Kraken Slayer', c: 2900 }, { n: "Guinsoo's Rageblade", c: 3000 }],
+  tl: { ag: 48000, eg: 60462, lead: [-0.2, -0.9, -1.9, -2.4, -2.1, -2.5, -2.8, -2.9, -3.2, -3, -2.8, -3.2, -4.9, -8.6, -10.9, -11.5], ak: ['2:10', '5:31'], ek: ['1:50', '13:05', '13:40'], ao: ['6:00'], eo: ['12:58', '14:20'] },
+}, meta)!;
+const IDS = NAMES.map((n) => Object.values(meta.champions).find((c) => c.name === n)?.id ?? null);
+const ANALYSIS = 'Observações:\n1. Você morreu 5 vezes e Amumu terminou com 9 assistências.\n2. A vantagem caiu de -3,2 para -10,9 mil entre os minutos 12 e 15.\n3. O inimigo fez 11700 de ouro em torres contra 2100 do seu time.\n\nAções para a próxima partida:\n1. Defenda a torre do meio antes do minuto 12.\n2. Termine o terceiro item antes de lutar.';
+const LIST = [
+  { champion: 'MasterYi', result: 'loss', kills: 3, deaths: 5, assists: 1, gold: 11000, badge: null, date: '12/28/2026', time: '21:14' },
+  { champion: 'MasterYi', result: 'win', kills: 9, deaths: 2, assists: 4, gold: 12800, badge: 'mvp', date: '12/28/2026', time: '20:40' },
+  { champion: null, result: 'win', kills: 4, deaths: 3, assists: 10, gold: 9900, badge: null, date: '12/27/2026', time: '19:02' },
+];
+// Um PNG de 1x1: a leitura é simulada, a imagem só precisa abrir no navegador
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const prints = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `print-${i + 1}.png`, mimeType: 'image/png', buffer: PNG }));
+
+type Row = Record<string, unknown>;
+
+/** Um Supabase de mentira: a sessão já está no aparelho, as tabelas vivem na memória do teste. */
+async function server(page: Page, rows: Row[], calls: string[]) {
+  const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(/supabase\.co/, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    if (url.pathname.endsWith('/rest/v1/lane_pools')) return json(route, req.method() === 'GET' ? [{ lane: 'jungle', champions: ['MasterYi', 'Amumu'] }] : []);
+    if (url.pathname.endsWith('/rest/v1/matches')) {
+      const id = url.searchParams.get('id')?.replace('eq.', '');
+      if (req.method() === 'GET') return json(route, rows);
+      if (req.method() === 'POST') {
+        for (const row of req.postDataJSON() as Row[]) if (!rows.some((r) => r.fingerprint === row.fingerprint)) rows.push({ analysis: null, created_at: new Date().toISOString(), ...row });
+        return json(route, [], 201);
+      }
+      if (req.method() === 'PATCH') Object.assign(rows.find((r) => r.id === id) ?? {}, req.postDataJSON());
+      if (req.method() === 'DELETE') rows.splice(rows.findIndex((r) => r.id === id), 1);
+      return route.fulfill({ status: 204 });
+    }
+    if (url.pathname.endsWith('/functions/v1/matches')) {
+      const body = req.postDataJSON();
+      calls.push(body.action);
+      if (body.action === 'read') return json(route, { match: READ, scoreboard: 0, checks: [] });
+      if (body.action === 'names') return json(route, { champions: [...IDS.slice(0, 8), null, IDS[9]] });
+      if (body.action === 'list') return json(route, { rows: LIST });
+      const row = rows.find((r) => r.id === body.id);
+      if (!row) return json(route, { error: 'not_found' }, 404);
+      row.analysis = ANALYSIS;
+      return json(route, { analysis: ANALYSIS, cached: false });
+    }
+    if (url.pathname.includes('/rest/v1/')) return json(route, []);
+    return route.abort();
+  });
+  await page.addInitScript((key) => {
+    const user = { id: 'e2e', email: 'e2e@example.com', user_metadata: { name: 'Teste' }, aud: 'authenticated', role: 'authenticated' };
+    localStorage.setItem(key, JSON.stringify({ access_token: 'e2e', refresh_token: 'e2e', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, user }));
+    localStorage.setItem('wr-draft:account', JSON.stringify({ id: 'e2e', email: 'e2e@example.com', name: 'Teste' }));
+    localStorage.setItem('wr-draft:pool:e2e', JSON.stringify({ pool: { jungle: ['MasterYi', 'Amumu'] }, dirty: false }));
+    localStorage.setItem('wr-draft:fx', 'off');
+  }, `sb-${ref}-auth-token`);
+}
+
+test.describe('no celular', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('importa uma partida, confere, salva e recebe a análise', async ({ page }) => {
+    const rows: Row[] = [];
+    const calls: string[] = [];
+    await server(page, rows, calls);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Partidas' }).click();
+    await expect(page.getByRole('heading', { name: 'Como funciona' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Importar prints' }).click();
+    await page.getByRole('button', { name: /Uma partida, com análise/ }).click();
+    const read = page.getByRole('button', { name: 'Ler a partida' });
+    await page.locator('input[type=file]').setInputFiles(prints(3));
+    // Com três prints ainda falta um dos obrigatórios
+    await expect(read).toBeDisabled();
+    await expect(page.getByText('Faltam 1 dos 4 prints obrigatórios.')).toBeVisible();
+    await page.locator('input[type=file]').setInputFiles(prints(1));
+    await read.click();
+
+    // Revisão: os números da leitura, os nomes chegando em seguida, e um retrato sem reconhecer
+    const dialog = page.getByRole('dialog', { name: 'Uma partida' });
+    await expect(dialog.getByRole('radio', { name: 'Derrota' })).toBeChecked();
+    await expect(dialog.getByText('Master Yi')).toBeVisible();
+    await expect(dialog.getByText('3/5/1 · 11.000 de ouro')).toBeVisible();
+    await expect(dialog.getByText('Um campeão não foi reconhecido')).toBeVisible();
+    await dialog.getByRole('button', { name: /Dragão: campeão não reconhecido/ }).click();
+    await page.getByPlaceholder('Buscar campeão').fill('kog');
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByText("Kog'Maw")).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
+
+    // A partida abre com a análise, as comparações e o gráfico
+    const sheet = page.getByRole('dialog', { name: /Partida: Master Yi, Derrota/ });
+    await expect(sheet.getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
+    await expect(sheet.getByText('Defenda a torre do meio antes do minuto 12.')).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'De onde veio o ouro' })).toBeVisible();
+    await expect(sheet.getByText('11.700')).toBeVisible();
+    await expect(sheet.getByRole('img', { name: /Vantagem de ouro/ })).toBeVisible();
+    expect(calls).toEqual(['read', 'names', 'analyze']);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ source: 'detail', result: 'loss', lane: 'jungle', champion: 'MasterYi', kills: 3, deaths: 5, assists: 1, gold: 11000 });
+    // De cada jogador vão só os números, a rota e o id do campeão: não existe campo para apelido
+    const sent = rows[0].data as { players: Row[] };
+    expect(Object.keys(sent.players[0]).sort()).toEqual(['assists', 'badge', 'champion', 'damage', 'damagePct', 'deaths', 'fight', 'from', 'gold', 'goldPct', 'heal', 'healPct', 'kills', 'lane', 'me', 'score', 'taken', 'team']);
+
+    await sheet.getByRole('button', { name: 'Fechar' }).click();
+    await expect(page.getByRole('heading', { name: 'Seu retrospecto' })).toBeVisible();
+    await expect(page.locator('.mt-row')).toHaveCount(1);
+    await expect(page.locator('.mt-row .mt-tag--on')).toHaveText('análise');
+  });
+
+  test('importa o histórico, junta com a partida detalhada e não duplica', async ({ page }) => {
+    const rows: Row[] = [];
+    const calls: string[] = [];
+    await server(page, rows, calls);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Partidas' }).click();
+
+    // Primeiro a partida detalhada, sem data
+    await page.getByRole('button', { name: 'Importar prints' }).click();
+    await page.getByRole('button', { name: /Uma partida, com análise/ }).click();
+    await page.locator('input[type=file]').setInputFiles(prints(4));
+    await page.getByRole('button', { name: 'Ler a partida' }).click();
+    await page.getByRole('button', { name: 'Salvar e analisar' }).click();
+    await page.getByRole('dialog', { name: /Partida: Master Yi/ }).getByRole('button', { name: 'Fechar' }).click();
+
+    // Depois o histórico: uma linha é a mesma partida (ganha a data), duas são novas
+    await page.getByRole('button', { name: 'Importar prints' }).click();
+    await page.getByRole('button', { name: /Histórico de partidas/ }).click();
+    await page.locator('input[type=file]').setInputFiles(prints(2));
+    await page.getByRole('button', { name: 'Ler os 2 prints' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Histórico de partidas' });
+    await expect(dialog.getByText('3 partidas lidas: 2 novas, 1 completa partida já detalhada')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Salvar 3 partidas' }).click();
+
+    await expect(page.locator('.mt-row')).toHaveCount(3);
+    expect(rows).toHaveLength(3);
+    expect(rows.find((r) => r.source === 'detail')).toMatchObject({ played_at: '2026-12-28T21:14:00', analysis: ANALYSIS });
+    // Retrospecto: 2 vitórias em 3, e uma partida sem campeão reconhecido
+    await expect(page.locator('.mt-tile').first()).toContainText('67%');
+    await expect(page.getByText('1 partida está sem campeão reconhecido')).toBeVisible();
+
+    // Importar o mesmo histórico de novo não acrescenta nada
+    await page.getByRole('button', { name: 'Importar prints' }).click();
+    await page.getByRole('button', { name: /Histórico de partidas/ }).click();
+    await page.locator('input[type=file]').setInputFiles(prints(1));
+    await page.getByRole('button', { name: 'Ler o print' }).click();
+    await expect(page.getByRole('button', { name: 'Nada novo para salvar' })).toBeDisabled();
+  });
+});
+
+test('no painel: a tecla 4 abre a sala e os atalhos se calam com a janela aberta', async ({ page }) => {
+  const rows: Row[] = [];
+  await server(page, rows, []);
+  await page.goto('/');
+  await expect(page.locator('.dk-command')).toBeVisible();
+  // Os atalhos passam a valer um instante depois de a sala aparecer
+  await expect(async () => {
+    await page.keyboard.press('4');
+    await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.getByRole('button', { name: 'Importar prints' }).click();
+  await expect(page.getByRole('dialog', { name: 'Importar prints' })).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Os atalhos voltam um instante depois de a janela sumir da tela
+  await expect(async () => {
+    await page.keyboard.press('1');
+    await expect(page.locator('.dk-command')).toBeVisible({ timeout: 500 });
+  }).toPass();
+});

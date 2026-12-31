@@ -1,0 +1,205 @@
+// Partidas: lê os prints do Wild Rift e escreve a análise de uma partida já salva.
+// Os prints passam por aqui e não ficam guardados. A chave da Anthropic fica só aqui, como segredo da função (ANTHROPIC_API_KEY).
+import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
+import Anthropic from 'npm:@anthropic-ai/sdk@^1.25.0';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@^2.121.0';
+import {
+  ANALYSIS_SYSTEM, analysisPrompt, checks, listPrompt, me, namesPrompt, parseJson, READ_SYSTEM, readPrompt, scoreboardIndex, toMatch, toNames, toRows,
+  type MetaLite,
+} from './core.ts';
+
+// Ler números sai igual no modelo menor; reconhecer retrato e escrever a análise, não. Os três foram medidos com prints reais.
+const READ_MODEL = Deno.env.get('MATCHES_READ_MODEL') ?? 'claude-haiku-5-5';
+const NAMES_MODEL = Deno.env.get('MATCHES_NAMES_MODEL') ?? 'claude-sonnet-5-6';
+const ANALYSIS_MODEL = Deno.env.get('MATCHES_ANALYSIS_MODEL') ?? 'claude-sonnet-5-6';
+const META_URL = Deno.env.get('META_URL') ?? 'https://tonycelestino.github.io/wr-draft/data/meta.json';
+/** Chamadas de cada tipo por usuário a cada 24 horas. */
+const DAILY_LIMIT = Number(Deno.env.get('MATCHES_DAILY_LIMIT') ?? 20);
+
+const MAX_IMAGES = { read: 6, list: 4 };
+/** Um print reduzido pelo app tem perto de 250 KB; 1,4 milhão de caracteres em base64 é cerca de 1 MB. */
+const MAX_IMAGE_CHARS = 1_400_000;
+const MEDIA = ['image/jpeg', 'image/png', 'image/webp'] as const;
+type Kind = 'read' | 'names' | 'list' | 'analysis';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const fail = (status: number, error: string) => json(status, { error });
+
+let metaCache: { at: number; meta: MetaLite } | null = null;
+async function loadMeta(): Promise<MetaLite> {
+  if (metaCache && Date.now() - metaCache.at < 3_600_000) return metaCache.meta;
+  const res = await fetch(META_URL);
+  if (!res.ok) throw new Error(`meta ${res.status}`);
+  const meta = (await res.json()) as MetaLite;
+  metaCache = { at: Date.now(), meta };
+  return meta;
+}
+
+interface Image {
+  type: 'image';
+  source: { type: 'base64'; media_type: (typeof MEDIA)[number]; data: string };
+}
+/** Só imagens em base64, de tipo conhecido e tamanho de print reduzido. null quando alguma não serve. */
+function images(input: unknown, max: number): Image[] | null {
+  if (!Array.isArray(input) || !input.length || input.length > max) return null;
+  const out: Image[] = [];
+  for (const raw of input) {
+    const media = MEDIA.find((m) => m === raw?.media);
+    const data = raw?.data;
+    if (!media || typeof data !== 'string' || data.length < 1000 || data.length > MAX_IMAGE_CHARS) return null;
+    out.push({ type: 'image', source: { type: 'base64', media_type: media, data } });
+  }
+  return out;
+}
+
+class Refused extends Error {}
+
+/** Uma chamada ao modelo, do começo ao fim. Devolve o texto e o que ela gastou. */
+async function ask(client: Anthropic, model: string, system: string, content: (Image | { type: 'text'; text: string })[], maxTokens: number) {
+  const stream = client.beta.messages.stream({
+    model,
+    max_tokens: maxTokens,
+    // Esforço baixo foi o medido: os números saem iguais e a resposta chega antes
+    output_config: { effort: 'low' },
+    // Se o modelo recusar por política, a API tenta de novo num modelo de reserva na mesma chamada (os Haiku não têm reserva)
+    ...(model.includes('haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+    system,
+    messages: [{ role: 'user', content }],
+  });
+  const message = await stream.finalMessage();
+  if (message.stop_reason !== 'end_turn') throw new Refused(String(message.stop_reason));
+  const text = message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
+  return { text, model: message.model, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens };
+}
+
+function modelError(err: unknown): Response {
+  if (err instanceof Refused) {
+    console.error('anthropic: resposta interrompida', err.message);
+    return fail(502, 'model');
+  }
+  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+    console.error('anthropic: chave recusada');
+    return fail(503, 'not_configured');
+  }
+  if (err instanceof Anthropic.RateLimitError) return fail(503, 'busy');
+  if (err instanceof Anthropic.APIError) {
+    console.error('anthropic', err.status, err.message);
+    return fail(err.status === 400 || err.status === 413 ? 400 : 502, err.status === 400 || err.status === 413 ? 'image' : 'model');
+  }
+  console.error('anthropic', err);
+  return fail(502, 'model');
+}
+
+/**
+ * Reserva uma chamada no limite do dia antes de gastar com o modelo: pedidos simultâneos não passam do teto.
+ * Devolve o id da reserva, ou a resposta de erro. Chamada que falha devolve a vaga (`release`).
+ */
+async function reserve(admin: SupabaseClient, user: string, kind: Kind, model: string): Promise<string | Response> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const { count, error } = await admin.from('match_calls').select('id', { count: 'exact', head: true }).eq('user_id', user).eq('kind', kind).gte('created_at', since);
+  if (error) return fail(503, 'storage');
+  if ((count ?? 0) >= DAILY_LIMIT) return fail(429, 'limit');
+  const { data, error: insertError } = await admin.from('match_calls').insert({ user_id: user, kind, model }).select('id').single();
+  if (insertError || !data) return fail(503, 'storage');
+  return data.id as string;
+}
+const release = (admin: SupabaseClient, id: string) => admin.from('match_calls').delete().eq('id', id);
+const settle = (admin: SupabaseClient, id: string, used: { model: string; tokensIn: number; tokensOut: number }) =>
+  admin.from('match_calls').update({ model: used.model, tokens_in: used.tokensIn, tokens_out: used.tokensOut }).eq('id', id);
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== 'POST') return fail(405, 'method');
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const token = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  const { data: auth } = await admin.auth.getUser(token);
+  const user = auth?.user;
+  if (!user) return fail(401, 'auth');
+
+  const body = await req.json().catch(() => null);
+  const action = body?.action;
+  if (action !== 'read' && action !== 'names' && action !== 'list' && action !== 'analyze') return fail(400, 'input');
+
+  let meta: MetaLite;
+  try {
+    meta = await loadMeta();
+  } catch (err) {
+    console.error('meta', err);
+    return fail(503, 'meta');
+  }
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!apiKey) return fail(503, 'not_configured');
+  const client = new Anthropic({ apiKey });
+
+  // ---- Análise de uma partida que já está salva ----
+  if (action === 'analyze') {
+    if (typeof body.id !== 'string') return fail(400, 'input');
+    const { data: row, error } = await admin.from('matches').select('id, data, analysis').eq('id', body.id).eq('user_id', user.id).maybeSingle();
+    if (error) return fail(503, 'storage');
+    if (!row) return fail(404, 'not_found');
+    if (row.analysis) return json(200, { analysis: row.analysis, cached: true });
+    // A linha foi escrita pelo navegador: passa pela mesma conferência da leitura antes de virar texto para o modelo
+    const match = toMatch(row.data, meta);
+    if (!match || !me(match)) return fail(400, 'input');
+
+    const slot = await reserve(admin, user.id, 'analysis', ANALYSIS_MODEL);
+    if (slot instanceof Response) return slot;
+    try {
+      const out = await ask(client, ANALYSIS_MODEL, ANALYSIS_SYSTEM, [{ type: 'text', text: analysisPrompt(match, meta) }], 4000);
+      if (!out.text) throw new Refused('vazio');
+      console.log('matches', JSON.stringify({ kind: 'analysis', model: out.model, in: out.tokensIn, out: out.tokensOut }));
+      await settle(admin, slot, out);
+      const { error: saveError } = await admin.from('matches').update({ analysis: out.text, analysis_model: out.model, analyzed_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', user.id);
+      if (saveError) console.error('matches update', saveError.message);
+      return json(200, { analysis: out.text, cached: false });
+    } catch (err) {
+      await release(admin, slot);
+      return modelError(err);
+    }
+  }
+
+  // ---- Nomes dos dez campeões, a partir do print do placar ----
+  if (action === 'names') {
+    const shots = images([body.image], 1);
+    if (!shots) return fail(400, 'image');
+    const slot = await reserve(admin, user.id, 'names', NAMES_MODEL);
+    if (slot instanceof Response) return slot;
+    try {
+      const out = await ask(client, NAMES_MODEL, READ_SYSTEM, [...shots, { type: 'text', text: namesPrompt(meta) }], 4000);
+      console.log('matches', JSON.stringify({ kind: 'names', model: out.model, in: out.tokensIn, out: out.tokensOut }));
+      await settle(admin, slot, out);
+      return json(200, { champions: toNames(parseJson(out.text), meta) ?? Array(10).fill(null) });
+    } catch (err) {
+      await release(admin, slot);
+      return modelError(err);
+    }
+  }
+
+  // ---- Leitura dos prints: uma partida (read) ou a lista de histórico (list) ----
+  const shots = images(body.images, MAX_IMAGES[action]);
+  if (!shots) return fail(400, 'image');
+  // A lista precisa do nome do campeão em cada linha: vai para o modelo que reconhece retrato
+  const model = action === 'read' ? READ_MODEL : NAMES_MODEL;
+  const slot = await reserve(admin, user.id, action, model);
+  if (slot instanceof Response) return slot;
+  try {
+    const out = await ask(client, model, READ_SYSTEM, [...shots, { type: 'text', text: action === 'read' ? readPrompt() : listPrompt(meta) }], action === 'read' ? 20_000 : 8000);
+    console.log('matches', JSON.stringify({ kind: action, model: out.model, images: shots.length, in: out.tokensIn, out: out.tokensOut }));
+    await settle(admin, slot, out);
+    const raw = parseJson(out.text);
+    if (action === 'list') return json(200, { rows: toRows(raw, meta) });
+    const match = toMatch(raw, meta);
+    // Os prints não eram de uma partida (ou faltou o placar): nada a salvar, mas a chamada foi feita
+    if (!match) return fail(422, 'unreadable');
+    return json(200, { match, scoreboard: scoreboardIndex(raw, shots.length), checks: checks(match) });
+  } catch (err) {
+    await release(admin, slot);
+    return modelError(err);
+  }
+});
