@@ -154,7 +154,7 @@ export function App() {
             onStrategy={() => setStrategy(true)}
           />
         ) : (
-          <MetaList meta={meta} rank={prefs.rank} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
+          <MetaList meta={meta} rank={prefs.rank} pool={store.pool} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
         )}
         <footer className="foot">
           <p>
@@ -183,7 +183,7 @@ export function App() {
       )}
 
       {open && meta.champions[open.id] && (
-        <ChampionSheet meta={meta} rank={prefs.rank} champ={meta.champions[open.id]} lane={open.lane} onRank={(rank) => setPrefs({ rank })} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />
+        <ChampionSheet meta={meta} rank={prefs.rank} champ={meta.champions[open.id]} lane={open.lane} pool={store.pool} onRank={(rank) => setPrefs({ rank })} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />
       )}
     </div>
   );

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { champIcon, fetchHistoryDates, fetchSnapshot, fmtDate, fmtPct, laneLabel } from '../data';
 import { metaShift, weekBase, type Mover, type Snapshot } from '../shift';
-import type { Lane, Meta, Rank } from '../types';
+import { isFav } from '../pool/favorites';
+import type { Lane, Meta, Pool, Rank } from '../types';
 import { Delta } from './Delta';
+import { FavBox } from './Fav';
 import { LaneIcon } from './Icons';
 
 type Tab = 'up' | 'down' | 'fresh';
@@ -19,7 +21,7 @@ const EMPTY: Record<Tab, string> = {
 const short = (date: string) => fmtDate(date).replace(/\.$/, '');
 
 /** O que mudou no meta, em todas as rotas: desde o dia anterior e, havendo histórico, desde a semana passada. */
-export function MetaShift({ meta, rank, onOpen }: { meta: Meta; rank: Rank; onOpen: (id: string, lane: Lane) => void }) {
+export function MetaShift({ meta, rank, pool, onOpen }: { meta: Meta; rank: Rank; pool: Pool; onOpen: (id: string, lane: Lane) => void }) {
   const [tab, setTab] = useState<Tab>('up');
   const [week, setWeek] = useState<Snapshot | null>(null);
   const [span, setSpan] = useState<'day' | 'week'>('day');
@@ -72,7 +74,7 @@ export function MetaShift({ meta, rank, onOpen }: { meta: Meta; rank: Rank; onOp
       <div role="tabpanel">
         {rows.map((m) => (
           <button key={`${m.champ.id}:${m.lane}`} className="shift__row" onClick={() => onOpen(m.champ.id, m.lane)}>
-            <img src={champIcon(meta, m.champ)} alt="" loading="lazy" />
+            <FavBox fav={isFav(pool, m.champ.id, m.lane)}><img src={champIcon(meta, m.champ)} alt="" loading="lazy" /></FavBox>
             <span className="shift__who">
               <b>{m.champ.name}</b>
               <small><LaneIcon lane={m.lane} size={14} />{laneLabel(m.lane)}</small>

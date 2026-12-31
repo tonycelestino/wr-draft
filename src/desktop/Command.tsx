@@ -5,6 +5,7 @@ import { emptyDraft, rankPool, recommend, suggestPoolBans } from '../engine';
 import { Delta } from '../components/Delta';
 import { LaneIcon } from '../components/Icons';
 import { PickName, PickWhy } from '../components/PickCard';
+import { isFav } from '../pool/favorites';
 import type { Session } from '../session';
 import type { Lane } from '../types';
 import { metaShift, type Mover } from '../shift';
@@ -55,7 +56,7 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
   const mover = (m: Mover) => (
     <li key={`${m.champ.id}:${m.lane}`}>
       <button onClick={() => s.setOpen({ id: m.champ.id, lane: m.lane })}>
-        <Face meta={meta} champ={m.champ} size={34} />
+        <Face meta={meta} champ={m.champ} size={34} fav={isFav(pool, m.champ.id, m.lane)} />
         <span className="dk-mover__name">{m.champ.name}</span>
         <LaneIcon lane={m.lane} size={15} />
         <span className="dk-num">{fmtPct(m.stat.wr)}</span>
@@ -172,7 +173,7 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
                 <b>Novos na rota</b>
                 {moved.fresh.slice(0, 3).map((m) => (
                   <button key={`${m.champ.id}:${m.lane}`} onClick={() => s.setOpen({ id: m.champ.id, lane: m.lane })} title={`${m.champ.name} passou a ter estatística em ${laneLabel(m.lane)}`}>
-                    <Face meta={meta} champ={m.champ} size={22} /> {m.champ.name} <LaneIcon lane={m.lane} size={13} />
+                    <Face meta={meta} champ={m.champ} size={22} fav={isFav(pool, m.champ.id, m.lane)} /> {m.champ.name} <LaneIcon lane={m.lane} size={13} />
                   </button>
                 ))}
               </p>
@@ -192,7 +193,7 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
                 {list.map((r) => (
                   <li key={r.champ.id}>
                     <button onClick={() => s.setOpen({ id: r.champ.id, lane: l })}>
-                      <Face meta={meta} champ={r.champ} size={36} />
+                      <Face meta={meta} champ={r.champ} size={36} fav={isFav(pool, r.champ.id, l)} />
                       <span>
                         <strong>{r.champ.name}</strong>
                         <em><TierBadge tier={r.standing.tier} /> {fmtPct(r.standing.stat.wr)}</em>
@@ -211,7 +212,7 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
           {banned.map((b) => (
             <li key={b.champ.id}>
               <button onClick={() => s.setOpen({ id: b.champ.id, lane: b.lane })}>
-                <Face meta={meta} champ={b.champ} size={34} />
+                <Face meta={meta} champ={b.champ} size={34} fav={isFav(pool, b.champ.id)} />
                 <span className="dk-banlist__name">{b.champ.name}</span>
                 <Bar value={b.standing.stat.br} max={maxBan} tone="bad" />
                 <span className="dk-num">{fmtPct(b.standing.stat.br)}</span>
