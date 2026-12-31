@@ -229,9 +229,11 @@ h2.enemy, h3.enemy { color: var(--enemy); }
 .picks .pick { min-height: 72px; grid-template-columns: 20px 52px minmax(0, 1fr) auto; }
 .pick--best { border-color: var(--gold); background: var(--panel-2); }
 .pick__tag {
-  position: absolute; right: 12px; top: -17px;
-  font: 19px/1 var(--marker); color: var(--enemy);
-  transform: rotate(-4deg); white-space: nowrap; pointer-events: none;
+  position: absolute; right: 10px; top: -13px; z-index: 1;
+  /* fundo cheio: a moldura do cartão não risca as letras */
+  padding: 4px 10px 5px; background: var(--enemy); clip-path: var(--cut-s);
+  font: 17px/1 var(--marker); letter-spacing: 0.04em; color: var(--bg);
+  transform: rotate(-3deg); white-space: nowrap; pointer-events: none;
 }
 .pick img { width: 48px; height: 48px; clip-path: var(--cut); }
 .picks .pick img { width: 52px; height: 52px; }
