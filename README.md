@@ -92,6 +92,8 @@ Enquanto o Google não for ativado no painel, o botão "Continuar com Google" av
 
 A tela inicial usa o motor do [scroll-craft](https://github.com/nateherkai/scroll-craft) (cópia sem edição em `src/landing/engine/`). O brief está em `scrollcraft/builds/landing/BRIEF.md`. O hero é uma pintura original em camadas (`src/landing/art/hero/`), gerada por IA e sem arte da Riot.
 
+Por trás do conteúdo roda um mundo em WebGL (`src/landing/gl/`, three.js): a pintura em planos 3D, um cristal que acompanha a página e um campo de partículas que se redesenha a cada seção. Ele é baixado depois da primeira pintura e fica fora do cache offline. Sem WebGL, com movimento reduzido ou em aparelho que não sustenta a taxa de quadros, a página usa a versão em camadas de CSS. Para comparar: `?gl=off` desliga o 3D.
+
 ## Deploy e atualização automática
 
 `.github/workflows/sync-deploy.yml` roda todo dia: sincroniza os dados, salva o snapshot no repositório, faz o build e publica no GitHub Pages. Para ativar, em **Settings → Pages**, escolha **Source: GitHub Actions**. O agendamento só roda na branch padrão.

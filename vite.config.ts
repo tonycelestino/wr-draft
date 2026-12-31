@@ -30,7 +30,8 @@ export default defineConfig({
       workbox: {
         // as pinceladas, o granulado e a arte do Início entram no cache offline; as imagens da tela pública, não
         globPatterns: ['**/*.{js,css,html,woff2,svg}', 'assets/{brush,grain,duelo}-*.{webp,png}'],
-        globIgnores: ['**/*{cyrillic,greek,vietnamese,extra}*'],
+        // o 3D da tela pública só serve a quem ainda não entrou: fica fora do cache offline
+        globIgnores: ['**/*{cyrillic,greek,vietnamese,extra}*', '**/world-*.js'],
         runtimeCaching: [
           {
             // Dados: rede primeiro (sempre frescos), cache como reserva offline

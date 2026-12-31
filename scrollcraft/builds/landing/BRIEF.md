@@ -34,22 +34,43 @@ pin e parallax.
 curiosidade (a cidade em camadas) → reconhecimento ("é para o meu draft") → pico de
 encanto ("ele pensa de verdade") → confiança (ficha e fontes) → resolução (a marca se fecha).
 
+## Segunda versão: o mundo em 3D
+
+Pedido do Tony depois de ver a primeira no ar: "podemos explorar melhor a experiência da
+landing page, inclusive melhorar o design das sessões após a hero section, que ficaram meio
+apagadas e sem graça. [...] Quero uma experiência realmente única e cinematográfica [...]
+Quem sabe até usar algum elemento 3D com webgl". Vieram junto onze referências de design
+inspirado em League of Legends e Arcane no Behance e quatro sites (landonorris.com,
+jeskojets.com, breakthroughenergy.org, midlife.engineering).
+
+O que saiu das referências: fundo quase preto com ouro velho e um único acento por seção;
+molduras de fio duplo com cantos chanfrados e gemas; anéis com marcações; palavra gigante
+em contorno atrás do conteúdo; granulado de filme; um objeto que fica na tela a página
+inteira e muda de pose a cada seção; um canvas fixo atrás do conteúdo.
+
+A ideia: a centelha da ponte é um cristal hextec de verdade. A rolagem atravessa o cristal
+e cai num campo de partículas que desenha cada passo da explicação. O cristal acompanha a
+página inteira, vira ouro quando a resposta chega e, no fim, as partículas montam o logo.
+
 ## Atos
 
-1. **Abertura**, pin 2. Pintura em três camadas (céu, cidades e ponte, primeiro plano) mais
-   névoa, centelha e brasas, cada uma com a sua taxa; a câmera avança até a ponte entre os
-   dois lados da cidade, a cidade entra em foco e o primeiro plano desfoca e sai de quadro.
-   Título cinético que recebe o visitante; segunda fala no meio do avanço.
-2. **Como funciona**, flow com entrada escalonada. Três afirmações simples, sem números.
+1. **Abertura**, pin 2.2. A mesma pintura em três camadas, agora em planos 3D: a câmera
+   avança até a ponte, a cidade entra em foco e o primeiro plano desfoca. A centelha é o
+   cristal com três aros de latão. No fim do ato a câmera atravessa o cristal.
+2. **Como funciona**, pin 3.2. Três passos, um por vez. As partículas desenham o mapa com
+   as três rotas, depois os dez espaços do draft (cinco azuis, cinco magenta), depois três
+   anéis de ouro em volta do cristal, que vira ouro.
 3. **O relógio do draft**, pin 3.6 (pico e assinatura). O motor real (`recommend()`) roda
    sobre o `meta.json` do dia: a cada passo da rolagem trava um inimigo que é counter do
-   melhor pick atual, e o pódio se reordena. Rotulado como demonstração com a data dos dados.
-4. **A ficha**, pan horizontal. Build, runas e feitiços, ordem de habilidades e counters do
-   campeão que venceu a demonstração, com dados e ícones reais.
-5. **Os números**, flow com contagem. Só números lidos do `meta.json` (campeões, rotas,
-   faixas de elo) e as fontes dos dados.
-6. **Fecho**, pin 1.5. As duas pinceladas do logo entram pelos lados e se cruzam no W;
-   "Criar conta" e "Já tenho conta".
+   melhor pick atual, e o pódio se reordena. Cada inimigo solta um pulso magenta no mundo
+   3D; a resposta final solta um pulso de ouro e a moldura do painel muda de gema.
+4. **A ficha**, pan horizontal 2.8. Build, runas e feitiços, ordem de habilidades e counters
+   do campeão que venceu, em cartas com moldura que se inclinam ao passar. Fitas de
+   partículas correm atrás.
+5. **Os números**, flow com contagem. Só números lidos do `meta.json`, em numerais de ouro
+   dentro de mostradores, e as fontes dos dados.
+6. **Fecho**, pin 1.8. As partículas montam o hexágono e o W; a cidade volta ao fundo,
+   desfocada; "Criar conta" e "Já tenho conta".
 
 ## Regras que valem aqui
 
@@ -63,3 +84,9 @@ encanto ("ele pensa de verdade") → confiança (ficha e fontes) → resolução
   telas baixas (celular deitado) têm um arranjo compacto.
 - Movimento reduzido: nada fixa, nada depende da rolagem, a demonstração mostra o estado final.
 - O motor (`src/landing/engine/scrollcraft.{js,css}`) é cópia sem edição do scroll-craft 0.3.1.
+- O mundo 3D (`src/landing/gl/`, three.js) é carregado depois da primeira pintura e fica
+  fora do cache offline. A versão em camadas de CSS continua sendo o estado inicial e o
+  plano B: sem WebGL, com perda de contexto ou se o aparelho não sustentar a taxa de quadros
+  (primeiro baixa a resolução, depois desliga), a página volta para ela. `?gl=off` força o
+  plano B e `?gl=force` desliga a medição de quadros (para testes).
+- Com movimento reduzido o 3D nem é carregado.

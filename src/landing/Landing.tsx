@@ -13,6 +13,7 @@ import mCity from './art/hero/m-city.webp';
 import mFg from './art/hero/m-fg.webp';
 import veeBlue from './art/vee-blue.svg';
 import veePink from './art/vee-pink.svg';
+import type { World } from './gl/world';
 
 declare global {
   interface Window {
@@ -23,6 +24,13 @@ declare global {
 const STEPS = [0.1, 0.25, 0.4, 0.55, 0.7];
 const ROW = 68;
 const ROW_SHORT = 50;
+
+/** Os três passos do ato "Como funciona": cada um ocupa um trecho da rolagem. */
+const HOW = [
+  { cue: '0.04 0.37', title: 'Diga sua rota.', text: 'Barão, Selva, Meio, Dragão ou Suporte. O ranking muda de uma para a outra.' },
+  { cue: '0.39 0.69', title: 'Marque os picks.', text: 'Aliados, inimigos e bans, na ordem em que aparecem na sua tela.' },
+  { cue: '0.71 1', title: 'Receba a resposta.', text: 'O melhor campeão para aquele draft, com o motivo escrito ao lado.' },
+];
 
 const Wordmark = () => (
   <span className="wordmark"><img src="./icons/logo.svg" alt="" /><span><b>WR</b>Draft</span></span>
@@ -114,7 +122,7 @@ function DraftPanel({ meta, demo, step }: { meta: Meta; demo: Demo; step: number
   const frame = demo.frames[locked];
   const place = new Map(frame.map((s, i) => [s.champ.id, { i, s }]));
   return (
-    <div className="lp-panel" aria-label="Draft de demonstração">
+    <div className="lp-panel hx" data-gl-slot="panel" data-tone={step > 5 ? 'gold' : locked > 0 ? 'pink' : 'cyan'} aria-label="Draft de demonstração">
       <div className="lp-panel__head">
         <span className="eyebrow">Demonstração · dados de {fmtDate(meta.statsDate).replace(/\.$/, '')}</span>
         <span className="lp-chip"><LaneIcon lane={demo.lane} size={16} />{LANES.find((l) => l.id === demo.lane)!.label}</span>
@@ -151,6 +159,9 @@ function DraftPanel({ meta, demo, step }: { meta: Meta; demo: Demo; step: number
   );
 }
 
+/** Em que ponto da trilha a carta passa pelo centro: é o que decide para que lado ela se inclina. */
+const at = (i: number) => ({ '--at': 0.3 + i * 0.2 }) as React.CSSProperties;
+
 function Sheet({ meta, demo }: { meta: Meta; demo: Demo }) {
   const c = demo.winner;
   const b = c.builds.find((x) => x.lane === demo.lane) ?? c.builds[0];
@@ -159,7 +170,7 @@ function Sheet({ meta, demo }: { meta: Meta; demo: Demo }) {
   const threats = c.counters.map((id) => meta.champions[id]).filter(Boolean);
   return (
     <>
-      <article className="lp-card">
+      <article className="lp-card hx" style={at(0)}>
         <h3>Build completa</h3>
         <div className="items">
           {b.final.map((s, i) => (
@@ -168,7 +179,7 @@ function Sheet({ meta, demo }: { meta: Meta; demo: Demo }) {
         </div>
         <p className="muted">A ordem de compra, as botas e as trocas para cada tipo de inimigo.</p>
       </article>
-      <article className="lp-card">
+      <article className="lp-card hx" style={at(1)}>
         <h3>Runas e feitiços</h3>
         <div className="runes">
           {b.runes.map((r) => (
@@ -182,7 +193,7 @@ function Sheet({ meta, demo }: { meta: Meta; demo: Demo }) {
         <p className="muted">A página de runas inteira, pronta para copiar na seleção.</p>
       </article>
       {order.length > 0 && (
-        <article className="lp-card">
+        <article className="lp-card hx" style={at(2)}>
           <h3>Habilidades</h3>
           <p className="prio">{order.map((n, i) => <span key={n}>{i > 0 && <i>›</i>}<b>{n}</b></span>)}</p>
           {b.skillOrder.length > 0 && (
@@ -199,7 +210,7 @@ function Sheet({ meta, demo }: { meta: Meta; demo: Demo }) {
         </article>
       )}
       {threats.length > 0 && (
-        <article className="lp-card">
+        <article className="lp-card hx" data-tone="pink" style={at(3)}>
           <h3 className="enemy">Cuidado com</h3>
           <div className="faces">
             {threats.map((t) => <div key={t.id} className="lp-face"><img src={champIcon(meta, t)} alt="" loading="lazy" /><span>{t.name}</span></div>)}
@@ -218,7 +229,10 @@ export function Landing() {
   const [meta, setMeta] = useState<Meta | null>(cachedMeta);
   const demo = useMemo(() => (meta ? buildDemo(meta) : null), [meta]);
   const [draftRef, step] = useStep(still);
-  const embers = useEmbers(!still);
+  const [gl, setGl] = useState(false);
+  const glCanvas = useRef<HTMLCanvasElement>(null);
+  const world = useRef<World | null>(null);
+  const embers = useEmbers(!still && !gl);
   const api = useRef<{ layout: () => void; destroy: () => void } | null>(null);
 
   useEffect(() => {
@@ -232,6 +246,28 @@ export function Landing() {
   useEffect(() => {
     api.current?.layout();
   }, [demo]);
+
+  // O mundo em 3D chega depois da primeira pintura e assume a cena; se o aparelho não der conta,
+  // a página continua com a versão em camadas, que já está na tela.
+  useEffect(() => {
+    if (still || /[?&]gl=off/.test(location.search)) return;
+    let dead = false;
+    const drop = () => { world.current?.destroy(); world.current = null; setGl(false); };
+    const boot = () => import('./gl/world').then(({ createWorld }) => {
+      if (dead || !glCanvas.current || !root.current) return;
+      try {
+        world.current = createWorld({
+          canvas: glCanvas.current, root: root.current,
+          art: { wide: [dSky, dCity, dFg], tall: [mSky, mCity, mFg] },
+          onReady: () => { if (!dead) setGl(true); },
+          onLost: drop,
+        });
+      } catch { /* sem WebGL */ }
+    }, () => {});
+    const t = setTimeout(boot, 200);
+    return () => { dead = true; clearTimeout(t); drop(); };
+  }, [still]);
+  useEffect(() => { world.current?.step(step); }, [step]);
 
   // Resposta sutil ao ponteiro: os planos se deslocam conforme a profundidade.
   useEffect(() => {
@@ -262,7 +298,9 @@ export function Landing() {
   const day = meta ? fmtDate(meta.statsDate).replace(/\.$/, '') : '';
 
   return (
-    <div className={`lp ${still ? 'lp--still' : ''}`} ref={root}>
+    <div className={`lp ${still ? 'lp--still' : ''} ${gl ? 'lp--gl' : ''}`} ref={root}>
+      {!still && <canvas className="lp-gl" ref={glCanvas} aria-hidden="true" />}
+      <div className="lp-film" aria-hidden="true" />
       <header className="lp-bar">
         <Wordmark />
         <a className="lp-bar__link" href="#entrar">Entrar</a>
@@ -270,7 +308,7 @@ export function Landing() {
 
       <main>
         {/* 1 · Abertura: cena em camadas, a câmera avança até a ponte */}
-        <section className="lp-hero" {...act('pin', '2', '#0B0A14')}>
+        <section className="lp-hero" data-gl="hero" {...act('pin', '2.2', '#0B0A14')}>
           <div className="lp-hero__stage" ref={stage} {...stageProp}>
             <div className="lp-scene">
               <div className="lp-plane lp-plane--sky"><Plate wide={dSky} tall={mSky} /></div>
@@ -297,32 +335,51 @@ export function Landing() {
                 <a className="btn btn--ghost" href="#entrar"><span>Entrar</span></a>
               </div>
             </div>
-            {!still && <p className="lp-hero__beat" data-sc-cue="0.5 1">{beat}</p>}
+            {!still && <p className="lp-hero__beat" data-sc-cue="0.46 0.8">{beat}</p>}
           </div>
         </section>
 
-        {/* 2 · O que é, em uma respiração */}
-        <section className="lp-what">
-          <div className="lp-wrap lp-what__grid" data-sc-in data-sc-stagger="70">
-            <div>
-              <p className="eyebrow">Como funciona</p>
-              <h2>Você marca.<br />Ele responde.</h2>
-              {still && <p className="lp-lede">{beat}</p>}
+        {/* 2 · Como funciona: três passos, e o campo de partículas desenha cada um */}
+        <section className="lp-how" data-gl="how" {...act('pin', '3.2', '#0B0A14')}>
+          <div className="lp-how__stage" {...stageProp}>
+            <span className="lp-ghost" aria-hidden="true">Draft</span>
+            {!still && <div className="lp-orb" aria-hidden="true"><i /><i /><i /></div>}
+            <div className="lp-how__copy">
+              <p className="eyebrow lp-rule">Como funciona</p>
+              {still ? (
+                <>
+                  <h2>Você marca.<br />Ele responde.</h2>
+                  <p className="lp-lede">{beat}</p>
+                  <dl className="lp-ledger">
+                    {HOW.map((h) => <div key={h.title}><dt>{h.title.replace('.', '')}</dt><dd>{h.text}</dd></div>)}
+                  </dl>
+                </>
+              ) : (
+                <>
+                  <div className="lp-lines">
+                    {HOW.map((h, i) => (
+                      <div className="lp-step" key={h.title} data-sc-cue={h.cue}>
+                        <h2>{h.title}</h2>
+                        <p className="lp-lede">{h.text}</p>
+                        {i === 0 && <ul className="lp-lanes">{LANES.map((l) => <li key={l.id}><LaneIcon lane={l.id} size={18} />{l.label}</li>)}</ul>}
+                        {i === 1 && <ul className="lp-legend"><li data-k="ally">Aliados</li><li data-k="enemy">Inimigos</li><li data-k="ban">Bans</li></ul>}
+                      </div>
+                    ))}
+                  </div>
+                  <ol className="lp-ticks" aria-hidden="true"><li>Rota</li><li>Picks</li><li>Resposta</li></ol>
+                </>
+              )}
             </div>
-            <dl className="lp-ledger">
-              <div><dt>Diga sua rota</dt><dd>Barão, Selva, Meio, Dragão ou Suporte.</dd></div>
-              <div><dt>Marque os picks</dt><dd>Aliados, inimigos e bans, na ordem em que aparecem na sua tela.</dd></div>
-              <div><dt>Receba a resposta</dt><dd>O melhor campeão para aquele draft, com o motivo escrito ao lado.</dd></div>
-            </dl>
           </div>
         </section>
 
         {/* 3 · O pico: um draft de verdade, com o motor real, andando com a rolagem */}
-        <section className="lp-draft" ref={draftRef} {...act('pin', '3.6', '#0E0C19')}>
+        <section className="lp-draft" data-gl="draft" ref={draftRef} {...act('pin', '3.6', '#0E0C19')}>
           <div className="lp-draft__stage" {...stageProp}>
+            <span className="lp-ghost lp-ghost--r" aria-hidden="true">Counter</span>
             <div className="lp-wrap lp-draft__grid">
               <div className="lp-draft__copy">
-                <p className="eyebrow">Veja acontecer</p>
+                <p className="eyebrow lp-rule">Veja acontecer</p>
                 {still ? (
                   <>
                     <h2>Cada inimigo que entra muda a resposta.</h2>
@@ -335,22 +392,30 @@ export function Landing() {
                     <h2 data-sc-cue="0.58 1">No último pick, você já sabe o que escolher.</h2>
                   </div>
                 )}
+                {!still && (
+                  <ol className="lp-pips" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((n) => <li key={n} className={step >= n ? 'is-on' : ''} />)}
+                    <li className={`lp-pips__best ${step > 5 ? 'is-on' : ''}`} />
+                  </ol>
+                )}
               </div>
               {meta && demo ? (
                 <DraftPanel meta={meta} demo={demo} step={step} />
               ) : (
-                <div className="lp-panel lp-panel--empty"><p className="muted">A demonstração aparece assim que os dados do dia carregarem.</p></div>
+                <div className="lp-panel lp-panel--empty hx" data-gl-slot="panel"><p className="muted">A demonstração aparece assim que os dados do dia carregarem.</p></div>
               )}
             </div>
           </div>
         </section>
 
         {/* 4 · O que vem junto: a ficha do campeão que venceu a demonstração */}
-        <section className="lp-sheet" {...act('pan', '2.6', '#120F1D')}>
+        <section className="lp-sheet" data-gl="sheet" {...act('pan', '2.8', '#120F1D')}>
           <div className="lp-sheet__stage" {...stageProp}>
+            <span className="lp-ghost" aria-hidden="true">Build</span>
             <div className="lp-rail" {...(still ? {} : { 'data-sc-pan': '0.06' })}>
               <div className="lp-rail__lead">
-                <p className="eyebrow">Depois do pick</p>
+                {meta && demo && <div className="lp-dial lp-dial--face" aria-hidden="true"><img src={champIcon(meta, demo.winner)} alt="" /></div>}
+                <p className="eyebrow lp-rule">Depois do pick</p>
                 <h2>Escolheu? O resto já está na ficha.</h2>
                 <p className="lp-lede">
                   {demo ? <>Esta é a de <strong>{demo.winner.name}</strong>, o pick que venceu o draft acima.</> : 'Build, runas, feitiços e ordem de habilidades do campeão escolhido.'}
@@ -362,13 +427,14 @@ export function Landing() {
         </section>
 
         {/* 5 · De onde vêm os números */}
-        <section className="lp-facts">
-          <div className="lp-wrap" data-sc-in data-sc-stagger="70">
-            <p className="eyebrow">O que alimenta as respostas</p>
+        <section className="lp-facts" data-gl="facts">
+          <span className="lp-ghost lp-ghost--r" aria-hidden="true">Meta</span>
+          <div className="lp-wrap" data-sc-in data-sc-stagger="90">
+            <p className="eyebrow lp-rule">O que alimenta as respostas</p>
             <div className="lp-facts__grid">
-              {champs > 0 && <p className="lp-fact"><b {...count(champs)}>{champs}</b><span>campeões com estatística e build</span></p>}
-              <p className="lp-fact"><b {...count(LANES.length)}>{LANES.length}</b><span>rotas, cada uma com o seu ranking</span></p>
-              <p className="lp-fact"><b {...count(RANKS.length)}>{RANKS.length}</b><span>faixas de elo, de {RANKS[0].label} a {RANKS[RANKS.length - 1].label}</span></p>
+              {champs > 0 && <p className="lp-fact"><span className="lp-dial"><b {...count(champs)}>{champs}</b></span><span>campeões com estatística e build</span></p>}
+              <p className="lp-fact"><span className="lp-dial"><b {...count(LANES.length)}>{LANES.length}</b></span><span>rotas, cada uma com o seu ranking</span></p>
+              <p className="lp-fact"><span className="lp-dial"><b {...count(RANKS.length)}>{RANKS.length}</b></span><span>faixas de elo, de {RANKS[0].label} a {RANKS[RANKS.length - 1].label}</span></p>
             </div>
             <p className="lp-note">
               As taxas de vitória, pick e ban são as oficiais da Riot e da Tencent para o servidor chinês{day ? `, hoje com dados de ${day}` : ''}. As builds e os confrontos vêm do WildRiftFire. Tudo é sincronizado uma vez por dia, e depois de instalado o app abre mesmo sem internet.
@@ -377,9 +443,9 @@ export function Landing() {
         </section>
 
         {/* 6 · Fecho: os dois lados se cruzam e viram o W */}
-        <section className="lp-close" {...act('pin', '1.5', '#0B0A14')}>
+        <section className="lp-close" data-gl="close" {...act('pin', '1.8', '#0B0A14')}>
           <div className="lp-close__stage" {...stageProp}>
-            <div className="lp-mark" aria-hidden="true">
+            <div className="lp-mark" data-gl-slot="mark" aria-hidden="true">
               <svg className="lp-mark__hex" viewBox="0 0 512 512"><polygon points="256,40 443.1,148 443.1,364 256,472 68.9,364 68.9,148" pathLength="1" /></svg>
               <img className="lp-mark__blue" src={veeBlue} alt="" />
               <img className="lp-mark__pink" src={veePink} alt="" />
