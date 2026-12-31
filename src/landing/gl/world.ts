@@ -294,7 +294,7 @@ export function createWorld({ canvas, root, art, onReady, onLost }: WorldOpts): 
   // ---------- o quadro ----------
   let raf = 0, last = 0, time = 0, rise = 0, sy = scrollY, alive = true, ready = false;
   let stepNow = 0;
-  let mx = 0, my = 0, tmx = 0, tmy = 0, pulse = 0, gold = 0, goldTo = 0, kick = 0, frames = 0, slow = 0, lowered = false;
+  let mx = 0, my = 0, tmx = 0, tmy = 0, pulse = 0, gold = 0, goldTo = 0, kick = 0, probe = 0, w0 = 0, wn = 0;
   const pulseCol = [0.96, 0.33, 0.62];
   const vC = [0, 0, 0, 0, 0, 0], vK = [0, 0, 0, 0, 0], vE = [0, 0, 0];
 
@@ -369,16 +369,21 @@ export function createWorld({ canvas, root, art, onReady, onLost }: WorldOpts): 
     renderer.render(hud, hudCam);
 
     if (!ready) { ready = true; onReady(); }
-    // aparelho que não acompanha: primeiro alivia, depois devolve a versão sem 3D
-    if (!force && frames < 150 && ++frames > 30) {
-      if (dt > 0.042) slow++;
-      if (frames === 90 && slow > 30 && !lowered) { lowered = true; dpr = 1; slow = 0; frames = 31; layout(); }
-      else if (frames === 150 && slow > 60) { onLost(); }
+    // aparelho que não acompanha: mede por tempo de relógio (não por número de quadros, que num
+    // aparelho lento demoraria demais); primeiro baixa a resolução, depois devolve a versão sem 3D
+    if (!force && probe < 2) {
+      if (!w0) { w0 = now + (probe ? 500 : 1200); wn = 0; } // folga para compilar shaders e subir as texturas
+      else if (now > w0 && ++wn && now - w0 > 2200) {
+        const fps = (wn / (now - w0)) * 1000;
+        if (fps >= 26) probe = 2;
+        else if (probe === 0) { probe = 1; dpr = Math.min(1, dpr * 0.66); w0 = 0; layout(); }
+        else { probe = 2; onLost(); }
+      }
     }
   }
 
   const onMove = (e: PointerEvent) => { if (e.pointerType === 'mouse') { tmx = (e.clientX / innerWidth) * 2 - 1; tmy = (e.clientY / innerHeight) * 2 - 1; } };
-  const onVis = () => { cancelAnimationFrame(raf); last = performance.now(); if (!document.hidden && alive) raf = requestAnimationFrame(frame); };
+  const onVis = () => { cancelAnimationFrame(raf); last = performance.now(); w0 = 0; if (!document.hidden && alive) raf = requestAnimationFrame(frame); };
   const onGone = (e: Event) => { e.preventDefault(); onLost(); };
   let lw = 0, lh = 0, lt = 0, pending = 0;
   const relayout = () => {
