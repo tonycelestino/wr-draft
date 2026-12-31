@@ -9,6 +9,7 @@ npm install
 npm run dev      # desenvolvimento
 npm run build    # gera dist/
 npm test         # testes do motor, do pool, do pedido de estratégia, das telas de dados, do gráfico e do saldo
+npm run test:e2e # fluxo do teclado no navegador, sobre o dist/ (antes: npm run build)
 npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 ```
 
@@ -40,7 +41,7 @@ A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das 
 
 ## Desktop
 
-Em janelas com pelo menos 1180 × 600 px o app troca o layout de celular por um painel de tela cheia (`src/desktop`), carregado à parte: quem abre no celular não baixa esse código. O estado é o mesmo (draft, elo, favoritos, estratégia), então dá para redimensionar a janela no meio de um draft sem perder nada.
+Em janelas com pelo menos 1000 × 600 px (computador ou tablet deitado) o app troca o layout de celular por um painel de tela cheia (`src/desktop`), carregado à parte: quem abre no celular não baixa esse código. O estado é o mesmo (draft, elo, favoritos, estratégia), então dá para redimensionar a janela no meio de um draft sem perder nada.
 
 - **Sala de Comando** (`Command.tsx`): escolha da rota com a ilustração do seu principal, o pool da rota com os bans que o protegem, o pulso do meta (quem mais subiu e caiu desde o dia anterior), o topo de cada rota e os mais banidos. As listas mostram quantas linhas couberem na altura do monitor.
 - **Mesa de Draft** (`DraftTable.tsx`): seu time à esquerda, inimigos à direita, e no centro o placar do draft, os bans, a recomendação e a grade de campeões sempre aberta. O campeão escolhido na grade vai para o destino marcado (ban, aliado, inimigo ou seu pick) e também pode ser arrastado até um slot.
@@ -62,13 +63,15 @@ Os atalhos são para quem está com o celular ou o tablet numa mão e registra o
 | Onde | Teclas |
 | --- | --- |
 | Qualquer sala | `1` `2` `3` trocam de sala, `R` a rota, `E` o elo (com Shift, para trás), `?` mostra os atalhos |
-| Draft | `B` `A` `I` `P` marcam ban, aliado, inimigo ou seu pick e abrem a busca; `/` ou Espaço só abre a busca; `Shift+1…9` aceita a sugestão com esse número; `Backspace` ou `Ctrl+Z` desfaz; `G` gera a estratégia; `N` começa outro draft |
+| Draft | `B` `A` `I` `P` marcam ban, aliado, inimigo ou seu pick e abrem a busca; `/` ou Espaço só abre a busca; `Shift+1…9` escolhe a sugestão com esse número ou, com o destino em Ban, marca como banida; `Backspace` ou `Ctrl+Z` desfaz; `G` gera a estratégia; `N` começa outro draft |
 | Na busca | `Enter` coloca o campeão marcado, as setas mudam a marca, `Shift+Enter` abre a ficha; com a busca vazia, Espaço troca o destino e `Backspace` desfaz |
 | Comando | `N` começa o draft na rota marcada |
 | Meta | setas andam pela tabela, `V` alterna rota e panorama, `F` destaca os favoritos |
 | Ficha e plano | setas e Espaço rolam, `Esc` fecha; na ficha, `R` e `E` trocam rota e elo |
 
 Desfazer guarda as últimas 60 mudanças do draft, inclusive um "Novo draft", até a página ser recarregada.
+
+Todo pull request roda os testes, o build e o fluxo do teclado (`.github/workflows/ci.yml`).
 
 ### Atmosfera
 

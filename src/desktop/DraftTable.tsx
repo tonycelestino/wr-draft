@@ -243,14 +243,15 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
   }, [nextId]);
 
   // ---------- teclado ----------
-  const banning = target.side === 'bans' && !picks && !mine;
-  // As sugestões que Shift+número aceita, na ordem em que aparecem: os bans enquanto se bane, depois os picks
-  const offers: string[] = banning
-    ? banHints.slice(0, maxHints).map((b) => b.champ.id)
-    : mine ? [] : [...poolView.filter((p) => p.state === 'open'), ...others.slice(0, shown)].slice(0, 9).map((p) => p.champ.id);
-  const offerKey = (id: string, on: boolean) => {
+  const banning = target.side === 'bans' && !mine;
+  const hints = !picks && !mine ? banHints.slice(0, maxHints) : [];
+  // As sugestões que Shift+número aceita, na ordem em que aparecem. Com o destino em Ban, o número registra que o campeão foi banido
+  const offers: string[] = mine
+    ? []
+    : [...new Set([...(banning ? hints : []), ...poolView.filter((p) => p.state === 'open'), ...others.slice(0, shown)].map((p) => p.champ.id))].slice(0, 9);
+  const offerKey = (id: string, on = true) => {
     const n = offers.indexOf(id);
-    return on && n >= 0 ? <Key>⇧{n + 1}</Key> : null;
+    return on && n >= 0 ? <Key tone={banning ? 'ban' : undefined}>⇧{n + 1}</Key> : null;
   };
   const accept = (n: number) => {
     const id = offers[n - 1];
@@ -496,9 +497,9 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
               <button className="ban ban--add" onClick={() => { setTarget({ side: 'bans' }); search.current?.focus(); }} aria-label="Adicionar ban" aria-pressed={target.side === 'bans'}><IconPlus /></button>
             )}
           </div>
-          {!picks && !mine && banHints.length > 0 && (
+          {hints.length > 0 && (
             <ul className="dk-banhints" aria-label={fallback ? 'Os mais fortes do meta' : 'Sugestões para proteger seu pool'}>
-              {banHints.slice(0, maxHints).map((b) => (
+              {hints.map((b) => (
                 <li key={b.champ.id}>
                   <button onClick={() => put(b.champ.id, { side: 'bans' })} title={`Banir ${b.champ.name}`}>
                     <span className="ban ban--hint"><img src={champIcon(meta, b.champ)} alt="" /></span>
@@ -524,7 +525,7 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
                       <li key={p.champ.id} className={`dk-rec ${best ? 'dk-rec--best' : ''} ${chosen ? 'dk-rec--mine' : ''} ${p.state !== 'open' ? 'dk-rec--out' : ''} ${mine && !chosen ? 'dk-rec--dim' : ''}`}>
                         {best && picks > 0 && <span className="pick__tag" aria-hidden="true">melhor pick!</span>}
                         <button className="dk-rec__main" onClick={() => s.setOpen({ id: p.champ.id, lane: draft.lane })}>
-                          <span className="dk-offer"><Face meta={meta} champ={p.champ} size={52} />{offerKey(p.champ.id, !banning)}</span>
+                          <span className="dk-offer"><Face meta={meta} champ={p.champ} size={52} />{offerKey(p.champ.id)}</span>
                           <span className="pick__body">
                             <PickName pick={p} />
                             {p.state === 'open' ? <PickWhy pick={p} /> : <span className="pick__why"><em className="bad">{STATE[p.state]}</em></span>}
@@ -582,7 +583,7 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
                       {best && picks > 0 && <span className="pick__tag" aria-hidden="true">melhor pick!</span>}
                       <button className="dk-rec__main" onClick={() => s.setOpen({ id: p.champ.id, lane: draft.lane })}>
                         <span className="dk-pick__rank">{i + 1}</span>
-                        <span className="dk-offer"><Face meta={meta} champ={p.champ} size={44} />{offerKey(p.champ.id, !banning)}</span>
+                        <span className="dk-offer"><Face meta={meta} champ={p.champ} size={44} />{offerKey(p.champ.id)}</span>
                         <span className="pick__body">
                           <PickName pick={p} />
                           <PickWhy pick={p} />
