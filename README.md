@@ -38,6 +38,29 @@ Os ícones da interface saem de uma biblioteca própria: os desenhos ficam em `s
 
 A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
 
+## Desktop
+
+Em janelas com pelo menos 1180 × 600 px o app troca o layout de celular por um painel de tela cheia (`src/desktop`), carregado à parte: quem abre no celular não baixa esse código. O estado é o mesmo (draft, elo, favoritos, estratégia), então dá para redimensionar a janela no meio de um draft sem perder nada.
+
+- **Sala de Comando** (`Command.tsx`): escolha da rota com a ilustração do seu principal, o pool da rota com os bans que o protegem, o pulso do meta (quem mais subiu e caiu desde o dia anterior), o topo de cada rota e os mais banidos. As listas mostram quantas linhas couberem na altura do monitor.
+- **Mesa de Draft** (`DraftTable.tsx`): seu time à esquerda, inimigos à direita, e no centro o placar do draft, os bans, a recomendação e a grade de campeões sempre aberta. O campeão escolhido na grade vai para o destino marcado (ban, aliado, inimigo ou seu pick) e também pode ser arrastado até um slot.
+- **Observatório do Meta** (`Observatory.tsx`): a tabela da rota, ordenável por coluna, ao lado do mapa do meta (escolha × vitória, com o tamanho do ponto pela taxa de ban). A visão Panorama mostra as cinco rotas por tier de uma vez.
+- **Ficha** (`Dossier.tsx`): a ficha do campeão em janela larga, com vitória por elo e a tendência dos últimos dias.
+
+O plano de jogo tem janela própria no desktop (`Briefing.tsx`): a condição de vitória em destaque, as três fases numa linha do tempo, os cartões de ameaças, papel nas lutas e ajuste de item, e a build sob o nome do campeão. O texto e a geração são os mesmos do celular (`src/strategy.ts`); sem a IA, a janela mostra o resumo pelos dados com a build completa.
+
+A balança do draft mostra o placar do motor (`draftScore`, o mesmo do celular): os dois times de 0 a 100, abertos nos cinco fatores, com os confrontos e as sinergias que renderam pontos. É força modelada pelos dados do app, não previsão de vitória. Os anéis de cada recomendação e a ficha larga leem os confrontos pela rota. As leituras próprias do desktop ficam em `src/desktop/insight.ts`, cobertas por `tests/desktop.test.ts`.
+
+O desktop baixa os últimos 30 dias de `public/data/history` (`src/desktop/history.ts`) para desenhar a tendência na ficha. A coluna de tendência na tabela do Meta aparece quando houver pelo menos 3 dias guardados.
+
+Atalhos: `1` `2` `3` trocam de sala; no draft, `/` foca a busca, `Enter` coloca o primeiro resultado, e `B` `A` `I` `P` escolhem o destino (ban, aliado, inimigo, seu pick). `Esc` fecha a ficha.
+
+### Atmosfera
+
+O fundo é uma cena em WebGL2 escrita à mão (`src/desktop/fx/atmosphere.ts`, sem three.js): fumaça azul e magenta que se encontram no meio da tela, o portal hextec, brasas e um pulso de luz a cada ban ou pick. Na Mesa de Draft, a linha de encontro das duas cores acompanha o placar do draft.
+
+O botão na barra de cima alterna entre **Cinema**, **Leve** e **Desligados**; a escolha fica guardada no navegador. A cena mede o próprio ritmo: se a máquina não sustentar perto de 37 quadros por segundo, ela baixa a qualidade sozinha e, se ainda assim não der, sai e deixa o fundo pintado em CSS. Com a janela sem foco roda a um terço do ritmo, e com "reduzir movimento" ligado no sistema desenha um quadro parado. `?fx=force` na URL desliga essa medição, para testar em máquina sem placa de vídeo.
+
 ## Como a recomendação funciona
 
 `src/engine.ts` dá a cada campeão uma nota que é 50 mais cinco partes, e cada sugestão mostra os motivos:
