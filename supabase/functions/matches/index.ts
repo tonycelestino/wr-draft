@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
   if (!user) return fail(401, 'auth');
 
   const body = await req.json().catch(() => null);
-  const action = body?.action;
+  const action: unknown = body?.action;
   if (action !== 'read' && action !== 'names' && action !== 'list' && action !== 'analyze') return fail(400, 'input');
 
   let meta: MetaLite;

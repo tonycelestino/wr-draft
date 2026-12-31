@@ -213,7 +213,7 @@ O que fica guardado são números, rotas e ids de campeão. Não existe campo pa
 | **Uma partida inteira** | | soma das três chamadas, medidas em separado | **cerca de US$ 0,03** |
 | Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | 120 de 120 campos; campeão nomeado em metade das linhas num trio de prints e em todas no outro; 11 s | US$ 0,022 |
 
-O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad) e a função publicada ainda não foi exercitada de ponta a ponta: em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
+O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad): em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
 
 Limite de 20 chamadas de cada tipo por usuário a cada 24 horas (tabela `match_calls`, escrita só pela função); o saldo aparece antes de ler e antes de analisar. Segredos da função, além do `ANTHROPIC_API_KEY` e do `META_URL` que ela divide com a `strategy`:
 
