@@ -233,6 +233,8 @@ Ao trocar a chave, atualize também o segredo `RELIC_KEY` e o `.env.local`.
 
 ## Deploy e atualização automática
 
+`.github/workflows/check.yml` roda em cada pull request para a `main`: instala com `npm ci`, roda `npm test` e `npm run build`. Faça o merge só com a verificação verde.
+
 `.github/workflows/sync-deploy.yml` roda todo dia: sincroniza os dados, salva o snapshot no repositório, faz o build e publica no GitHub Pages. Para ativar, em **Settings → Pages**, escolha **Source: GitHub Actions**. O agendamento só roda na branch padrão.
 
 Para a caixa 3D da tela inicial aparecer no site publicado, crie o segredo `RELIC_KEY` em **Settings → Secrets and variables → Actions** (veja "A caixa 3D" acima). Sem ele o deploy segue, com um aviso, e a página sai sem a caixa.
