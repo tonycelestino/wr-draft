@@ -19,6 +19,11 @@
   scrollbar-width: thin; scrollbar-color: rgba(201, 164, 92, 0.4) transparent;
 }
 .desk * { scrollbar-width: thin; scrollbar-color: rgba(201, 164, 92, 0.4) transparent; }
+/* iPad instalado: com a barra de status translúcida, o app abre uma barra de status mais curto e sobra uma faixa sob o rodapé.
+   A raiz em 100vh (a tela inteira) faz o WebKit esticar a tela, e o painel fixo vai junto. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html:has(.desk), html:has(.desk) body { height: 100vh; }
+}
 /* O fundo pintado em CSS: é o que aparece com os efeitos desligados e enquanto a cena não chega */
 .desk::before {
   content: ''; position: absolute; inset: 0; z-index: -3; pointer-events: none;
@@ -652,7 +657,8 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 /* ---------- Rodapé ---------- */
 .dk-status {
   display: flex; align-items: center; justify-content: space-between; gap: 24px;
-  padding: 7px 24px; border-top: 1px solid var(--line); background: rgba(11, 10, 20, 0.78);
+  /* encostado no fim da tela, o texto sobe o bastante para não ficar sob o indicador de início */
+  padding: 7px 24px max(7px, calc(var(--safe-b) - 6px)); border-top: 1px solid var(--line); background: rgba(11, 10, 20, 0.78);
   font-size: 11.5px; color: var(--muted);
 }
 .dk-status p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
