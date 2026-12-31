@@ -807,6 +807,11 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .mt-row__end small { display: flex; gap: 4px; min-height: 15px; }
 .mt-tag { font: 600 10px/1 var(--display); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 5px 3px; border: 1px solid var(--line-strong); color: var(--muted); }
 .mt-tag--on { color: var(--gold-hi); border-color: var(--gold); }
+.mt-review__face--guess { position: relative; outline: 1px dashed var(--gold); outline-offset: 2px; }
+.mt-review__face--guess::after {
+  content: '?'; position: absolute; right: -6px; bottom: -6px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 12px/1 var(--display); color: var(--bg); background: var(--gold-hi);
+}
 .mt-tag--badge { color: var(--bg); background: var(--gold-hi); border-color: var(--gold-hi); }
 @media (max-width: 380px) {
   .mt-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 8px; padding-right: 8px; }
