@@ -1,5 +1,5 @@
 // O teclado do desktop. Quem usa está com o celular ou o tablet numa mão: tudo aqui sai com a outra, sem mouse.
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import type { DraftState } from '../types';
 
 /** Quantas mudanças do draft dá para desfazer. */
@@ -34,7 +34,8 @@ export function useKeys(on: boolean, handle: (key: string, e: KeyboardEvent) => 
   useEffect(() => {
     latest.current = handle;
   });
-  useEffect(() => {
+  // Layout effect: quando uma janela abre, o atalho se cala antes de ela ser desenhada
+  useLayoutEffect(() => {
     if (!on) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || typing(e.target)) return;

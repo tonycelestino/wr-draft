@@ -1,0 +1,12 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #0b0a14; color: #efe6d2; font: 16px/1.6 'Inter Variable', Inter, system-ui, sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(48px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 14px; overflow-wrap: break-word; }
+.back { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 700 18px/1 'Antonio Variable', Antonio, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; }
+.back img { width: 32px; height: 32px; }
+h1 { font: 700 46px/1 'Antonio Variable', Antonio, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; margin-top: 16px; }
+h2 { font: 700 22px/1.2 'Antonio Variable', Antonio, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #f2dda4; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(201, 164, 92, 0.25); }
+a { color: #c9a45c; text-underline-offset: 3px; }
+.date { color: #a9a4ba; font-size: 13px; }
+ul { padding-left: 20px; display: grid; gap: 8px; }
+li::marker { color: #c9a45c; }

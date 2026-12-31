@@ -466,7 +466,7 @@ export function Landing() {
               </div>
             </div>
             <footer className="lp-foot">
-              <p>Projeto de fã, sem vínculo com a Riot Games. Wild Rift e League of Legends são marcas da Riot Games, Inc.</p>
+              <p>Projeto de fã, sem vínculo com a Riot Games. Wild Rift e League of Legends são marcas da Riot Games, Inc. · <a href="./privacidade.html" target="_blank" rel="noopener">Privacidade</a></p>
             </footer>
           </div>
         </section>

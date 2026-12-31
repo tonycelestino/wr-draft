@@ -8,7 +8,7 @@ const read = (): AuthMode | null => HASH[window.location.hash] ?? null;
 
 /** Tudo o que existe antes do login: a tela inicial e as telas de conta. */
 export default function Gate() {
-  const { recovery } = useAuth();
+  const { recovery, deleted } = useAuth();
   const [mode, setMode] = useState<AuthMode | null>(read);
 
   useEffect(() => {
@@ -28,6 +28,11 @@ export default function Gate() {
     window.scrollTo(0, 0);
   };
 
-  if (recovery || mode) return <AuthScreen mode={mode ?? 'login'} onMode={go} onBack={recovery ? undefined : () => go(null)} />;
-  return <Landing />;
+  const screen = recovery || mode ? <AuthScreen mode={mode ?? 'login'} onMode={go} onBack={recovery ? undefined : () => go(null)} /> : <Landing />;
+  return (
+    <>
+      {deleted && <p className="gone" role="status">Sua conta foi excluída.</p>}
+      {screen}
+    </>
+  );
 }

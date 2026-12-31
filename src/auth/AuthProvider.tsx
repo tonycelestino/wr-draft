@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { configured, returning } from './config';
 import { explain } from './explain';
+import { buildExport, CONFIRM, forgetDevice, readAll } from './privacy';
 import { applyPatch, dropSent, toAccount, type Account, type AuthUser, type ProfilePatch } from './profile';
 
 export type { Account };
@@ -22,6 +23,12 @@ interface AuthState {
   updateProfile: (patch: ProfilePatch) => Promise<boolean>;
   /** Devolve '' quando trocou, ou a explicação do que deu errado. */
   changePassword: (password: string) => Promise<string>;
+  /** Apaga a conta e o que há dela no servidor e neste aparelho. '' quando apagou, ou o que deu errado. */
+  deleteAccount: () => Promise<string>;
+  /** A conta acabou de ser excluída: a tela de fora confirma. */
+  deleted: boolean;
+  /** Tudo o que o servidor guarda da conta, em JSON; null quando não deu para juntar. */
+  exportData: () => Promise<string | null>;
 }
 
 const KEY = 'wr-draft:account';
@@ -87,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(() => (configured ? remembered() : null));
   const [checked, setChecked] = useState(() => !configured || !returning());
   const [recovery, setRecovery] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   useEffect(() => {
     if (!configured) return;
@@ -102,7 +110,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { data } = supabase.auth.onAuthStateChange((event, session) => {
           if (event === 'PASSWORD_RECOVERY') setRecovery(true);
           if (event === 'SIGNED_OUT') set(null);
-          else if (session?.user) set(accountOf(session.user));
+          else if (session?.user) {
+            setDeleted(false);
+            set(accountOf(session.user));
+          }
         });
         off = () => data.subscription.unsubscribe();
         supabase.auth.getSession().then(({ data: { session }, error }) => {
@@ -174,8 +185,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return explain(e as { message?: string; code?: string });
         }
       },
+      deleted,
+      deleteAccount: async () => {
+        const failed = 'Não deu para excluir a conta. Confira a conexão e tente de novo.';
+        try {
+          const supabase = await client();
+          if (!supabase || !account) return failed;
+          const { error } = await supabase.functions.invoke('account', { body: { confirm: CONFIRM } });
+          // A resposta pode ter se perdido depois de a conta sair: quem diz é o servidor de login
+          if (error && (await supabase.auth.getUser()).error?.code !== 'user_not_found') return failed;
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+          forgetDevice(account.id);
+          setDeleted(true);
+          setAccount(null);
+          return '';
+        } catch {
+          return failed;
+        }
+      },
+      exportData: async () => {
+        try {
+          const supabase = await client();
+          if (!supabase || !account) return null;
+          const { data, error } = await supabase.auth.getUser();
+          if (error || data.user?.id !== account.id) return null;
+          const tables = await readAll((table, columns, order, from, to) => {
+            let query = supabase.from(table).select(columns);
+            for (const column of order) query = query.order(column);
+            return query.range(from, to);
+          });
+          return JSON.stringify(buildExport(data.user, account, tables, new Date()), null, 2);
+        } catch {
+          return null;
+        }
+      },
     }),
-    [account, checked, recovery],
+    [account, checked, recovery, deleted],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

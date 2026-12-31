@@ -153,6 +153,12 @@ Fora do pool, o favorito leva uma fita dourada no canto do retrato (`src/compone
 
 **Conta → Meu perfil** reúne nome, avatar (foto do Google, um campeão ou as iniciais), rota principal, elo das estatísticas, favoritos, o saldo de estratégias, troca de senha (só para quem entra com e-mail) e a saída deste ou de todos os aparelhos. Não há tabela própria: o que a pessoa escolhe fica no `user_metadata` da conta, em chaves nossas (`display_name`, `avatar`, `main_lane`, `rank`), porque o login com Google reescreve `name` e a foto. Mudança feita sem conexão fica no aparelho e sobe quando der (`src/auth/AuthProvider.tsx`).
 
+### Privacidade, meus dados e exclusão
+
+Na mesma tela, **Privacidade** tem três coisas. **Meus dados → Baixar** junta num JSON tudo o que o servidor guarda da conta (login, favoritos, estratégias, partidas e uso da IA), lido com a própria sessão (`src/auth/privacy.ts`). **Política de privacidade** abre `privacidade.html`, uma página à parte que não pede login (`https://tonycelestino.github.io/wr-draft/privacidade.html`; serve também para a tela de consentimento do Google). **Excluir conta** pede a palavra `EXCLUIR` e chama a função `account` (`supabase/functions/account/`), que apaga o usuário; as tabelas saem junto por `on delete cascade`, e o app limpa as cópias do aparelho.
+
+Para publicar a função: `supabase functions deploy account --no-verify-jwt` (ela confere o login no próprio código). O merge não publica funções; sem ela, excluir a conta avisa que não deu e nada é apagado. Uma tabela nova com dados de usuário precisa referenciar `auth.users` com `on delete cascade`, entrar no arquivo de "Baixar meus dados" e na página de privacidade.
+
 ## Estratégia por IA
 
 Com o pick confirmado, **Gerar estratégia** chama a função `strategy` do Supabase (`supabase/functions/strategy/`), que devolve em streaming um plano em sete partes: condição de vitória, níveis 1 a 4, meio de jogo, fim de jogo, ameaças, papel nas lutas e ajuste de item.
