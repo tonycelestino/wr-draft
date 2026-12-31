@@ -330,10 +330,11 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-laneswitch button:hover, .dk-find__lanes button:hover { color: var(--text); border-color: var(--line-strong); }
 .dk-laneswitch button.on, .dk-find__lanes button.on { color: var(--gold-hi); border-color: var(--gold); background: #2a2530; }
 /* a balança: um tubo de energia com azul de um lado, magenta do outro e a faísca da marca onde se encontram */
-.dk-gauge { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; align-items: center; gap: 12px; }
-.dk-gauge b { font: 700 34px/1 var(--display); font-variant-numeric: tabular-nums; }
-.dk-gauge b.ally { color: var(--ally); text-align: left; }
-.dk-gauge b.enemy { color: var(--enemy); text-align: right; }
+.dk-gauge { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; align-items: center; gap: 12px; }
+.dk-gauge > b { font: 700 34px/1 var(--display); font-variant-numeric: tabular-nums; }
+.dk-gauge > b.ally { color: var(--ally); text-align: left; }
+.dk-gauge > b.enemy { color: var(--enemy); text-align: right; }
+.dk-gauge__mid { display: grid; gap: 8px; min-width: 0; }
 .dk-gauge__bar {
   position: relative; height: 10px;
   background: linear-gradient(90deg, #1b6f8c, var(--ally) var(--split), var(--enemy) var(--split), #8c2459);
@@ -348,14 +349,32 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%);
   animation: dk-spark 2.4s ease-in-out infinite;
 }
-.dk-scale__read { font-size: 12.5px; color: var(--muted); }
+.dk-scale__read { font-size: 12px; line-height: 1.2; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-scale__read b { font-weight: 600; }
 .dk-scale__read .ally, .dk-edges .ally { color: var(--ally); }
 .dk-scale__read .enemy, .dk-edges .enemy { color: var(--enemy); }
-.dk-edges { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 5px 6px; }
+.dk-edges { list-style: none; padding: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 5px 6px; }
 .dk-edges li { padding: 4px 9px; border: 1px solid currentColor; font: 600 11.5px/1.1 var(--body); background: rgba(11, 10, 20, 0.5); }
 .dk-edges li i { font-style: normal; opacity: 0.7; margin: 0 2px; }
-.dk-edges .more { color: var(--muted); }
+.dk-edges .rest { color: var(--muted); cursor: help; }
+/* o placar aberto: cada fator com os dois times saindo do meio, azul para um lado e magenta para o outro */
+.dk-factors { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 26px; }
+.dk-factors li { display: grid; gap: 4px; min-width: 0; }
+.dk-factor__label { font: 600 10.5px/1 var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-factor__row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 20px; align-items: center; gap: 3px; }
+.dk-factor__row b { font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--muted); }
+.dk-factor__row b.ally { text-align: left; }
+.dk-factor__row b.enemy { text-align: right; }
+.dk-factors li.mine b.ally { color: var(--ally); }
+.dk-factors li.theirs b.enemy { color: var(--enemy); }
+.dk-factor__bar { display: flex; height: 5px; background: rgba(239, 230, 210, 0.08); }
+.dk-factor__bar:first-of-type { justify-content: flex-end; }
+.dk-factor__bar i { display: block; height: 100%; transition: width 0.6s var(--ease); }
+.dk-factor__bar i.mine { background: var(--ally); opacity: 0.55; }
+.dk-factor__bar i.theirs { background: var(--enemy); opacity: 0.55; }
+.dk-factors li.mine i.mine, .dk-factors li.theirs i.theirs { opacity: 1; box-shadow: 0 0 10px -2px currentColor; }
+.dk-factors li.mine i.mine { color: var(--ally); }
+.dk-factors li.theirs i.theirs { color: var(--enemy); }
 .dk-edges .bond { display: inline-flex; align-items: center; gap: 5px; border-style: dashed; --icon-accent: currentColor; }
 
 .dk-banbar { flex-direction: row; align-items: center; gap: 16px; padding: 10px var(--pad); transition: border-color 0.2s, box-shadow 0.3s; }
@@ -681,7 +700,6 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   .dk-main { padding: 12px 20px 10px; }
   .dk-hero h1 { font-size: clamp(40px, 4.2vw, 60px); }
   .dk-lanes button { padding: 9px 12px; gap: 6px; }
-  .dk-scale__read { display: none; }
   .dk-slot__main strong { font-size: 19px; }
 }
 @media (max-width: 1360px) {

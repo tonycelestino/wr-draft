@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
-import { strongAgainst } from '../engine';
+import { linksFor, strongAgainst } from '../engine';
 import { Delta } from '../components/Delta';
 import { IconClose, LaneIcon } from '../components/Icons';
-import type { Champion, Lane, Meta, Rank } from '../types';
+import type { Champion, Lane, Link, Meta, Rank } from '../types';
 import { series, type Day } from './history';
 import { Spark, TierBadge, WinBar } from './parts';
 
@@ -42,7 +42,10 @@ export function Dossier({ meta, rank, champ, lane: wanted, days, onClose, onOpen
   const build = champ.builds.find((b) => b.lane === lane) ?? champ.builds[0];
   const standing = standings(meta, lane, rank).get(champ.id);
   const delta = meta.deltaFrom ? standing?.stat.d : undefined;
-  const beats = useMemo(() => strongAgainst(meta, champ.id), [meta, champ.id]);
+  // Confrontos e sinergias valem para a rota selecionada; sem guia para ela, mostra o que há nas outras
+  const weak = useMemo(() => linksFor(champ, lane, 'counters'), [champ, lane]);
+  const pals = useMemo(() => linksFor(champ, lane, 'synergies'), [champ, lane]);
+  const beats = useMemo(() => strongAgainst(meta, champ.id, lane), [meta, champ.id, lane]);
   const history = useMemo(() => series(days, rank, lane, champ.id), [days, rank, lane, champ.id]);
   const byRank = RANKS.map((r) => ({ ...r, stat: champ.stats[lane]?.[r.id] })).filter((r) => r.stat);
 
@@ -56,14 +59,16 @@ export function Dossier({ meta, rank, champ, lane: wanted, days, onClose, onOpen
       ))}
     </div>
   );
-  const faces = (ids: string[]) => (
+  /** `where` mostra a rota do outro campeão quando ela não é a mesma desta ficha. */
+  const faces = (links: Link[], where = false) => (
     <div className="faces">
-      {ids.map((id) => {
+      {links.map(({ id, lane: theirs }) => {
         const c = meta.champions[id];
         return c ? (
-          <button key={id} onClick={() => onOpen(id)}>
+          <button key={`${id}:${theirs ?? ''}`} onClick={() => onOpen(id)}>
             <img src={champIcon(meta, c)} alt="" loading="lazy" />
             <span>{c.name}</span>
+            {where && theirs && theirs !== lane && <small>{laneLabel(theirs)}</small>}
           </button>
         ) : null;
       })}
@@ -213,9 +218,15 @@ export function Dossier({ meta, rank, champ, lane: wanted, days, onClose, onOpen
           )}
 
           <div className="dk-dos__match">
-            {champ.counters.length > 0 && (<section><h3 className="enemy">Fraco contra</h3>{faces(champ.counters)}</section>)}
-            {beats.length > 0 && (<section><h3 className="ally">Forte contra</h3>{faces(beats.map((c) => c.id))}</section>)}
-            {champ.synergies.length > 0 && (<section><h3>Combina com</h3>{faces(champ.synergies)}</section>)}
+            {weak.links.length > 0 && (
+              <section>
+                <h3 className="enemy">Fraco contra</h3>
+                {!weak.exact && <p className="muted note">Sem registro para {laneLabel(lane)}: estes valem para outras rotas do campeão.</p>}
+                {faces(weak.links, !weak.exact)}
+              </section>
+            )}
+            {beats.length > 0 && (<section><h3 className="ally">Forte contra</h3>{faces(beats.map((c) => ({ id: c.id, lane: null })))}</section>)}
+            {pals.links.length > 0 && (<section><h3>Combina com</h3>{faces(pals.links, true)}</section>)}
           </div>
 
           {champ.source && (

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, RANKS } from '../data';
+import { draftScore } from '../engine';
 import { PoolSetup } from '../components/PoolSetup';
 import { Strategy } from '../components/Strategy';
 import { Icon } from '../icons/Icon';
@@ -10,7 +11,7 @@ import { Dossier } from './Dossier';
 import { DraftTable, type PulseKind } from './DraftTable';
 import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
 import { useHistory } from './history';
-import { balance } from './insight';
+import { lean as leanOf } from './insight';
 import { Observatory } from './Observatory';
 import { Key } from './parts';
 import './desktop.css';
@@ -51,8 +52,8 @@ export default function Desktop({ s }: { s: Session }) {
   const days = useHistory();
   const overlay = !!s.open || s.editing || s.strategy || s.first;
 
-  const lean = useMemo(() => balance(meta, draft).lean, [meta, draft]);
-  // A linha entre azul e magenta acompanha a balança do draft; fora dele, fica no meio e a fumaça ganha ouro
+  const lean = useMemo(() => leanOf(draftScore(meta, rank, draft)), [meta, rank, draft]);
+  // A linha entre azul e magenta acompanha o placar do draft; fora dele, fica no meio e a fumaça ganha ouro
   const mood = useMemo(
     () => (tab === 'draft' ? { split: 0.5 + lean * 0.22, clash: 1, warm: 0.15 } : tab === 'meta' ? { split: 0.5, clash: 0, warm: 0.3 } : { split: 0.5, clash: 0.25, warm: 0.75 }),
     [tab, lean],

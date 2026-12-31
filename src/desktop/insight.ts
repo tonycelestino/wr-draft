@@ -1,11 +1,10 @@
 // Leituras do meta e do draft que só o desktop mostra. Tudo aqui é conta pura sobre o meta.json:
 // nada de rede, nada de tela.
 import { standings, type Standing } from '../data';
-import type { Champion, DraftState, Lane, Meta, Rank } from '../types';
+import { threatGrade, type DraftScore } from '../engine';
+import type { Champion, Lane, Meta, Rank } from '../types';
 
 export const LANE_IDS: Lane[] = ['top', 'jungle', 'mid', 'adc', 'support'];
-
-const picked = (list: (string | null)[]) => list.filter((x): x is string => !!x);
 
 // ---------- Pulso do meta ----------
 export interface Mover {
@@ -67,65 +66,22 @@ export function mostBanned(meta: Meta, rank: Rank, count = 6): Ranked[] {
 // ---------- Leitura do draft ----------
 export type Verdict = 'wins' | 'loses' | 'even';
 
-/** Como `c` se sai contra `enemy`, pelas listas de counters. Se cada um aparece na lista do outro, fica empatado. */
-export function versus(c: Champion, enemy: Champion): Verdict {
-  const wins = enemy.counters.includes(c.id);
-  const loses = c.counters.includes(enemy.id);
-  return wins === loses ? 'even' : wins ? 'wins' : 'loses';
-}
-
-export const synergy = (a: Champion, b: Champion) => a.synergies.includes(b.id) || b.synergies.includes(a.id);
-
-export interface Edge {
-  ally: Champion;
-  enemy: Champion;
-  /** true: o aliado countera o inimigo. false: o inimigo countera o aliado. */
-  won: boolean;
-}
-
-export interface Balance {
-  edges: Edge[];
-  /** Counters a favor do seu time e contra ele. */
-  ally: number;
-  enemy: number;
-  /** De -1 (tudo contra) a 1 (tudo a favor). Poucos counters pesam pouco. */
-  lean: number;
-}
-
 /**
- * A balança do draft: quantos counters registrados existem entre os dois times, para cada lado.
- * Não é previsão de vitória; é só a contagem das listas de counters entre os picks já feitos.
+ * Como um candidato se sai contra um inimigo, pelos confrontos graduados do motor: cada um na rota em que joga.
+ * Vence quem tem o confronto de grau maior; graus iguais (ou nenhum registro) ficam empatados.
  */
-export function balance(meta: Meta, draft: DraftState): Balance {
-  const team = picked([draft.pick, ...draft.allies]).map((id) => meta.champions[id]).filter(Boolean);
-  const foes = picked(draft.enemies).map((id) => meta.champions[id]).filter(Boolean);
-  const edges: Edge[] = [];
-  for (const ally of team) {
-    for (const enemy of foes) {
-      const v = versus(ally, enemy);
-      if (v !== 'even') edges.push({ ally, enemy, won: v === 'wins' });
-    }
-  }
-  const ally = edges.filter((e) => e.won).length;
-  const enemy = edges.length - ally;
-  return { edges, ally, enemy, lean: Math.max(-1, Math.min(1, (ally - enemy) / Math.max(4, edges.length))) };
+export function duel(c: Champion, lane: Lane, enemy: Champion, enemyLane: Lane): Verdict {
+  const edge = threatGrade(enemy, enemyLane, c, lane);
+  const threat = threatGrade(c, lane, enemy, enemyLane);
+  return edge === threat ? 'even' : edge > threat ? 'wins' : 'loses';
 }
 
-export interface Bond {
-  a: Champion;
-  b: Champion;
-}
+/** Diferença de pontos no placar que leva o ponteiro da balança até o fim da escala. */
+export const LEAN_SPAN = 25;
 
-/** As duplas com sinergia registrada dentro de um mesmo time. */
-export function bonds(champs: Champion[]): Bond[] {
-  const out: Bond[] = [];
-  for (let i = 0; i < champs.length; i++) {
-    for (let j = i + 1; j < champs.length; j++) {
-      if (synergy(champs[i], champs[j])) out.push({ a: champs[i], b: champs[j] });
-    }
-  }
-  return out;
-}
+/** Para que lado o placar do draft pende: de -1 (inimigos) a 1 (seu time). Sem placar, fica no meio. */
+export const lean = (score: Pick<DraftScore, 'mine' | 'theirs'> | null) =>
+  score ? Math.max(-1, Math.min(1, (score.mine - score.theirs) / LEAN_SPAN)) : 0;
 
 export interface Profile {
   count: number;

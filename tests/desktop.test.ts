@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { standings } from '../src/data';
-import { emptyDraft } from '../src/engine';
+import { draftScore, emptyDraft } from '../src/engine';
 import { series, type Day } from '../src/desktop/history';
-import { along, balance, bonds, defenseHint, median, mostBanned, MOVER_MIN_PICK, movers, pickAxis, profile, topOf, versus, winAxis } from '../src/desktop/insight';
-import type { Champion, Meta } from '../src/types';
+import { along, defenseHint, duel, lean, LEAN_SPAN, median, mostBanned, MOVER_MIN_PICK, movers, pickAxis, profile, topOf, winAxis } from '../src/desktop/insight';
+import type { Champion, Lane, Meta } from '../src/types';
 
 // O recorte congelado serve para as contas do draft; o meta vivo, para o que depende do dia anterior.
 const meta = JSON.parse(readFileSync(new URL('./meta.fixture.json', import.meta.url), 'utf8')) as Meta;
@@ -12,48 +12,41 @@ const live = JSON.parse(readFileSync(new URL('../public/data/meta.json', import.
 const c = (id: string) => meta.champions[id];
 
 describe('leitura do draft no desktop', () => {
-  it('versus lê as listas de counters dos dois lados', () => {
-    // Mordekaiser está na lista de counters do Shen
-    expect(versus(c('Mordekaiser'), c('Shen'))).toBe('wins');
-    expect(versus(c('Shen'), c('Mordekaiser'))).toBe('loses');
-    expect(versus(c('Garen'), c('MasterYi'))).toBe('even');
+  it('duel lê o confronto dos dois lados, cada um na sua rota', () => {
+    // Mordekaiser está na lista de counters do Shen, os dois no Barão
+    expect(duel(c('Mordekaiser'), 'top', c('Shen'), 'top')).toBe('wins');
+    expect(duel(c('Shen'), 'top', c('Mordekaiser'), 'top')).toBe('loses');
+    expect(duel(c('Garen'), 'top', c('MasterYi'), 'jungle')).toBe('even');
   });
 
-  it('quando cada um countera o outro, fica empatado', () => {
-    const a = { ...c('Garen'), id: 'A', counters: ['B'] } as Champion;
-    const b = { ...c('Shen'), id: 'B', counters: ['A'] } as Champion;
-    expect(versus(a, b)).toBe('even');
+  it('quando cada um countera o outro no mesmo grau, fica empatado', () => {
+    const a = { ...c('Garen'), id: 'A', counters: ['B'], builds: [] } as Champion;
+    const b = { ...c('Shen'), id: 'B', counters: ['A'], builds: [] } as Champion;
+    expect(duel(a, 'top', b, 'top')).toBe('even');
   });
 
-  it('a balança conta os counters entre os dois times, incluindo o seu pick', () => {
-    const draft = { ...emptyDraft('top'), pick: 'Mordekaiser', enemies: ['Shen', 'Fiora', null, null, null] };
-    const b = balance(meta, draft);
-    expect([b.ally, b.enemy]).toEqual([1, 1]);
-    expect(b.lean).toBe(0);
-    expect(b.edges.map((e) => `${e.ally.id}${e.won ? '>' : '<'}${e.enemy.id}`).sort()).toEqual(['Mordekaiser<Fiora', 'Mordekaiser>Shen']);
+  it('o confronto direto na rota vence o registro para outra rota', () => {
+    // A sofre contra B só no guia do Meio; B sofre contra A no Barão, onde os dois estão
+    const build = (lane: Lane, counters: { id: string; lane: Lane }[]) => ({ ...c('Garen').builds[0], lane, counters, synergies: [] });
+    const a = { ...c('Garen'), id: 'A', lanes: ['top', 'mid'], counters: ['B'], builds: [build('top', []), build('mid', [{ id: 'B', lane: 'mid' }])] } as Champion;
+    const b = { ...c('Shen'), id: 'B', lanes: ['top'], counters: ['A'], builds: [build('top', [{ id: 'A', lane: 'top' }])] } as Champion;
+    expect(duel(a, 'top', b, 'top')).toBe('wins');
+    expect(duel(b, 'top', a, 'top')).toBe('loses');
   });
 
-  it('poucos counters pesam pouco: um contra só não vira a balança inteira', () => {
-    const draft = { ...emptyDraft('top'), allies: ['Garen', null, null, null], enemies: ['Fiora', null, null, null, null] };
-    const b = balance(meta, draft);
-    expect([b.ally, b.enemy]).toEqual([0, 1]);
-    expect(b.lean).toBe(-0.25);
+  it('o ponteiro acompanha a diferença do placar e para no fim da escala', () => {
+    expect(lean(null)).toBe(0);
+    expect(lean({ mine: 60, theirs: 60 })).toBe(0);
+    expect(lean({ mine: 60, theirs: 60 - LEAN_SPAN / 5 })).toBeCloseTo(0.2);
+    expect(lean({ mine: 80, theirs: 20 })).toBe(1);
+    expect(lean({ mine: 20, theirs: 80 })).toBe(-1);
   });
 
-  it('draft vazio ou só com bans não inclina nada', () => {
-    expect(balance(meta, emptyDraft('mid'))).toMatchObject({ ally: 0, enemy: 0, lean: 0, edges: [] });
-    expect(balance(meta, { ...emptyDraft('mid'), bans: ['Shen', 'Mordekaiser'] }).edges).toEqual([]);
-  });
-
-  it('ignora ids que não existem no meta', () => {
-    const draft = { ...emptyDraft('top'), pick: 'Mordekaiser', enemies: ['NaoExiste', 'Shen', null, null, null] };
-    expect(balance(meta, draft).ally).toBe(1);
-  });
-
-  it('bonds acha as duplas com sinergia, uma vez cada', () => {
-    expect(bonds([c('Shen'), c('MasterYi'), c('Garen')]).map((b) => [b.a.id, b.b.id])).toEqual([['Shen', 'MasterYi']]);
-    expect(bonds([c('Garen'), c('Fiora')])).toEqual([]);
-    expect(bonds([])).toEqual([]);
+  it('o placar do motor move o ponteiro para o lado de quem countera', () => {
+    const ahead = draftScore(meta, 'diamond', { ...emptyDraft('top'), pick: 'Mordekaiser', enemies: ['Shen', null, null, null, null] })!;
+    const behind = draftScore(meta, 'diamond', { ...emptyDraft('top'), pick: 'Shen', enemies: ['Mordekaiser', null, null, null, null] })!;
+    expect(lean(ahead)).toBeGreaterThan(lean(behind));
+    expect(lean(draftScore(meta, 'diamond', emptyDraft('top')))).toBe(0);
   });
 
   it('perfil: dano misto conta metade e time vazio fica no meio', () => {

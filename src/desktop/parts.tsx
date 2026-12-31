@@ -37,6 +37,19 @@ export function useRows<T extends HTMLElement>({ spare = 0, lists = 1, min = 2, 
   return [ref, rows] as const;
 }
 
+/** Acompanha uma media query. */
+export function useMedia(query: string) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const sync = () => setOn(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [query]);
+  return on;
+}
+
 /** A ordem de entrada de um painel: cada um chega um instante depois do anterior. */
 export const order = (i: number) => ({ '--i': i }) as CSSProperties;
 
