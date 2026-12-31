@@ -1,4 +1,5 @@
 import { linksFor, strongAgainst } from './engine';
+import { quotaChanged } from './quota';
 import type { DraftState, Meta, Rank } from './types';
 
 export interface Section {
@@ -124,6 +125,8 @@ export async function generate(meta: Meta, rank: Rank, draft: DraftState, onText
     onText(text);
   }
   text += decoder.decode();
+  // O servidor grava a linha antes de fechar a resposta: o saldo já mudou
+  if (res.headers.get('x-strategy-cache') !== 'hit') quotaChanged();
   if (!parse(text).length) throw new StrategyError('error');
   remember(key, text);
   return text;

@@ -3,10 +3,13 @@ import { champIcon, champSplash, laneLabel, LANES } from '../data';
 import { assignLanes, draftScore, emptyDraft, rankPool, recommend, suggestPoolBans, SYNERGY_LABEL, THREAT_LABEL, type DraftScore, type PoolEntry, type Suggestion } from '../engine';
 import { IconBan, IconClose, IconPlus, IconSearch, LaneIcon } from '../components/Icons';
 import { PickName, PickWhy } from '../components/PickCard';
+import { QuotaLine } from '../components/QuotaLine';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
+import { useQuota } from '../quota';
 import type { Session } from '../session';
 import { deliver, draftCard } from '../share';
+import { cached, draftKey } from '../strategy';
 import type { Champion, DraftState, Lane } from '../types';
 import { defenseHint, duel, LANE_IDS, lean, profile, type Profile } from './insight';
 import { Face, Key, order, Panel, useMedia } from './parts';
@@ -114,6 +117,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const banHints = useMemo(() => suggestPoolBans(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
+  const quota = useQuota();
   // Quantos pares aparecem na faixa do placar antes do "+N": em tela baixa, só o que cabe numa linha
   const maxEdges = useMedia('(max-height: 760px)') ? 4 : 7;
 
@@ -499,6 +503,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
             {mine && (
               <div className="dk-recs__cta">
                 <button className="paint" onClick={() => s.setStrategy(true)}>Gerar estratégia</button>
+                <QuotaLine quota={quota} saved={!!cached(draftKey(meta, rank, draft))} />
               </div>
             )}
           </Panel>

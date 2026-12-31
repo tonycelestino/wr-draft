@@ -8,7 +8,7 @@ import { PickName, PickWhy } from '../components/PickCard';
 import type { Session } from '../session';
 import type { Lane } from '../types';
 import { metaShift, type Mover } from '../shift';
-import { weekOf, type Day } from './history';
+import { weekOf, type Day } from '../history';
 import { LANE_IDS, mostBanned, topOf } from './insight';
 import { Bar, Face, order, Panel, Span, TierBadge, useRows } from './parts';
 

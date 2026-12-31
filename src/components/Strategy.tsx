@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { answers, NEED_THREAT } from '../answers';
 import { assetIcon, champIcon, champSplash, laneLabel } from '../data';
+import { quotaText, useQuota } from '../quota';
 import { draftKey, generate, isLevelLine, parse, powerCurve, StrategyError, summary, type Failure, type Level, type Phase, type Section } from '../strategy';
 import type { DraftState, Meta, Rank } from '../types';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import { IconClose } from './Icons';
+import { QuotaLine } from './QuotaLine';
 
 interface Props {
   meta: Meta;
@@ -83,8 +85,18 @@ function Answers({ meta, rank, draft }: { meta: Meta; rank: Rank; draft: DraftSt
   const all = useMemo(() => answers(meta, rank, draft), [meta, rank, draft]);
   const swaps = all.filter((a) => a.swaps.length);
   const rest = all.filter((a) => !a.swaps.length);
-  if (!all.length) return null;
   const item = (slug: string) => meta.items[slug]?.name ?? slug;
+  if (!all.length) {
+    const none = !draft.enemies.some(Boolean);
+    return (
+      <section className="plan__sec answers">
+        <h3><Icon name="itens" size={22} />Itens de resposta</h3>
+        <p className="muted answers__rest">
+          {none ? 'Registre os inimigos no draft para ver o que o time deles pede de item.' : 'Pelos dados do app, este time inimigo não pede troca de item: siga a build do guia.'}
+        </p>
+      </section>
+    );
+  }
   const join = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} e ${words[words.length - 1]}` : words[0]);
   return (
     <section className="plan__sec answers">
@@ -118,6 +130,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
   const [text, setText] = useState('');
   const [state, setState] = useState<'loading' | 'done' | Failure>('loading');
   const [attempt, setAttempt] = useState(0);
+  const quota = useQuota();
 
   useEffect(() => {
     const abort = new AbortController();
@@ -173,7 +186,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
         {failed && (
           <>
             <p className="notice">
-              {WHY[state]} Este é o resumo pelos dados do app.
+              {state === 'limit' && quota && !quota.left ? quotaText(quota) : WHY[state]} Este é o resumo pelos dados do app.
               {(state === 'error' || state === 'offline') && <> <button className="link" onClick={() => setAttempt(attempt + 1)}>Tentar de novo</button></>}
             </p>
             <Sections list={facts} />
@@ -181,7 +194,9 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
           </>
         )}
 
+        {state === 'done' && !curve && <p className="plan__foot muted">Este plano veio sem a força por fase, então a curva não aparece.</p>}
         {state === 'done' && <p className="plan__foot muted">Plano gerado por IA a partir do draft e dos dados do patch {meta.patch ?? '?'}. Adapte ao que acontecer na partida.</p>}
+        {state === 'done' && <QuotaLine quota={quota} />}
       </div>
     </div>
   );

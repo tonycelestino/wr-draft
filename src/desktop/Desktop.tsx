@@ -10,7 +10,7 @@ import { Command } from './Command';
 import { Dossier } from './Dossier';
 import { DraftTable, type PulseKind } from './DraftTable';
 import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
-import { useHistory } from './history';
+import { useHistory } from '../history';
 import { lean as leanOf } from './insight';
 import { Observatory } from './Observatory';
 import { Key } from './parts';

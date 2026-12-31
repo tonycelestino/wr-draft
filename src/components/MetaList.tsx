@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { champIcon, fmtDate, fmtPct, standings } from '../data';
+import { champIcon, fmtDate, fmtPct, standings, wrTone } from '../data';
 import type { Lane, Meta, Rank } from '../types';
 import { Delta } from './Delta';
 import { Lanes } from './Lanes';
@@ -42,7 +42,7 @@ export function MetaList({ meta, rank, initialLane, onOpen }: { meta: Meta; rank
               <span>{r.champ.name}</span>
             </span>
             <span className="row__wr">
-              <span className={r.stat.wr >= 52 ? 'up' : r.stat.wr < 49 ? 'down' : ''}>{fmtPct(r.stat.wr)}</span>
+              <span className={wrTone(r.stat.wr)}>{fmtPct(r.stat.wr)}</span>
               {meta.deltaFrom && r.stat.d && <Delta value={r.stat.d[0]} tone />}
             </span>
             <span>{fmtPct(r.stat.pr)}</span>
