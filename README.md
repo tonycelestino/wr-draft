@@ -16,13 +16,19 @@ npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 
 | Dado | Fonte | Frequência |
 | --- | --- | --- |
-| Vitória, pick e ban por rota e elo | JSON oficial da Riot/Tencent (servidor CN, Diamante+ até Lendária) | diária |
+| Vitória, pick, ban e posição no ranking oficial, por rota e elo | JSON oficial da Riot/Tencent (servidor CN, Diamante+ até Lendária) | diária |
 | Nomes em pt-BR, tags e artes | Riot Data Dragon | a cada sync |
 | Builds, runas, feitiços, ordem de skills, counters, sinergias | Páginas de guia do WildRiftFire (scraping) | a cada sync |
 
 `scripts/sync.mjs` junta tudo em `public/data/meta.json` e baixa os ícones para `public/data/img`. Se o guia de um campeão falhar, o dado anterior dele é mantido; se mais de 30% falharem (mudança de layout do site), o sync aborta sem sobrescrever nada. O parser do HTML fica isolado em `scripts/parse-guide.mjs`.
 
 O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rota e elo.
+
+### Histórico diário
+
+Cada sync guarda as estatísticas do dia em `public/data/history/AAAA-MM-DD.json` (vitória, pick, ban e posição oficial por elo, rota e campeão) e lista as datas em `public/data/history/index.json`. Ficam os últimos 90 dias; o resto continua no histórico do git. O arquivo do dia também traz a faixa "todos os elos", que o app ainda não mostra.
+
+Com o dia anterior guardado, o sync grava em cada estatística do `meta.json` a variação de vitória, pick e ban em pontos percentuais (`d`) e a data de comparação (`deltaFrom`). O app mostra essa variação na lista do Meta e na ficha. Se o último dia guardado tiver mais de 7 dias, a variação não é calculada. A lógica fica em `scripts/history.mjs`.
 
 ## Identidade visual
 

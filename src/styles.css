@@ -279,6 +279,15 @@ h2.enemy, h3.enemy { color: var(--enemy); }
 .row__champ { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text) !important; text-align: left !important; font-weight: 600; }
 .row__champ img { width: 36px; height: 36px; flex: none; clip-path: var(--cut); }
 .row__champ span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row__wr { display: grid; justify-items: end; gap: 3px; }
+.table__note { margin-top: 12px; }
+.table__note + .table { margin-top: 8px; }
+
+/* Variação desde o snapshot anterior: a seta dá a direção; a cor só entra onde subir é bom (vitória) */
+.delta { display: inline-flex; align-items: center; gap: 3px; font: 600 11px/1 var(--body); font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--muted); }
+.delta span { font: inherit; letter-spacing: inherit; color: inherit; }
+.delta.delta--tone.delta--up { color: var(--good); }
+.delta.delta--tone.delta--down { color: var(--bad); }
 /* telas estreitas: sobra mais espaço para o nome */
 @media (max-width: 380px) {
   .table__head, .row { grid-template-columns: minmax(0, 1fr) 50px 44px 44px; }
@@ -382,13 +391,16 @@ h2.enemy, h3.enemy { color: var(--enemy); }
 .seg button.on { color: var(--gold-hi); border-color: var(--gold); background: #2a2530; }
 
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.stats div { height: 62px; display: grid; place-content: center; justify-items: center; gap: 5px; background: var(--panel-2); border: 1px solid var(--line); }
+.stats div { min-height: 62px; padding: 9px 0; display: grid; place-content: center; justify-items: center; gap: 5px; background: var(--panel-2); border: 1px solid var(--line); }
 .stats b { font: 700 22px/24px var(--display); color: var(--gold-hi); font-variant-numeric: tabular-nums; }
 .stats b.tier { min-width: 30px; height: 24px; font-size: 15px; line-height: 1; color: var(--bg); }
 .stats b.tier--A { color: var(--ally); }
 .stats b.tier--B { color: var(--text); }
 .stats b.tier--C { color: var(--muted); }
 .stats span { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.stats small { font: 600 11px/1 var(--body); font-variant-numeric: tabular-nums; color: var(--muted); }
+.stats .delta { letter-spacing: 0; }
+.statbox { display: grid; gap: 8px; }
 
 .buildrow { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; align-items: start; }
 .buildrow > span { padding-top: 13px; font-size: 12px; color: var(--muted); line-height: 1.25; }

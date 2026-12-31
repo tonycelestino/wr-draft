@@ -1,18 +1,22 @@
 // Sincroniza os dados do app:
-//  1. Estatísticas oficiais (win/pick/ban por rota e elo) — Tencent/Riot, servidor CN, atualizadas diariamente
+//  1. Estatísticas oficiais (win/pick/ban e posição no ranking, por rota e elo) — Tencent/Riot, servidor CN, atualizadas diariamente
 //  2. Nomes, tags e artes dos campeões — Riot Data Dragon
 //  3. Builds, runas, feitiços, ordem de skills, counters e sinergias — WildRiftFire
 // Gera public/data/meta.json e baixa os ícones de itens/runas/feitiços para public/data/img.
+// Guarda também um snapshot das estatísticas por dia em public/data/history (ver scripts/history.mjs)
+// e usa o dia anterior para gravar a variação de cada taxa.
 //
 // Uso: node scripts/sync.mjs [--only=garen,lux] [--no-images]
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGuide, norm } from './parse-guide.mjs';
+import { applyDeltas, loadPrevious, saveSnapshot, toSnapshot } from './history.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'public', 'data');
 const OUT_FILE = path.join(OUT_DIR, 'meta.json');
+const HISTORY_DIR = path.join(OUT_DIR, 'history');
 const UA = 'Mozilla/5.0 (compatible; wr-draft-sync/1.0)';
 const WRF = 'https://www.wildriftfire.com';
 const STATS_URL = 'https://mlol.qt.qq.com/go/lgame_battle_info/hero_rank_list_v2';
@@ -30,6 +34,8 @@ const args = Object.fromEntries(
 const POSITION = { 1: 'mid', 2: 'top', 3: 'adc', 4: 'support', 5: 'jungle' };
 // Elo no JSON oficial -> id interno (abas da página oficial lolm.qq.com)
 const RANK = { 1: 'diamond', 2: 'master', 3: 'challenger', 4: 'peak' };
+// Faixa 0 = todos os elos somados. O app não mostra, mas o histórico guarda: o dia que passa não volta.
+const RANK_ALL = '0';
 const CN_ROLE = { 战士: 'Fighter', 法师: 'Mage', 刺客: 'Assassin', 坦克: 'Tank', 射手: 'Marksman', 辅助: 'Support' };
 const CN_LANE = { 单人路: 'top', 打野: 'jungle', 中路: 'mid', 射手: 'adc', 辅助: 'support' };
 
@@ -127,24 +133,35 @@ async function main() {
   }
 
   let statsDate = null;
+  const allRanks = {};
   for (const [rankKey, byPos] of Object.entries(statsRaw.data)) {
     const rank = RANK[rankKey];
-    if (!rank) continue;
+    if (!rank && rankKey !== RANK_ALL) continue;
     for (const [posKey, rows] of Object.entries(byPos)) {
       const lane = POSITION[posKey];
+      if (!lane) continue;
       for (const r of rows) {
         const c = byHeroId[r.hero_id];
         if (!c) continue;
-        statsDate = r.dtstatdate;
-        ((c.stats[lane] ??= {})[rank] = {
+        const stat = {
           wr: +(+r.win_rate * 100).toFixed(2),
           pr: +(+r.appear_rate * 100).toFixed(2),
           br: +(+r.forbid_rate * 100).toFixed(2),
-        });
+        };
+        // `strength` é a posição do campeão no ranking oficial da rota (1 = o mais forte)
+        const pos = Number.parseInt(r.strength, 10);
+        if (pos > 0) stat.pos = pos;
+        if (rank) {
+          statsDate = r.dtstatdate;
+          (c.stats[lane] ??= {})[rank] = stat;
+        } else {
+          (allRanks[lane] ??= {})[c.id] = [stat.wr, stat.pr, stat.br, ...(stat.pos ? [stat.pos] : [])];
+        }
       }
     }
   }
   if (!statsDate) throw new Error('Estatísticas oficiais vieram vazias');
+  statsDate = `${statsDate.slice(0, 4)}-${statsDate.slice(4, 6)}-${statsDate.slice(6, 8)}`;
 
   // ---------- 3. Builds (WildRiftFire) ----------
   const home = await fetchRetry(`${WRF}/`);
@@ -221,10 +238,17 @@ async function main() {
   }
   const strip = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, { name: v.name, ...(v.tree && { tree: v.tree }), ...(v.keystone && { keystone: true }) }]));
 
+  // ---------- 5. Histórico diário e variação ----------
+  // O snapshot sai antes das variações: o arquivo do dia guarda só os números do dia.
+  const snapshot = toSnapshot(statsDate, champions, Object.keys(allRanks).length ? { all: allRanks } : {});
+  const before = await loadPrevious(HISTORY_DIR, statsDate);
+  const moved = before ? applyDeltas(champions, before) : 0;
+
   const patch = Object.entries(patches).sort((a, b) => b[1] - a[1])[0]?.[0] ?? previous?.patch ?? null;
   const meta = {
     updatedAt: new Date().toISOString(),
-    statsDate: `${statsDate.slice(0, 4)}-${statsDate.slice(4, 6)}-${statsDate.slice(6, 8)}`,
+    statsDate,
+    ...(moved > 0 && { deltaFrom: before.date }),
     patch,
     ddragon: ddVersion,
     champions,
@@ -234,6 +258,8 @@ async function main() {
   };
   await mkdir(OUT_DIR, { recursive: true });
   await writeFile(OUT_FILE, JSON.stringify(meta));
+  const days = await saveSnapshot(HISTORY_DIR, snapshot);
+  console.log(`histórico: ${days.length} dia(s) guardado(s)${moved ? `, variação desde ${before.date} em ${moved} estatísticas` : ', sem dia anterior para comparar'}`);
   console.log(`ok: ${OUT_FILE} (stats ${meta.statsDate}, patch ${patch})`);
 }
 
