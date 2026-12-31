@@ -47,11 +47,13 @@ Em janelas com pelo menos 1180 × 600 px o app troca o layout de celular por um 
 - **Observatório do Meta** (`Observatory.tsx`): a tabela da rota, ordenável por coluna, ao lado do mapa do meta (escolha × vitória, com o tamanho do ponto pela taxa de ban). A visão Panorama mostra as cinco rotas por tier de uma vez.
 - **Ficha** (`Dossier.tsx`): a ficha do campeão em janela larga, com vitória por elo e a tendência dos últimos dias.
 
-O plano de jogo tem janela própria no desktop (`Briefing.tsx`): a condição de vitória em destaque, as três fases numa linha do tempo, os cartões de ameaças, papel nas lutas e ajuste de item, e a build sob o nome do campeão. O texto e a geração são os mesmos do celular (`src/strategy.ts`); sem a IA, a janela mostra o resumo pelos dados com a build completa.
+O plano de jogo tem janela própria no desktop (`Briefing.tsx`): a condição de vitória em destaque, as três fases numa linha do tempo, os cartões de ameaças, papel nas lutas e ajuste de item, e a build sob o nome do campeão. O texto e a geração são os mesmos do celular (`src/strategy.ts`); sem a IA, a janela mostra o resumo pelos dados com a build completa. Cada fase traz a força do campeão em três degraus (a linha `Força:` do plano), e uma faixa de itens de resposta mostra as trocas que o guia registra para o que o time inimigo tem (`src/answers.ts`), com ou sem IA.
 
 A balança do draft mostra o placar do motor (`draftScore`, o mesmo do celular): os dois times de 0 a 100, abertos nos cinco fatores, com os confrontos e as sinergias que renderam pontos. É força modelada pelos dados do app, não previsão de vitória. Os anéis de cada recomendação e a ficha larga leem os confrontos pela rota. As leituras próprias do desktop ficam em `src/desktop/insight.ts`, cobertas por `tests/desktop.test.ts`.
 
-O desktop baixa os últimos 30 dias de `public/data/history` (`src/desktop/history.ts`) para desenhar a tendência na ficha. A coluna de tendência na tabela do Meta aparece quando houver pelo menos 3 dias guardados.
+A ficha larga mostra a build em etapas (início, botas, núcleo, build completa), o estilo da build e as trocas por situação em português, e troca o elo sem fechar. A Mesa de Draft tem o botão Compartilhar, que gera a mesma imagem do celular (`src/share.ts`) e baixa o PNG quando o navegador não tem folha de compartilhar.
+
+O desktop baixa os últimos 30 dias de `public/data/history` (`src/desktop/history.ts`) para desenhar a tendência na ficha. O "Pulso do meta" e o recorte por rota no Observatório usam o mesmo "o que mudou" do celular (`src/shift.ts`): quem subiu, quem caiu e quem passou a ter estatística, desde o dia anterior ou, quando o histórico tem um dia perto de sete dias atrás, desde a semana passada. A coluna de tendência na tabela do Meta aparece quando houver pelo menos 3 dias guardados.
 
 Atalhos: `1` `2` `3` trocam de sala; no draft, `/` foca a busca, `Enter` coloca o primeiro resultado, e `B` `A` `I` `P` escolhem o destino (ban, aliado, inimigo, seu pick). `Esc` fecha a ficha.
 

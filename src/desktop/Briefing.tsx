@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { answers, NEED_THREAT } from '../answers';
 import { assetIcon, champIcon, champSplash, laneLabel } from '../data';
 import { draftScore } from '../engine';
-import { draftKey, generate, parse, StrategyError, summary, type Failure, type Section } from '../strategy';
+import { draftKey, generate, isLevelLine, parse, powerCurve, StrategyError, summary, type Failure, type Level, type Section } from '../strategy';
 import { IconClose } from '../components/Icons';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
@@ -39,12 +40,16 @@ const CARDS: [RegExp, IconName, string?][] = [
   [/de olho/i, 'visao'],
 ];
 
+const LEVEL_LABEL: Record<Level, string> = { 1: 'Força baixa', 2: 'Força média', 3: 'Força alta' };
+const join = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} e ${words[words.length - 1]}` : words[0]);
+
 const VERDICT = { mine: 'Seu time sai na frente', theirs: 'Os inimigos saem na frente', even: 'Draft equilibrado' } as const;
 
 /** Texto de uma seção. Um item que começa com o nome de um inimigo ganha o rosto dele ao lado. */
 function Lines({ lines, faces }: { lines: string[]; faces: (name: string) => string | null }) {
   const bullets = lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
-  const prose = lines.filter((l) => !l.startsWith('- '));
+  // A linha "Força: …" de cada fase vira a curva, não texto
+  const prose = lines.filter((l) => !l.startsWith('- ') && !isLevelLine(l));
   return (
     <>
       {prose.map((l, i) => <p key={i}>{l}</p>)}
@@ -116,6 +121,34 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
     slugs.map((slug, i) => (
       <span key={i} className={`dk-brief__chip ${kind === 'runes' ? 'rune' : ''}`}><img src={assetIcon(kind, slug)} alt="" loading="lazy" />{names[slug]?.name ?? slug}</span>
     ));
+  // Força por fase: só quando o plano traz as três linhas (plano antigo ou ainda chegando não desenha pela metade)
+  const curve = useMemo(() => (failed ? null : powerCurve(written)), [failed, written]);
+  // Itens de resposta: vêm dos dados do app, não da IA; entram quando o plano terminou de chegar
+  const replies = useMemo(() => (state === 'loading' ? [] : answers(meta, rank, draft)), [state, meta, rank, draft]);
+  const swaps = replies.filter((a) => a.swaps.length);
+  const uncovered = replies.filter((a) => !a.swaps.length);
+  const itemName = (slug: string) => meta.items[slug]?.name ?? slug;
+  const replyBlock = replies.length > 0 && (
+    <section className="dk-replies" aria-label="Itens de resposta">
+      <p className="dk-replies__head">
+        <b><Icon name="itens" size={16} />Itens de resposta</b>
+        <span>
+          {swaps.length ? 'trocas que o guia registra para este time inimigo' : 'pelos dados do app'}
+          {uncovered.length > 0 && ` · ${swaps.length ? 'também ' : 'este time '}tem ${join(uncovered.map((a) => NEED_THREAT[a.need]))}, sem troca registrada`}
+        </span>
+      </p>
+      {swaps.length > 0 && (
+        <div className="dk-replies__row">
+          {swaps.map((a) => a.swaps.map((sw, i) => (
+            <p key={`${a.need}${i}`} className="dk-reply" title={`${a.label}: ${a.why} Troque ${itemName(sw.out)} por ${itemName(sw.in)}.`}>
+              <img src={assetIcon('items', sw.in)} alt="" />
+              <span><b>{itemName(sw.in)}</b><small>no lugar de {itemName(sw.out)} · {a.label.toLowerCase()}: {a.why}</small></span>
+            </p>
+          )))}
+        </div>
+      )}
+    </section>
+  );
   const face = (name: string) => {
     const c = enemies.find((e) => e.name.toLowerCase() === name.toLowerCase());
     return c ? champIcon(meta, c) : null;
@@ -170,19 +203,29 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
           {lead && (
             <section className="dk-brief__lead">
               <h3><Icon name="vitoria" size={22} />{lead.title}</h3>
-              {lead.lines.map((l, i) => <p key={i}>{l.replace(/^- /, '')}</p>)}
+              {lead.lines.filter((l) => !isLevelLine(l)).map((l, i) => <p key={i}>{l.replace(/^- /, '')}</p>)}
             </section>
           )}
 
           {phases.length > 0 && (
             <ol className="dk-phases" style={{ gridTemplateColumns: `repeat(${phases.length}, minmax(0, 1fr))` }}>
-              {phases.map(({ icon, sec }) => (
+              {phases.map(({ icon, sec }) => {
+                const level = curve?.find((p) => p.phase === icon)?.level;
+                return (
                 <li key={sec.title}>
-                  <span className="dk-phases__node"><Icon name={icon} size={24} /></span>
+                  <p className="dk-phases__head">
+                    <span className="dk-phases__node"><Icon name={icon} size={24} /></span>
+                    {level && (
+                      <span className={`dk-phases__lvl dk-phases__lvl--${level}`}>
+                        <span aria-hidden="true"><i /><i /><i /></span>{LEVEL_LABEL[level]}
+                      </span>
+                    )}
+                  </p>
                   <h3>{sec.title}</h3>
                   <Lines lines={sec.lines} faces={face} />
                 </li>
-              ))}
+                );
+              })}
             </ol>
           )}
 
@@ -199,6 +242,8 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
               })}
             </div>
           )}
+
+          {replyBlock}
 
           {failed && build && (
             <section className="dk-brief__build">

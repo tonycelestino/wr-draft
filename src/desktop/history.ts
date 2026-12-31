@@ -2,14 +2,11 @@
 // para trazer os últimos dias e desenhar a tendência de cada campeão.
 import { useEffect, useState } from 'react';
 import { DATA_BASE } from '../data';
+import { weekBase, type Snapshot } from '../shift';
 import type { Lane, Rank } from '../types';
 
-/** [vitória, pick, ban, posição oficial] */
-type Row = [number, number, number, number?];
-export interface Day {
-  date: string;
-  ranks: Partial<Record<Rank | 'all', Partial<Record<Lane, Record<string, Row>>>>>;
-}
+/** Um dia do histórico: por elo e rota, [vitória, pick, ban, posição oficial?] de cada campeão. */
+export type Day = Snapshot;
 export interface Point {
   date: string;
   wr: number;
@@ -54,4 +51,10 @@ export function series(days: Day[], rank: Rank, lane: Lane, id: string): Point[]
     if (row) out.push({ date: day.date, wr: row[0], pr: row[1], br: row[2] });
   }
   return out;
+}
+
+/** O dia guardado mais perto de uma semana antes de `today`, se o histórico já chega lá. */
+export function weekOf(days: Day[], today: string): Day | null {
+  const date = weekBase(days.map((d) => d.date), today);
+  return days.find((d) => d.date === date) ?? null;
 }
