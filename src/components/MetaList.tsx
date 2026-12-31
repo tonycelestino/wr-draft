@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { champIcon, fmtPct, LANES, standings } from '../data';
+import { champIcon, fmtPct, standings } from '../data';
 import type { Lane, Meta, Rank } from '../types';
-import { LaneIcon } from './Icons';
+import { Lanes } from './Lanes';
 
 type Sort = 'power' | 'wr' | 'pr' | 'br';
 
@@ -20,14 +20,7 @@ export function MetaList({ meta, rank, initialLane, onOpen }: { meta: Meta; rank
 
   return (
     <section className="block">
-      <div className="lanes" role="radiogroup" aria-label="Rota">
-        {LANES.map((l) => (
-          <button key={l.id} role="radio" aria-checked={lane === l.id} className={lane === l.id ? 'on' : ''} onClick={() => setLane(l.id)}>
-            <LaneIcon lane={l.id} />
-            <span>{l.label}</span>
-          </button>
-        ))}
-      </div>
+      <Lanes value={lane} onChange={setLane} label="Rota" />
       <div className="table">
         <div className="table__head">
           <span>Campeão</span>

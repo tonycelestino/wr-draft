@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { champIcon, LANES } from '../data';
+import { champIcon } from '../data';
 import { recommend, suggestBans } from '../engine';
 import type { DraftState, Lane, Meta, Rank } from '../types';
-import { IconClose, IconPlus, LaneIcon } from './Icons';
+import { IconClose, IconPlus } from './Icons';
+import { Lanes } from './Lanes';
+import { PickCard } from './PickCard';
 import { Picker } from './Picker';
 
 type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' };
@@ -58,16 +60,9 @@ export function Draft({ meta, rank, draft, setDraft, onReset, onOpen }: Props) {
       <section className="block">
         <div className="block__head">
           <h2>Sua rota</h2>
-          {dirty && <button className="link" onClick={onReset}>Novo draft</button>}
+          {dirty && <button className="btn btn--ghost btn--sm" onClick={onReset}><span>Novo draft</span></button>}
         </div>
-        <div className="lanes" role="radiogroup" aria-label="Sua rota">
-          {LANES.map((l) => (
-            <button key={l.id} role="radio" aria-checked={draft.lane === l.id} className={draft.lane === l.id ? 'on' : ''} onClick={() => setDraft({ ...draft, lane: l.id })}>
-              <LaneIcon lane={l.id} />
-              <span>{l.label}</span>
-            </button>
-          ))}
-        </div>
+        <Lanes value={draft.lane} onChange={(lane) => setDraft({ ...draft, lane })} />
       </section>
 
       <section className="block teams">
@@ -114,24 +109,7 @@ export function Draft({ meta, rank, draft, setDraft, onReset, onOpen }: Props) {
         </div>
         <ol className="picks">
           {suggestions.slice(0, limit).map((s, i) => (
-            <li key={s.champ.id}>
-              <button className={`pick ${i === 0 ? 'pick--best' : ''}`} onClick={() => onOpen(s.champ.id, draft.lane)}>
-                <span className="pick__rank">{i + 1}</span>
-                <img src={champIcon(meta, s.champ)} alt="" loading="lazy" />
-                <span className="pick__body">
-                  <span className="pick__name">
-                    {s.champ.name}
-                    {s.tier && <i className={`tier tier--${s.tier.replace('+', 'p')}`}>{s.tier}</i>}
-                  </span>
-                  <span className="pick__why">
-                    {s.reasons.length
-                      ? s.reasons.slice(0, 3).map((r, k) => <em key={k} className={r.kind}>{r.text}</em>)
-                      : <em className="meta">{s.wr ? `${s.wr.toFixed(1)}% de vitória` : 'Opção fora do meta'}</em>}
-                  </span>
-                </span>
-                <span className="pick__score">{Math.round(s.score)}</span>
-              </button>
-            </li>
+            <li key={s.champ.id}><PickCard meta={meta} pick={s} index={i} onOpen={() => onOpen(s.champ.id, draft.lane)} /></li>
           ))}
         </ol>
         {limit < suggestions.length && <button className="more" onClick={() => setLimit(limit + 10)}>Ver mais</button>}

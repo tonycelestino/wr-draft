@@ -1,65 +1,53 @@
 import { useMemo } from 'react';
-import { champIcon, fmtDate, LANES } from '../data';
+import duelo from '../assets/duelo.webp';
+import { fmtDate, laneLabel } from '../data';
 import { recommend } from '../engine';
 import type { Lane, Meta, Rank } from '../types';
-import { LaneIcon } from './Icons';
+import { Lanes } from './Lanes';
+import { PickCard } from './PickCard';
 
 interface Props {
   meta: Meta;
   rank: Rank;
   lane: Lane;
+  /** Já existe um draft em andamento. */
+  dirty: boolean;
   onLane: (lane: Lane) => void;
   onStart: () => void;
   onOpen: (id: string, lane: Lane) => void;
 }
 
-export function Home({ meta, rank, lane, onLane, onStart, onOpen }: Props) {
-  const best = useMemo(
-    () => recommend(meta, rank, { lane, allies: [null, null, null, null], enemies: [null, null, null, null, null], bans: [] }).slice(0, 3),
-    [meta, rank, lane],
-  );
+/** Tela de entrada: escolhe a rota, mostra os melhores picks pelo meta e leva ao draft. */
+export function Home({ meta, rank, lane, dirty, onLane, onStart, onOpen }: Props) {
+  const top = useMemo(() => recommend(meta, rank, { lane, allies: [], enemies: [], bans: [] }).slice(0, 3), [meta, rank, lane]);
+
   return (
-    <div className="home">
-      <section className="home__hero">
-        <p className="eyebrow">Patch {meta.patch ?? '?'} · estatísticas de {fmtDate(meta.statsDate)}</p>
-        <h1>Escolha sua rota</h1>
-        <div className="lanes" role="radiogroup" aria-label="Sua rota">
-          {LANES.map((l) => (
-            <button key={l.id} role="radio" aria-checked={lane === l.id} className={lane === l.id ? 'on' : ''} onClick={() => onLane(l.id)}>
-              <LaneIcon lane={l.id} />
-              <span>{l.label}</span>
-            </button>
-          ))}
+    <>
+      <section className="duel">
+        <img src={duelo} alt="" width={780} height={700} />
+        <div className="duel__text">
+          <p className="eyebrow">Patch {meta.patch ?? '—'} · estatísticas de {fmtDate(meta.statsDate)}</p>
+          <h1>Escolha sua rota</h1>
         </div>
-        <button className="btn btn--wide" onClick={onStart}><span>Começar draft</span></button>
       </section>
 
-      <section className="block home__best">
+      <section className="block block--lift">
+        <Lanes value={lane} onChange={onLane} />
+        <button className="paint" onClick={onStart}>{dirty ? 'Continuar draft' : 'Começar draft'}</button>
+      </section>
+
+      <section className="block">
         <div className="block__head">
           <h2>Melhores picks</h2>
+          <span className="muted">{laneLabel(lane)} · pelo meta atual</span>
         </div>
-        <span className="scribble" aria-hidden="true">melhor pick!</span>
         <ol className="picks">
-          {best.map((s, i) => (
-            <li key={s.champ.id}>
-              <button className={`pick ${i === 0 ? 'pick--best' : ''}`} onClick={() => onOpen(s.champ.id, lane)}>
-                <span className="pick__rank">{i + 1}</span>
-                <img src={champIcon(meta, s.champ)} alt="" loading="lazy" />
-                <span className="pick__body">
-                  <span className="pick__name">
-                    {s.champ.name}
-                    {s.tier && <i className={`tier tier--${s.tier.replace('+', 'p')}`}>{s.tier}</i>}
-                  </span>
-                  <span className="pick__why">
-                    <em>{s.wr ? `${s.wr.toFixed(1)}% de vitória` : 'Opção fora do meta'}</em>
-                  </span>
-                </span>
-                <span className="pick__score">{Math.round(s.score)}</span>
-              </button>
-            </li>
+          {top.map((s, i) => (
+            <li key={s.champ.id}><PickCard meta={meta} pick={s} index={i} onOpen={() => onOpen(s.champ.id, lane)} /></li>
           ))}
         </ol>
+        {!top.length && <p className="muted empty">Sem estatísticas para esta rota.</p>}
       </section>
-    </div>
+    </>
   );
 }
