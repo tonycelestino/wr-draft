@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { Avatar } from '../components/Avatar';
 import { AvatarPicker } from '../components/AvatarPicker';
+import { DeleteAccount } from '../components/DeleteAccount';
 import { Profile } from '../components/Profile';
 import { fmtDate, RANKS } from '../data';
 import type { DraftState } from '../types';
@@ -82,7 +83,7 @@ export default function Desktop({ s: base }: { s: Session }) {
   const [inWindow, setWindow] = useState(false);
   const atmo = useRef<AtmosphereHandle>(null);
   const days = useHistory();
-  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help || profile === 'avatar' || (!profile && tab === 'matches' && inWindow);
+  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help || profile === 'avatar' || profile === 'delete' || (!profile && tab === 'matches' && inWindow);
 
   const lean = useMemo(() => leanOf(draftScore(meta, rank, draft)), [meta, rank, draft]);
   // A linha entre azul e magenta acompanha o placar do draft; fora dele, fica no meio e a fumaça ganha ouro
@@ -161,7 +162,7 @@ export default function Desktop({ s: base }: { s: Session }) {
         {profile && account ? (
           <div className="dk-view">
             <Profile wide meta={meta} account={account} pool={s.store.pool} rank={rank} setRank={s.setRank} covered={overlay}
-              onAvatar={() => s.setProfile('avatar')} onEditPool={() => s.setEditing(true)} onClose={() => s.setProfile(null)} />
+              onAvatar={() => s.setProfile('avatar')} onDelete={() => s.setProfile('delete')} onEditPool={() => s.setEditing(true)} onClose={() => s.setProfile(null)} />
           </div>
         ) : tab === 'home' ? <Command key={draft.lane} s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : tab === 'meta' ? <Observatory s={s} days={days} busy={overlay} /> : <Matches meta={meta} rank={rank} uid={account?.id ?? null} veil onOverlay={setWindow} />}
       </main>
@@ -189,6 +190,12 @@ export default function Desktop({ s: base }: { s: Session }) {
         <div className="dk-veil">
           <AvatarPicker meta={meta} account={account} favorites={Object.values(s.store.pool).flat()} onClose={() => s.setProfile('view')}
             onSave={(avatar) => { updateProfile({ avatar }); s.setProfile('view'); }} />
+        </div>
+      )}
+
+      {profile === 'delete' && account && (
+        <div className="dk-veil">
+          <DeleteAccount pool={s.store.pool} onClose={() => s.setProfile('view')} />
         </div>
       )}
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { laneLabel } from '../data';
 import { Icon } from '../icons/Icon';
@@ -55,7 +55,8 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
   const shown = store.matches.find((m) => m.id === open?.id) ?? null;
   const name = (id: string) => meta.champions[id]?.name ?? id;
   const busy = importing || !!shown;
-  useEffect(() => {
+  // Antes de a janela aparecer na tela: senão, um atalho apertado nesse intervalo troca de sala e fecha a janela
+  useLayoutEffect(() => {
     onOverlay?.(busy);
     return () => onOverlay?.(false);
   }, [busy, onOverlay]);

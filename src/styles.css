@@ -807,6 +807,11 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .mt-row__end small { display: flex; gap: 4px; min-height: 15px; }
 .mt-tag { font: 600 10px/1 var(--display); font-style: normal; letter-spacing: 0.12em; text-transform: uppercase; padding: 2px 5px 3px; border: 1px solid var(--line-strong); color: var(--muted); }
 .mt-tag--on { color: var(--gold-hi); border-color: var(--gold); }
+.mt-review__face--guess { position: relative; outline: 1px dashed var(--gold); outline-offset: 2px; }
+.mt-review__face--guess::after {
+  content: '?'; position: absolute; right: -6px; bottom: -6px; width: 18px; height: 18px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 12px/1 var(--display); color: var(--bg); background: var(--gold-hi);
+}
 .mt-tag--badge { color: var(--bg); background: var(--gold-hi); border-color: var(--gold-hi); }
 @media (max-width: 380px) {
   .mt-row { grid-template-columns: 40px minmax(0, 1fr) auto auto; gap: 8px; padding-right: 8px; }
@@ -921,3 +926,19 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .mt-items b { font: 700 15px/1.2 var(--display); color: var(--gold-hi); font-variant-numeric: tabular-nums; }
 .mt-erase { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 4px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
 .mt-danger { color: var(--bad); }
+
+/* ---------- Privacidade: excluir a conta ---------- */
+a.profile__line { color: inherit; text-decoration: none; }
+.profile__line--bad { color: var(--bad); }
+.erase__body { display: grid; gap: 14px; padding: 8px 20px calc(28px + var(--safe-b)); max-width: 480px; margin: 0 auto; font-size: 14px; }
+.erase__body h2 { font: 700 30px/1 var(--display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--bad); }
+.erase__body ul { padding-left: 20px; display: grid; gap: 6px; color: var(--soft); }
+.erase__field { display: grid; gap: 7px; }
+.erase__field > span { font: 600 12px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold); }
+.erase__field input { width: 100%; height: 48px; padding: 0 12px; border-radius: 0; background: var(--panel); border: 1px solid var(--line-strong); font-size: 16px; color: var(--text); letter-spacing: 0.12em; }
+.erase__error { min-height: 1.2em; font-size: 13px; color: var(--bad); }
+.erase__body .link { justify-self: center; }
+.btn.erase__go { background: var(--bad); color: var(--bg); }
+.btn.erase__go:disabled { opacity: 0.35; }
+/* a confirmação de que a conta saiu, por cima da tela de fora */
+.gone { position: fixed; z-index: 60; top: calc(12px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 12px 18px; background: var(--panel-2); border: 1px solid var(--good); font-size: 14px; color: var(--text); }

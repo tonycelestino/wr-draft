@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   analysisPrompt, championId, checks, clock, fingerprint, goldSources, listDates, me, missing, namesPrompt, parseAnalysis, parseJson, readPrompt, rival,
-  scoreboardIndex, swing, toMatch, toNames, toRows, type MetaLite,
+  listPrompt, scoreboardIndex, swing, toMatch, toNames, toRows, type MetaLite,
 } from '../supabase/functions/matches/core';
 import { byRecent, extremes, fromDetail, fromRow, merge, retrospect, tidyMatch, toRow, type Match } from '../src/matches/stats';
 
@@ -212,6 +212,18 @@ describe('lista de histórico', () => {
     expect(rows[1].champion).toBeNull();
     expect(rows[1].badge).toBeNull();
     expect(rows[2].date).toBeNull();
+  });
+
+  it('o mesmo retrato empresta o nome às linhas em branco, e o palpite fica marcado', () => {
+    const row = (p: number, c: string | null, u = false) => ({ p, c, u, r: 'win', k: 1, d: 1, a: 1, g: 1000 });
+    const out = toRows({ rows: [row(1, 'Lux'), row(1, null), row(2, null), row(3, 'Master Yi', true), row(4, 'Lux'), row(4, 'Master Yi'), row(4, null), row(5, null, true)] }, meta);
+    expect(out.map((r) => r.champion)).toEqual(['Lux', 'Lux', null, 'MasterYi', 'Lux', 'MasterYi', null, null]);
+    expect(out.map((r) => !!r.unsure)).toEqual([false, true, false, true, false, false, false, false]);
+  });
+
+  it('o pedido da lista pede o número do retrato e a marca de palpite', () => {
+    expect(listPrompt(meta)).toContain('"p":int');
+    expect(listPrompt(meta)).toContain('"u":true|false');
   });
 
   it('descobre a ordem de dia e mês pelas próprias linhas', () => {
