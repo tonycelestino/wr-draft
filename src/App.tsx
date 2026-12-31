@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { cachedMeta, fetchMeta, fmtDate, RANKS } from './data';
 import type { DraftState, Meta, Rank } from './types';
+import { emptyDraft } from './engine';
+import { usePool } from './pool/usePool';
+import { PoolSetup } from './components/PoolSetup';
+import { Strategy } from './components/Strategy';
 import { Draft } from './components/Draft';
 import { MetaList } from './components/MetaList';
 import { ChampionSheet } from './components/ChampionSheet';
@@ -8,7 +12,8 @@ import { Home } from './components/Home';
 import { IconDraft, IconHome, IconMeta } from './components/Icons';
 import { useAuth } from './auth/AuthProvider';
 
-const EMPTY: DraftState = { lane: 'mid', allies: [null, null, null, null], enemies: [null, null, null, null, null], bans: [] };
+const EMPTY: DraftState = emptyDraft('mid');
+const NONE: string[] = [];
 
 function usePersisted<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -37,20 +42,32 @@ export function App() {
   const [tab, setTab] = useState<'home' | 'draft' | 'meta'>('home');
   const [menu, setMenu] = useState(false);
   const { account, signOut } = useAuth();
+  const store = usePool(account?.id ?? null);
+  const [editing, setEditing] = useState(false);
+  const [strategy, setStrategy] = useState(false);
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
 
   useEffect(() => {
     fetchMeta().then(setMeta, () => setError(true));
   }, []);
 
-  if (!meta) {
+  if (!meta || store.status === 'loading') {
     return (
       <div className="splash">
         <img src="./icons/logo.svg" alt="" />
-        <p>{error ? 'Sem conexão e sem dados salvos. Conecte-se e abra de novo.' : 'Carregando o meta…'}</p>
+        <p>{error && !meta ? 'Sem conexão e sem dados salvos. Conecte-se e abra de novo.' : 'Carregando o meta…'}</p>
       </div>
     );
   }
+
+  const go = (next: typeof tab) => {
+    setTab(next);
+    window.scrollTo(0, 0);
+  };
+  const lanes = Object.keys(store.pool);
+  // Quem acabou de criar a conta monta o pool antes de qualquer coisa
+  const first = store.status === 'ready' && !lanes.length;
+  const ongoing = [...draft.allies, ...draft.enemies, ...draft.bans, draft.pick].some(Boolean);
 
   return (
     <div className={`app app--${tab}`}>
@@ -76,6 +93,7 @@ export function App() {
                   <strong>{account.name}</strong>
                   <span>{account.email}</span>
                 </div>
+                <button onClick={() => { setMenu(false); setEditing(true); }}>Meus favoritos</button>
                 <button onClick={signOut}>Sair da conta</button>
               </div>
             )}
@@ -86,9 +104,24 @@ export function App() {
 
       <main>
         {tab === 'home' ? (
-          <Home meta={meta} rank={prefs.rank} lane={draft.lane} onLane={(lane) => setDraft({ ...draft, lane })} onStart={() => { setTab('draft'); window.scrollTo(0, 0); }} onOpen={(id, lane) => setOpen({ id, lane })} />
+          <Home
+            // As rotas do usuário mudaram (acabou de montar ou editar o pool): a tela recomeça já na rota dele
+            key={lanes.join()}
+            meta={meta} rank={prefs.rank} pool={store.pool} lane={draft.lane} ongoing={ongoing} offline={store.status === 'offline'}
+            onStart={(lane) => { setDraft(emptyDraft(lane)); go('draft'); }}
+            onResume={() => go('draft')}
+            onEdit={() => setEditing(true)}
+            onRetry={store.retry}
+            onOpen={(id, lane) => setOpen({ id, lane })}
+          />
         ) : tab === 'draft' ? (
-          <Draft meta={meta} rank={prefs.rank} draft={draft} setDraft={setDraft} onReset={() => setDraft({ ...EMPTY, lane: draft.lane })} onOpen={(id, lane) => setOpen({ id, lane })} />
+          <Draft
+            meta={meta} rank={prefs.rank} draft={draft} setDraft={setDraft} favorites={store.pool[draft.lane] ?? NONE}
+            onReset={() => setDraft(emptyDraft(draft.lane))}
+            onOpen={(id, lane) => setOpen({ id, lane })}
+            onEditPool={() => setEditing(true)}
+            onStrategy={() => setStrategy(true)}
+          />
         ) : (
           <MetaList meta={meta} rank={prefs.rank} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
         )}
@@ -105,10 +138,18 @@ export function App() {
       </main>
 
       <nav className="tabs">
-        <button className={tab === 'home' ? 'on' : ''} onClick={() => setTab('home')}><IconHome /><span>Início</span></button>
-        <button className={tab === 'draft' ? 'on' : ''} onClick={() => setTab('draft')}><IconDraft /><span>Draft</span></button>
-        <button className={tab === 'meta' ? 'on' : ''} onClick={() => setTab('meta')}><IconMeta /><span>Meta</span></button>
+        <button className={tab === 'home' ? 'on' : ''} onClick={() => go('home')}><IconHome /><span>Início</span></button>
+        <button className={tab === 'draft' ? 'on' : ''} onClick={() => go('draft')}><IconDraft /><span>Draft</span></button>
+        <button className={tab === 'meta' ? 'on' : ''} onClick={() => go('meta')}><IconMeta /><span>Meta</span></button>
       </nav>
+
+      {strategy && draft.pick && meta.champions[draft.pick] && (
+        <Strategy meta={meta} rank={prefs.rank} draft={draft} onClose={() => setStrategy(false)} />
+      )}
+
+      {(first || editing) && (
+        <PoolSetup meta={meta} rank={prefs.rank} initial={store.pool} first={first} name={account?.name} onSave={store.save} onClose={() => setEditing(false)} />
+      )}
 
       {open && meta.champions[open.id] && (
         <ChampionSheet meta={meta} rank={prefs.rank} champ={meta.champions[open.id]} lane={open.lane} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />

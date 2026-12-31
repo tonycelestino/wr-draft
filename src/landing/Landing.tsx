@@ -285,7 +285,7 @@ export function Landing() {
               {still && <p className="lp-lede">{beat}</p>}
             </div>
             <dl className="lp-ledger">
-              <div><dt>Diga sua rota</dt><dd>Solo, Selva, Meio, Atirador ou Suporte.</dd></div>
+              <div><dt>Diga sua rota</dt><dd>Barão, Selva, Meio, Dragão ou Suporte.</dd></div>
               <div><dt>Marque os picks</dt><dd>Aliados, inimigos e bans, na ordem em que aparecem na sua tela.</dd></div>
               <div><dt>Receba a resposta</dt><dd>O melhor campeão para aquele draft, com o motivo escrito ao lado.</dd></div>
             </dl>

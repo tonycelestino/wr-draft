@@ -1,6 +1,6 @@
 # WR Draft
 
-Assistente de draft para Wild Rift: indica os melhores picks para a sua rota conforme aliados, inimigos e bans, e mostra build, runas, feitiços, ordem de habilidades, counters e sinergias de cada campeão. PWA instalável, funciona offline com os últimos dados baixados.
+Assistente de draft para Wild Rift: você cadastra seus campeões favoritos por rota, e a cada draft o app sugere os bans que protegem esse pool, recalcula o melhor pick conforme aliados, inimigos e bans, e no fim escreve um plano de jogo por IA para ler na tela de carregamento. Também mostra build, runas, feitiços, ordem de habilidades, counters e sinergias de cada campeão. PWA instalável, funciona offline com os últimos dados baixados.
 
 ## Rodando
 
@@ -8,6 +8,7 @@ Assistente de draft para Wild Rift: indica os melhores picks para a sua rota con
 npm install
 npm run dev      # desenvolvimento
 npm run build    # gera dist/
+npm test         # testes do motor, do pool e do pedido de estratégia
 npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 ```
 
@@ -25,7 +26,39 @@ O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rot
 
 ## Como a recomendação funciona
 
-`src/engine.ts` pontua cada campeão jogável na rota escolhida somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.
+`src/engine.ts` pontua cada campeão somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.
+
+- **Seu pool** (`rankPool`): os favoritos da rota, reordenados a cada pick. Favorito banido ou escolhido por alguém vai para o fim da lista, marcado.
+- **Fora do seu pool** (`recommend`): os melhores do meta para o draft, sem repetir os favoritos. Vira a lista principal quando nenhum favorito sobra.
+- **Bans** (`suggestPoolBans`): até três campeões que counteram os favoritos ainda disponíveis, com peso maior para o favorito principal e para quem é forte e muito banido no elo. Sem favoritos, cai nos mais fortes do meta.
+
+Os dados de matchup são listas de counters, não taxas de vitória por confronto; a recomendação é tão boa quanto essas listas.
+
+As rotas aparecem como Barão, Selva, Meio, Dragão e Suporte (internamente `top`, `jungle`, `mid`, `adc`, `support`).
+
+## Pool de favoritos
+
+Até três campeões por rota, em ordem de preferência. O cadastro abre no primeiro acesso e fica em **conta → Meus favoritos**. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
+
+## Estratégia por IA
+
+Com o pick confirmado, **Gerar estratégia** chama a função `strategy` do Supabase (`supabase/functions/strategy/`), que devolve em streaming um plano em sete partes: condição de vitória, níveis 1 a 4, meio de jogo, fim de jogo, ameaças, papel nas lutas e ajuste de item.
+
+- O app envia só a rota, o elo e os ids dos campeões. A função confere o login, valida os ids contra o `meta.json` publicado e monta o pedido no servidor (`brief.ts`); nenhum texto livre do navegador chega ao modelo.
+- O mesmo draft não é gerado duas vezes: a resposta fica na tabela `strategies` e numa cópia no aparelho.
+- Limite de 30 estratégias por usuário a cada 24 horas.
+- Sem a chave configurada, sem internet ou no limite, a tela mostra um resumo montado só com os dados do app.
+
+Segredos da função (painel do Supabase → Edge Functions → Secrets):
+
+| Segredo | Obrigatório | Para quê |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | sim | Chave da API da Anthropic. Só existe aqui; nunca no repositório nem no navegador. |
+| `STRATEGY_MODEL` | não | Troca o modelo (padrão `claude-opus-5-6`). |
+| `STRATEGY_DAILY_LIMIT` | não | Troca o limite diário por usuário (padrão 30). |
+| `META_URL` | não | De onde a função lê o meta (padrão: o `meta.json` do GitHub Pages). |
+
+Para publicar a função de novo: `supabase functions deploy strategy --no-verify-jwt` (ela confere o login no próprio código). O banco está em `supabase/migrations/`.
 
 ## Contas e tela inicial
 

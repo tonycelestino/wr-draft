@@ -59,7 +59,14 @@ export interface Meta {
 
 export interface DraftState {
   lane: Lane;
+  /** Os outros quatro do seu time. */
   allies: (string | null)[];
   enemies: (string | null)[];
   bans: string[];
+  /** O campeão que você escolheu neste draft. */
+  pick: string | null;
 }
+
+/** Favoritos por rota, em ordem de preferência (até MAX_POOL por rota). Rota sem favoritos não aparece. */
+export type Pool = Partial<Record<Lane, string[]>>;
+export const MAX_POOL = 3;
