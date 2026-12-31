@@ -13,6 +13,7 @@ export const LaneIcon = ({ lane, size = 22 }: { lane: Lane; size?: number }) => 
 export const IconHome = () => <Icon name="inicio" />;
 export const IconDraft = () => <Icon name="draft" />;
 export const IconMeta = () => <Icon name="meta" />;
+export const IconMatches = () => <Icon name="luta" />;
 export const IconClose = () => <Icon name="fechar" size={20} weight={2.2} />;
 export const IconPlus = () => <Icon name="adicionar" size={18} weight={1.8} />;
 export const IconSearch = () => <Icon name="buscar" size={18} weight={2} />;

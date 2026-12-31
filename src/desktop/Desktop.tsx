@@ -17,6 +17,7 @@ import { DraftTable, type PulseKind } from './DraftTable';
 import { EloMenu } from './EloMenu';
 import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
 import { useHistory } from '../history';
+import { Matches } from '../matches/Matches';
 import { lean as leanOf } from './insight';
 import { cycle, remember, useKeys } from './keys';
 import { Observatory } from './Observatory';
@@ -28,6 +29,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Comando', icon: 'inicio' },
   { id: 'draft', label: 'Draft', icon: 'draft' },
   { id: 'meta', label: 'Meta', icon: 'meta' },
+  { id: 'matches', label: 'Partidas', icon: 'luta' },
 ];
 const FX_KEY = 'wr-draft:fx';
 const FX_NEXT: Record<Fx, Fx> = { cinema: 'leve', leve: 'off', off: 'cinema' };
@@ -76,14 +78,16 @@ export default function Desktop({ s: base }: { s: Session }) {
   const [failed, setFailed] = useState(false);
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
+  // A sala das partidas abre as próprias janelas (importar, uma partida): com elas abertas, os atalhos se calam
+  const [inWindow, setWindow] = useState(false);
   const atmo = useRef<AtmosphereHandle>(null);
   const days = useHistory();
-  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help || profile === 'avatar';
+  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help || profile === 'avatar' || (!profile && tab === 'matches' && inWindow);
 
   const lean = useMemo(() => leanOf(draftScore(meta, rank, draft)), [meta, rank, draft]);
   // A linha entre azul e magenta acompanha o placar do draft; fora dele, fica no meio e a fumaça ganha ouro
   const mood = useMemo(
-    () => (tab === 'draft' ? { split: 0.5 + lean * 0.22, clash: 1, warm: 0.15 } : tab === 'meta' ? { split: 0.5, clash: 0, warm: 0.3 } : { split: 0.5, clash: 0.25, warm: 0.75 }),
+    () => (tab === 'draft' ? { split: 0.5 + lean * 0.22, clash: 1, warm: 0.15 } : tab === 'meta' || tab === 'matches' ? { split: 0.5, clash: 0, warm: 0.3 } : { split: 0.5, clash: 0.25, warm: 0.75 }),
     [tab, lean],
   );
   const pulse = useCallback((kind: PulseKind) => atmo.current?.pulse(PULSE[kind][0], PULSE[kind][1], 0.5), []);
@@ -159,7 +163,7 @@ export default function Desktop({ s: base }: { s: Session }) {
             <Profile wide meta={meta} account={account} pool={s.store.pool} rank={rank} setRank={s.setRank} covered={overlay}
               onAvatar={() => s.setProfile('avatar')} onEditPool={() => s.setEditing(true)} onClose={() => s.setProfile(null)} />
           </div>
-        ) : tab === 'home' ? <Command key={draft.lane} s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : <Observatory s={s} days={days} busy={overlay} />}
+        ) : tab === 'home' ? <Command key={draft.lane} s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : tab === 'meta' ? <Observatory s={s} days={days} busy={overlay} /> : <Matches meta={meta} rank={rank} uid={account?.id ?? null} veil onOverlay={setWindow} />}
       </main>
 
       <footer className="dk-status">

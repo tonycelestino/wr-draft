@@ -103,10 +103,10 @@ test('? abre a lista de atalhos, que segura os outros', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-for (const [width, height] of [[1024, 700], [1080, 740], [1180, 740], [1300, 760], [1440, 860]]) {
+for (const [width, height] of [[1024, 700], [1080, 740], [1180, 740], [1220, 740], [1300, 760], [1440, 860]]) {
   test(`tela ${width}×${height}: painel grande, sem sobrar para o lado`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const [key, view] of [['1', '.dk-command'], ['2', '.dk-draft'], ['3', '.dk-meta']]) {
+    for (const [key, view] of [['1', '.dk-command'], ['2', '.dk-draft'], ['3', '.dk-meta'], ['4', '.mt']]) {
       await page.keyboard.press(key);
       await expect(page.locator(view)).toBeVisible();
       // com a letra provisória, antes de as fontes chegarem, os textos são mais largos
@@ -114,6 +114,9 @@ for (const [width, height] of [[1024, 700], [1080, 740], [1180, 740], [1300, 760
       const over = await page.evaluate(() =>
         [...document.querySelectorAll('.dk-top *, .dk-view > *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).map((e) => e.className || e.tagName));
       expect(over).toEqual([]);
+      // as salas não encostam nos botões da direita
+      const gap = await page.evaluate(() => document.querySelector('.dk-tools')!.getBoundingClientRect().left - document.querySelector('.dk-nav')!.getBoundingClientRect().right);
+      expect(gap).toBeGreaterThanOrEqual(8);
       // nenhuma lista rolável corta o conteúdo na lateral
       const cut = await page.evaluate(() => [...document.querySelectorAll('.dk-view .dk-scroll')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className));
       expect(cut).toEqual([]);
