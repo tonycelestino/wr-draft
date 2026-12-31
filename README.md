@@ -18,7 +18,7 @@ npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 | --- | --- | --- |
 | Vitória, pick, ban e posição no ranking oficial, por rota e elo | JSON oficial da Riot/Tencent (servidor CN, Diamante+ até Lendária) | diária |
 | Nomes em pt-BR, tags e artes | Riot Data Dragon | a cada sync |
-| Builds, runas, feitiços, ordem de skills, counters, sinergias | Páginas de guia do WildRiftFire (scraping) | a cada sync |
+| Builds, runas, feitiços, ordem de skills, counters e sinergias (por rota) | Páginas de guia do WildRiftFire (scraping) | a cada sync |
 
 `scripts/sync.mjs` junta tudo em `public/data/meta.json` e baixa os ícones para `public/data/img`. Se o guia de um campeão falhar, o dado anterior dele é mantido; se mais de 30% falharem (mudança de layout do site), o sync aborta sem sobrescrever nada. O parser do HTML fica isolado em `scripts/parse-guide.mjs`.
 
@@ -40,13 +40,35 @@ A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das 
 
 ## Como a recomendação funciona
 
-`src/engine.ts` pontua cada campeão somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.
+`src/engine.ts` dá a cada campeão uma nota que é 50 mais cinco partes, e cada sugestão mostra os motivos:
+
+| Parte | O que mede | De onde vem |
+| --- | --- | --- |
+| Força no meta | quão forte o campeão está na rota e no elo | z-score de vitória, pick e ban (`standings`) |
+| Encaixe na rota | se a rota é mesmo do campeão ou uma secundária | fatia dos picks do campeão em cada rota (`laneShare`) |
+| Confrontos | quem ele countera e quem o countera entre os inimigos | counters registrados por rota |
+| Sinergia | combinação com os aliados | sinergias registradas por rota |
+| Composição | dano físico/mágico e linha de frente | classe e tipo de dano |
+
+Counters e sinergias têm grau. Cada guia registra, para uma rota do campeão, quem o countera e quem combina com ele, e em que rota esse outro campeão joga. Com isso:
+
+- **Counter direto na rota** (grau 3): os dois estão nas rotas do registro. Zed countera a Lux do meio, não a Lux suporte.
+- **Counter leve** (grau 1): o registro existe, mas para outra rota de um dos dois.
+- **Sinergia ideal** (grau 3) quando os dois campeões registram um ao outro; **boa** (2) quando só um registra; **leve** (1) quando o registro é de outra rota.
+
+A rota provável de aliados e inimigos sai de `assignLanes`: a distribuição sem repetir rota com a maior fatia de picks.
+
+Os pesos ficam em um lugar só (`WEIGHTS`). Eles não saem de partidas, porque o app não tem resultado por confronto: são uma régua escolhida, ancorada na taxa de vitória (um desvio padrão de força na rota equivale a cerca de 2 pontos percentuais e vale 9 pontos de nota).
+
+### Placar do draft
+
+Com pelo menos um pick de cada lado, a tela de draft compara os dois times (`draftScore`) em cinco fatores, cada um com teto: força no meta 40, confrontos 20, encaixe nas rotas 15, sinergia 15, composição 10. O placar mostra a barra de cada fator para os dois lados e, em "Ver a conta", os pares que renderam pontos. É uma força modelada pelos dados do app, não uma chance de vitória; diferença menor que 5 pontos conta como empate, e o que não está registrado conta como neutro.
 
 - **Seu pool** (`rankPool`): os favoritos da rota, reordenados a cada pick. Favorito banido ou escolhido por alguém vai para o fim da lista, marcado.
 - **Fora do seu pool** (`recommend`): os melhores do meta para o draft, sem repetir os favoritos. Vira a lista principal quando nenhum favorito sobra.
 - **Bans** (`suggestPoolBans`): até três campeões que counteram os favoritos ainda disponíveis, com peso maior para o favorito principal e para quem é forte e muito banido no elo. Sem favoritos, cai nos mais fortes do meta.
 
-Os dados de matchup são listas de counters, não taxas de vitória por confronto; a recomendação é tão boa quanto essas listas.
+Os dados de matchup são listas de counters (cerca de três por rota), não taxas de vitória por confronto; a recomendação é tão boa quanto essas listas.
 
 As rotas aparecem como Barão, Selva, Meio, Dragão e Suporte (internamente `top`, `jungle`, `mid`, `adc`, `support`).
 

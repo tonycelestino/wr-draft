@@ -438,6 +438,37 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .faces button { width: 64px; display: grid; gap: 6px; justify-items: center; font-size: 12px; font-weight: 600; color: var(--text); }
 .faces img { width: 56px; height: 56px; clip-path: var(--cut); }
 .faces span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.faces small { margin-top: -4px; font-size: 11px; font-weight: 500; color: var(--muted); }
+
+/* Placar do draft: seu time à esquerda (Hextec), inimigos à direita (Cintila), barras saindo do meio */
+.board__total { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); }
+.board__total b { font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
+.board__total b.ally { color: var(--ally); }
+.board__total b.enemy { color: var(--enemy); }
+.board__total p { text-align: center; font: 600 14px/1.25 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); }
+.board__total--even p { color: var(--soft); }
+.board__rows { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px; }
+.board__rows li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 112px minmax(0, 1fr) 22px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.board__n:last-child { text-align: right; }
+.board__label { text-align: center; font-weight: 600; color: var(--muted); }
+.board__bar { display: flex; height: 6px; background: var(--panel-2); }
+.board__bar i { height: 100%; }
+.board__bar--mine { justify-content: flex-end; }
+.board__bar--mine i { background: var(--ally); }
+.board__bar--theirs i { background: var(--enemy); }
+.board__proof { margin-top: 12px; }
+.board__proof summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--gold); cursor: pointer; }
+.board__proof summary::-webkit-details-marker { display: none; }
+.board__proof summary::before { content: ''; margin-right: 8px; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform 0.2s var(--ease); }
+.board__proof[open] summary::before { transform: rotate(90deg); }
+.board__proof ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: 13px; line-height: 1.35; color: var(--soft); }
+.board__proof li { display: flex; gap: 8px; }
+.board__proof li svg { flex: none; margin-top: 4px; }
+.board__proof li.good svg { color: var(--good); }
+.board__proof li.bad svg { color: var(--bad); }
+.board__proof strong { font-weight: 600; color: var(--text); }
+.board__proof li span span { color: var(--muted); }
+.board .hint { margin-top: 12px; }
 
 /* ---------- Abertura ---------- */
 .splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 32px; text-align: center; color: var(--muted); }

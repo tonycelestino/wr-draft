@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, standings } from '../data';
-import { strongAgainst } from '../engine';
-import type { Champion, Lane, Meta, Rank } from '../types';
+import { linksFor, strongAgainst } from '../engine';
+import type { Champion, Lane, Link, Meta, Rank } from '../types';
 import { Delta } from './Delta';
 import { IconClose, LaneIcon } from './Icons';
 
@@ -36,7 +36,10 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
   const build = champ.builds.find((b) => b.lane === lane) ?? champ.builds[0];
   const standing = standings(meta, lane, rank).get(champ.id);
   const delta = meta.deltaFrom ? standing?.stat.d : undefined;
-  const beats = useMemo(() => strongAgainst(meta, champ.id), [meta, champ.id]);
+  // Confrontos e sinergias valem para a rota selecionada; sem guia para ela, mostra o que há nas outras
+  const weak = useMemo(() => linksFor(champ, lane, 'counters'), [champ, lane]);
+  const pals = useMemo(() => linksFor(champ, lane, 'synergies'), [champ, lane]);
+  const beats = useMemo(() => strongAgainst(meta, champ.id, lane), [meta, champ.id, lane]);
 
   const items = (slugs: string[]) => (
     <div className="items">
@@ -48,14 +51,16 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
       ))}
     </div>
   );
-  const champs = (ids: string[]) => (
+  /** `where` mostra a rota do outro campeão quando ela não é a mesma desta ficha. */
+  const champs = (links: Link[], where = false) => (
     <div className="faces">
-      {ids.map((id) => {
+      {links.map(({ id, lane: theirs }) => {
         const c = meta.champions[id];
         return c ? (
           <button key={id} onClick={() => onOpen(id)}>
             <img src={champIcon(meta, c)} alt="" loading="lazy" />
             <span>{c.name}</span>
+            {where && theirs && theirs !== lane && <small>{laneLabel(theirs)}</small>}
           </button>
         ) : null;
       })}
@@ -180,9 +185,15 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
           <p className="muted note">Ainda não há guia de build para este campeão.</p>
         )}
 
-        {champ.counters.length > 0 && (<section><h3 className="enemy">Fraco contra</h3>{champs(champ.counters)}</section>)}
-        {beats.length > 0 && (<section><h3 className="ally">Forte contra</h3>{champs(beats.map((c) => c.id))}</section>)}
-        {champ.synergies.length > 0 && (<section><h3>Combina com</h3>{champs(champ.synergies)}</section>)}
+        {weak.links.length > 0 && (
+          <section>
+            <h3 className="enemy">Fraco contra</h3>
+            {!weak.exact && <p className="muted note">Sem registro para {laneLabel(lane)}: estes valem para outras rotas do campeão.</p>}
+            {champs(weak.links, !weak.exact)}
+          </section>
+        )}
+        {beats.length > 0 && (<section><h3 className="ally">Forte contra</h3>{champs(beats.map((c) => ({ id: c.id, lane: null })))}</section>)}
+        {pals.links.length > 0 && (<section><h3>Combina com</h3>{champs(pals.links, true)}</section>)}
 
         {champ.source && (
           <p className="muted src">Build e matchups: <a href={champ.source} target="_blank" rel="noreferrer">guia completo no WildRiftFire</a></p>

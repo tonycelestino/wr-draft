@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { champIcon, laneLabel } from '../data';
-import { rankPool, recommend, suggestPoolBans, type PoolEntry } from '../engine';
+import { draftScore, rankPool, recommend, suggestPoolBans, type PoolEntry } from '../engine';
 import type { DraftState, Lane, Meta, Rank } from '../types';
 import { IconBan, IconClose, IconPlus, LaneIcon } from './Icons';
 import { Lanes } from './Lanes';
 import { PickCard, PickName, PickWhy } from './PickCard';
 import { Picker } from './Picker';
+import { Scoreboard } from './Scoreboard';
 
 type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' };
 
@@ -32,6 +33,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
   const pool = useMemo(() => rankPool(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const bans = useMemo(() => suggestPoolBans(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
+  const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
 
   const picks = [...draft.allies, ...draft.enemies].filter((x): x is string => !!x);
   const taken = [...picks, ...draft.bans, ...(draft.pick ? [draft.pick] : [])];
@@ -208,6 +210,8 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
           <div className="slots slots--enemies">{slots('enemies')}</div>
         </div>
       </section>
+
+      {board && <Scoreboard score={board} />}
 
       <section className="block">
         <div className="block__head">

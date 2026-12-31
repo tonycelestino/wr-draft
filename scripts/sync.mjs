@@ -1,7 +1,7 @@
 // Sincroniza os dados do app:
 //  1. Estatísticas oficiais (win/pick/ban e posição no ranking, por rota e elo) — Tencent/Riot, servidor CN, atualizadas diariamente
 //  2. Nomes, tags e artes dos campeões — Riot Data Dragon
-//  3. Builds, runas, feitiços, ordem de skills, counters e sinergias — WildRiftFire
+//  3. Builds, runas, feitiços, ordem de skills, counters e sinergias (por rota) — WildRiftFire
 // Gera public/data/meta.json e baixa os ícones de itens/runas/feitiços para public/data/img.
 // Guarda também um snapshot das estatísticas por dia em public/data/history (ver scripts/history.mjs)
 // e usa o dia anterior para gravar a variação de cada taxa.
@@ -185,7 +185,9 @@ async function main() {
     try {
       const g = parseGuide(await fetchRetry(`${WRF}/guide/${slug}`));
       if (!g.builds.length) throw new Error('nenhuma build extraída');
-      champ.builds = g.builds;
+      // Por rota: quem countera e quem combina, com a rota em que o outro joga
+      const linked = (list) => list.map((l) => ({ id: slugToId(l.slug), lane: l.lane })).filter((l) => l.id && l.id !== id);
+      champ.builds = g.builds.map((b) => ({ ...b, counters: linked(b.counters), synergies: linked(b.synergies) }));
       if (!champ.lanes.length) champ.lanes = g.builds.map((b) => b.lane);
       champ.counters = g.counters.map(slugToId).filter(Boolean);
       champ.synergies = g.synergies.map(slugToId).filter(Boolean);
