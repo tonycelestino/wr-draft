@@ -4,7 +4,9 @@ import type { DraftState, Meta, Rank } from './types';
 import { Draft } from './components/Draft';
 import { MetaList } from './components/MetaList';
 import { ChampionSheet } from './components/ChampionSheet';
-import { IconDraft, IconMeta } from './components/Icons';
+import { Home } from './components/Home';
+import { IconDraft, IconHome, IconMeta } from './components/Icons';
+import { useAuth } from './auth/AuthProvider';
 
 const EMPTY: DraftState = { lane: 'mid', allies: [null, null, null, null], enemies: [null, null, null, null, null], bans: [] };
 
@@ -32,7 +34,9 @@ export function App() {
   const [error, setError] = useState(false);
   const [prefs, setPrefs] = usePersisted<{ rank: Rank }>('wr-draft:prefs', { rank: 'diamond' });
   const [draft, setDraft] = usePersisted<DraftState>('wr-draft:draft', EMPTY);
-  const [tab, setTab] = useState<'draft' | 'meta'>('draft');
+  const [tab, setTab] = useState<'home' | 'draft' | 'meta'>('home');
+  const [menu, setMenu] = useState(false);
+  const { account, signOut } = useAuth();
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
 
   useEffect(() => {
@@ -42,19 +46,17 @@ export function App() {
   if (!meta) {
     return (
       <div className="splash">
-        <div className="splash__mark" />
+        <img src="./icons/logo.svg" alt="" />
         <p>{error ? 'Sem conexão e sem dados salvos. Conecte-se e abra de novo.' : 'Carregando o meta…'}</p>
       </div>
     );
   }
 
   return (
-    <div className="app">
+    <div className={`app app--${tab}`}>
       <header className="top">
-        <div className="brand">
-          <span className="brand__mark" />
-          <span className="brand__name">WR Draft</span>
-        </div>
+        <span className="wordmark"><img src="./icons/logo.svg" alt="" /><span><b>WR</b>Draft</span></span>
+        <div className="top__tools">
         <label className="rank">
           <span className="sr">Elo</span>
           <select value={prefs.rank} onChange={(e) => setPrefs({ rank: e.target.value as Rank })}>
@@ -63,17 +65,36 @@ export function App() {
             ))}
           </select>
         </label>
+        {account && (
+          <div className="account">
+            <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
+              {account.name.slice(0, 1)}
+            </button>
+            {menu && (
+              <div className="account__menu">
+                <div>
+                  <strong>{account.name}</strong>
+                  <span>{account.email}</span>
+                </div>
+                <button onClick={signOut}>Sair da conta</button>
+              </div>
+            )}
+          </div>
+        )}
+        </div>
       </header>
 
       <main>
-        {tab === 'draft' ? (
+        {tab === 'home' ? (
+          <Home meta={meta} rank={prefs.rank} lane={draft.lane} onLane={(lane) => setDraft({ ...draft, lane })} onStart={() => { setTab('draft'); window.scrollTo(0, 0); }} onOpen={(id, lane) => setOpen({ id, lane })} />
+        ) : tab === 'draft' ? (
           <Draft meta={meta} rank={prefs.rank} draft={draft} setDraft={setDraft} onReset={() => setDraft({ ...EMPTY, lane: draft.lane })} onOpen={(id, lane) => setOpen({ id, lane })} />
         ) : (
           <MetaList meta={meta} rank={prefs.rank} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
         )}
         <footer className="foot">
           <p>
-            Patch {meta.patch ?? '—'} · estatísticas de {fmtDate(meta.statsDate)} · sincronizado {fmtDate(meta.updatedAt)}
+            Patch {meta.patch ?? '?'} · estatísticas de {fmtDate(meta.statsDate)} · sincronizado {fmtDate(meta.updatedAt)}
             {error && ' · offline'}
           </p>
           <p>
@@ -84,6 +105,7 @@ export function App() {
       </main>
 
       <nav className="tabs">
+        <button className={tab === 'home' ? 'on' : ''} onClick={() => setTab('home')}><IconHome /><span>Início</span></button>
         <button className={tab === 'draft' ? 'on' : ''} onClick={() => setTab('draft')}><IconDraft /><span>Draft</span></button>
         <button className={tab === 'meta' ? 'on' : ''} onClick={() => setTab('meta')}><IconMeta /><span>Meta</span></button>
       </nav>

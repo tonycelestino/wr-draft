@@ -1,15 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#27d3c8"/><stop offset="1" stop-color="#e2459c"/>
-    </linearGradient>
-    <radialGradient id="b" cx=".5" cy=".4" r=".8">
-      <stop offset="0" stop-color="#1a1b33"/><stop offset="1" stop-color="#090a12"/>
-    </radialGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#b)"/>
-  <path d="M256 92 398 174v164L256 420 114 338V174Z" fill="none" stroke="#c8aa6e" stroke-width="10" stroke-linejoin="round"/>
-  <path d="M256 150 348 203v106l-92 53-92-53V203Z" fill="none" stroke="#c8aa6e" stroke-opacity=".35" stroke-width="4"/>
-  <path d="M256 186 312 256 256 326 200 256Z" fill="url(#g)"/>
-  <path d="M256 186 312 256H200Z" fill="#fff" fill-opacity=".18"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+<filter id="brush" x="-8%" y="-40%" width="116%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.018 0.06" numOctaves="2" seed="4" result="warp"/><feDisplacementMap in="SourceGraphic" in2="warp" scale="9" xChannelSelector="R" yChannelSelector="G" result="shape"/><feTurbulence type="fractalNoise" baseFrequency="0.005 0.32" numOctaves="2" seed="12" result="streak"/><feColorMatrix in="streak" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -12 0 0 0 8.3" result="gaps"/><feComposite in="shape" in2="gaps" operator="in"/></filter>
+<filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="9" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="14"/></filter>
+<linearGradient id="hx" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2BB6E8"/><stop offset="1" stop-color="#7FE9FF"/></linearGradient>
+<linearGradient id="sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF7AB8"/><stop offset="1" stop-color="#E0257F"/></linearGradient>
+<linearGradient id="br" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6E2AE"/><stop offset=".5" stop-color="#C9A45C"/><stop offset="1" stop-color="#8A6A34"/></linearGradient>
+<radialGradient id="bgA" cx=".88" cy=".06" r=".8"><stop offset="0" stop-color="#C2327F" stop-opacity=".75"/><stop offset="1" stop-color="#C2327F" stop-opacity="0"/></radialGradient>
+<radialGradient id="bgB" cx=".08" cy=".96" r=".8"><stop offset="0" stop-color="#1F9CC8" stop-opacity=".7"/><stop offset="1" stop-color="#1F9CC8" stop-opacity="0"/></radialGradient>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 -.18"/></filter>
+</defs><rect width="512" height="512" fill="#0B0A14"/><rect width="512" height="512" fill="url(#bgA)"/><rect width="512" height="512" fill="url(#bgB)"/><rect width="512" height="512" filter="url(#grain)" opacity=".5"/><g transform="translate(256 256) scale(0.8) translate(-256 -256)"><g>
+<polygon points="256,40 443.1,148 443.1,364 256,472 68.9,364 68.9,148" fill="#0D0B17"/>
+<g filter="url(#ink)" fill="none" stroke-linejoin="miter">
+<polygon points="256,40 443.1,148 443.1,364 256,472 68.9,364 68.9,148" stroke="url(#br)" stroke-width="11"/>
+<polygon points="256,64 422.3,160 422.3,352 256,448 89.7,352 89.7,160" stroke="url(#br)" stroke-width="2.5" opacity=".6"/>
+<path d="M256 22 l11 18 -11 18 -11 -18z M256 454 l11 18 -11 18 -11 -18z" fill="url(#br)"/>
+<path d="M90 232v48 M422 232v48" stroke="url(#br)" stroke-width="2.5" opacity=".6"/>
+</g>
+<circle cx="256" cy="226" r="46" fill="#FFF1C9" opacity=".5" filter="url(#glow)"/>
+<g transform="translate(132 158) rotate(69)"><path d="M-16 -21 L218.1 -24 L232.1 20 L-8 24 Z" fill="url(#hx)" filter="url(#brush)"/></g>
+<g transform="translate(204 356) rotate(-67.95)"><path d="M-16 -15 L176.5 -18 L190.5 14 L-8 18 Z" fill="url(#hx)" filter="url(#brush)"/></g>
+<g transform="translate(380 158) rotate(111)"><path d="M-16 -21 L218.1 -24 L232.1 20 L-8 24 Z" fill="url(#sh)" filter="url(#brush)"/></g>
+<g transform="translate(308 356) rotate(-112.05)"><path d="M-16 -15 L176.5 -18 L190.5 14 L-8 18 Z" fill="url(#sh)" filter="url(#brush)"/></g>
+<path d="M256 186 l9 31 31 9 -31 9 -9 31 -9 -31 -31 -9 31 -9z" fill="#FFF1C9"/>
+</g></g></svg>

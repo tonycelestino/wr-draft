@@ -1,0 +1,233 @@
+/* O motor entra numa camada própria: assim os estilos do app sempre vencem os dele. */
+@import './engine/scrollcraft.css' layer(scrollcraft);
+
+/* Tokens do motor na identidade do app, e de volta o que ele muda no documento inteiro. */
+:root {
+  --sc-canvas: #0b0a14;
+  --sc-surface: #15131f;
+  --sc-ink: #efe6d2;
+  --sc-ink-soft: #a9a4ba;
+  --sc-accent: #c9a45c;
+  --sc-accent-ink: #0b0a14;
+  --sc-font-display: var(--display);
+  --sc-font-text: var(--body);
+  --sc-track-normal: 0;
+  --sc-r-sm: 0;
+}
+html { scroll-behavior: auto; }
+svg { display: inline; }
+img, svg, canvas, video { max-width: none; }
+
+.lp {
+  --gutter: clamp(20px, 5vw, 88px);
+  background: var(--sc-canvas);
+  color: var(--text);
+  font-size: 16px; line-height: 1.55;
+  overflow-x: clip;
+}
+.lp-wrap { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--gutter); }
+.lp main { padding: 0; }
+.lp h2 { font: 700 clamp(2.1rem, 1.3rem + 3.6vw, 4rem)/1.02 var(--display); letter-spacing: 0.02em; text-transform: uppercase; color: var(--text); text-wrap: balance; }
+.lp h3 { margin-bottom: 10px; }
+.lp-lede { font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem); color: var(--muted); max-width: 46ch; text-wrap: pretty; }
+.lp-lede strong { color: var(--gold-hi); font-weight: 600; }
+.lp-cta { display: flex; flex-wrap: wrap; gap: 14px 18px; padding: 0 6px; }
+
+/* ---------- Barra ---------- */
+.lp-bar {
+  position: fixed; inset: 0 0 auto; z-index: 60;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(12px + var(--safe-t)) var(--gutter) 22px;
+  background: linear-gradient(rgba(11, 10, 20, 0.86), rgba(11, 10, 20, 0));
+  pointer-events: none;
+}
+.lp-bar > * { pointer-events: auto; }
+.lp-bar__link { padding: 10px 2px; font: 700 15px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-hi); text-decoration: none; border-bottom: 1px solid var(--line-strong); transition: border-color 0.18s var(--ease); }
+.lp-bar__link:hover { border-color: var(--gold-hi); }
+
+/* ---------- 1 · Abertura ---------- */
+.lp-hero__stage { --mx: 0; --my: 0; height: 100svh; min-height: 560px; overflow: clip; background: var(--bg); }
+.lp--still .lp-hero__stage { --sc-p: 0; position: relative; }
+.lp-plane { position: absolute; inset: -5%; will-change: transform; }
+.lp-plane img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Cada plano tem a sua taxa: é a diferença entre elas que o olho lê como distância. */
+.lp-plane--sky { transform: translate3d(calc(var(--mx) * -8px), calc(var(--sc-p) * -2vh + var(--my) * -5px), 0) scale(calc(1 + var(--sc-p) * 0.05)); }
+.lp-plane--far, .lp-plane--mid { inset: -5% -5% 12%; }
+.lp-plane--far { transform-origin: 50% 70%; transform: translate3d(calc(var(--mx) * -16px), calc(var(--sc-p) * 1vh + var(--my) * -8px), 0) scale(calc(1 + var(--sc-p) * 0.14)); }
+.lp-plane--mid { transform-origin: 50% 70%; transform: translate3d(calc(var(--mx) * -34px), calc(var(--sc-p) * 9vh + var(--my) * -14px), 0) scale(calc(1 + var(--sc-p) * 0.5)); }
+.lp-plane--far img, .lp-plane--mid img { object-position: 50% 100%; }
+/* Profundidade de campo: o fundo entra em foco enquanto o plano próximo sai. */
+.lp-plane--far .is-soft { filter: blur(3px); opacity: calc(1 - var(--sc-p) * 2.4); }
+.lp-plane--far .is-sharp { opacity: 0.92; }
+.lp-plane--mid .is-soft { filter: blur(7px); opacity: calc((var(--sc-p) - 0.42) * 2.6); }
+.lp-plane--fgl, .lp-plane--fgr { inset: auto; width: max(64vw, 520px); aspect-ratio: 1.6; filter: blur(6px); }
+.lp-plane--fgl img, .lp-plane--fgr img { object-fit: contain; }
+.lp-plane--fgl { left: -4vw; top: -13%; transform: translate3d(calc(var(--sc-p) * -62vw + var(--mx) * -56px), calc(var(--sc-p) * -8vh + var(--my) * -24px), 0) scale(calc(1 + var(--sc-p) * 0.7)); }
+.lp-plane--fgr { right: -10vw; bottom: -38%; transform: translate3d(calc(var(--sc-p) * 62vw + var(--mx) * -56px), calc(var(--sc-p) * 10vh + var(--my) * -24px), 0) scale(calc(1 + var(--sc-p) * 0.7)); }
+.lp-mist {
+  position: absolute; inset: 30% -30% 8%;
+  background:
+    radial-gradient(42% 30% at 30% 62%, rgba(127, 233, 255, 0.13), transparent 70%),
+    radial-gradient(46% 34% at 72% 48%, rgba(255, 122, 184, 0.12), transparent 70%),
+    radial-gradient(60% 26% at 50% 86%, rgba(169, 164, 186, 0.16), transparent 72%);
+  animation: lp-mist 36s ease-in-out infinite alternate;
+}
+@keyframes lp-mist { to { transform: translate3d(7%, -2%, 0); } }
+/* A centelha sobre a ponte: o ponto onde os dois lados se encontram. */
+.lp-spark {
+  position: absolute; left: 50%; top: 52%; width: 20px; height: 20px; margin: -10px;
+  transform: translate3d(calc(var(--mx) * -30px), calc(var(--sc-p) * -3vh + var(--my) * -12px), 0) scale(calc(1 + var(--sc-p) * 0.9));
+}
+.lp-spark::before { content: ''; position: absolute; inset: -46px; background: radial-gradient(closest-side, rgba(255, 241, 201, 0.5), rgba(255, 241, 201, 0)); animation: lp-twinkle 3.2s ease-in-out infinite; }
+.lp-spark::after { content: ''; position: absolute; inset: 0; background: #fff1c9; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
+@keyframes lp-twinkle { 50% { opacity: 0.45; transform: scale(0.86); } }
+.lp-embers { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Sombra só onde o texto fica, e o chão da cena se desfaz na página. */
+.lp-hero__floor {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(transparent 30%, rgba(11, 10, 20, 0.9) 50%, var(--bg) 60%);
+}
+.lp-hero__copy { position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(26px + var(--safe-b)); display: grid; gap: 14px; justify-items: start; z-index: 20; }
+.lp-hero__copy h1 { font: 700 clamp(2.7rem, 1.2rem + 7.4vw, 6.2rem)/0.98 var(--display); letter-spacing: 0.015em; text-transform: uppercase; max-width: 12.5em; }
+.lp-hero__copy .lp-lede { color: var(--text); opacity: 0.86; }
+.lp-hero__copy .lp-cta { margin-top: 8px; }
+.lp-hero__beat {
+  position: absolute; left: var(--gutter); right: var(--gutter); bottom: 16vh; z-index: 20;
+  font: 700 clamp(2rem, 1.2rem + 4vw, 4.2rem)/1.04 var(--display); letter-spacing: 0.02em; text-transform: uppercase; max-width: 15em; text-wrap: balance;
+}
+.lp .sc-split--line { padding-top: 0.16em; margin-top: -0.16em; padding-bottom: 0.2em; margin-bottom: -0.2em; }
+/* Entrada única: a cena assenta enquanto a página abre. */
+.lp-plane--far img.is-sharp { animation: lp-settle 1.5s var(--ease) both; }
+.lp-plane--mid img.is-sharp { animation: lp-settle 1.7s var(--ease) 0.08s both; }
+.lp-plane--fgl img { animation: lp-sweep-l 1.6s var(--ease) 0.1s both; }
+.lp-plane--fgr img { animation: lp-sweep-r 1.6s var(--ease) 0.1s both; }
+@keyframes lp-settle { from { opacity: 0; transform: translate3d(0, 4%, 0) scale(1.05); } }
+@keyframes lp-sweep-l { from { opacity: 0; transform: translate3d(-28%, 10%, 0); } }
+@keyframes lp-sweep-r { from { opacity: 0; transform: translate3d(28%, -10%, 0); } }
+
+@media (min-width: 900px) {
+  .lp-hero__floor { background: linear-gradient(90deg, rgba(11, 10, 20, 0.86), rgba(11, 10, 20, 0.55) 34%, transparent 58%), linear-gradient(transparent 66%, var(--bg) 90%); }
+  .lp-hero__copy { bottom: 9vh; right: auto; gap: 18px; }
+  .lp-hero__beat { bottom: 22vh; }
+  .lp-spark { top: 55%; }
+}
+@media (max-width: 899px) {
+  /* No celular a cena é recomposta: pinceladas menores e fora do caminho do texto. */
+  .lp-plane--fgl, .lp-plane--fgr { width: 130vw; filter: blur(4px); }
+  .lp-plane--fgl { left: -3vw; top: 10%; }
+  .lp-plane--fgr { right: auto; left: 3vw; bottom: auto; top: 34%; }
+  .lp-plane--far, .lp-plane--mid { inset: -5% -5% 46%; transform-origin: 50% 80%; }
+  .lp-spark { top: 35.5%; }
+  .lp-hero__copy h1 { font-size: clamp(2.3rem, 11.4vw, 3.1rem); }
+  .lp-cta .btn { padding: 14px 22px; font-size: 16px; }
+}
+
+/* ---------- 2 · O que é ---------- */
+.lp-what { padding: clamp(40px, 8vw, 120px) 0 clamp(72px, 10vw, 150px); }
+.lp-what__grid { display: grid; gap: 36px; }
+.lp-what .eyebrow, .lp-draft .eyebrow, .lp-rail .eyebrow, .lp-facts .eyebrow { margin-bottom: 14px; }
+.lp-what .lp-lede { margin-top: 18px; }
+.lp-ledger { display: grid; margin: 0; border-top: 1px solid var(--line-strong); }
+.lp-ledger div { display: grid; gap: 6px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.lp-ledger dt { font: 700 1.35rem/1.1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-hi); }
+.lp-ledger dd { margin: 0; color: var(--muted); max-width: 44ch; }
+@media (min-width: 900px) {
+  .lp-what__grid { grid-template-columns: 5fr 6fr; gap: 80px; align-items: end; }
+  .lp-ledger div { grid-template-columns: 15rem 1fr; align-items: baseline; padding: 26px 0; }
+}
+
+/* ---------- 3 · O draft ao vivo ---------- */
+.lp-draft__stage { height: 100svh; display: grid; align-items: center; overflow: clip; }
+.lp-draft__grid { display: grid; gap: 18px; padding-top: calc(64px + var(--safe-t)); padding-bottom: 16px; }
+.lp-lines { display: grid; }
+.lp-lines > * { grid-area: 1 / 1; align-self: start; }
+.lp-draft h2 { font-size: clamp(1.7rem, 1rem + 3.2vw, 3.4rem); max-width: 13em; }
+.lp-panel { background: var(--panel); border: 1px solid var(--line-strong); padding: 16px; display: grid; gap: 12px; width: 100%; max-width: 460px; justify-self: center; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.8); }
+.lp-panel h3 { margin: 4px 0 -2px; }
+.lp-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lp-panel__head .eyebrow { margin: 0; font-size: 10.5px; letter-spacing: 0.18em; }
+.lp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--gold); color: var(--bg); font: 700 11.5px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.lp-panel--empty { min-height: 220px; place-items: center; text-align: center; }
+.lp-panel .slot { border-style: solid; }
+.lp-lock img { animation: lp-lock 0.5s var(--ease) both; }
+@keyframes lp-lock { from { opacity: 0; transform: scale(1.5); } }
+.lp-rank { position: relative; }
+.lp-rank .pick { position: absolute; inset: 0 0 auto; height: 60px; padding-block: 5px; transition: transform 0.55s var(--ease), opacity 0.3s var(--ease), border-color 0.3s, background-color 0.3s; }
+.lp-rank .pick__why { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.lp-rank .pick__why em { overflow: hidden; text-overflow: ellipsis; }
+.lp-rank .pick__body { min-width: 0; }
+.lp-rank .pick__score { animation: lp-tick 0.6s var(--ease); }
+@keyframes lp-tick { from { color: var(--pink); transform: translate3d(0, -6px, 0); } }
+.lp-scribble { position: absolute; right: 8px; top: -18px; z-index: 2; opacity: 0; transform: rotate(-4deg) scale(1.5); transition: opacity 0.25s, transform 0.45s var(--ease); }
+.lp-scribble.is-on { opacity: 1; transform: rotate(-4deg) scale(1); }
+@media (min-width: 900px) {
+  .lp-draft__grid { grid-template-columns: 6fr 5fr; gap: 64px; align-items: center; padding-top: 0; padding-bottom: 0; }
+  .lp-panel { padding: 24px; justify-self: end; max-width: 520px; }
+  .lp-card .items img { width: 64px; height: 64px; }
+  .lp-card .runes img { width: 52px; height: 52px; }
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .lp-draft__copy .eyebrow { display: none; }
+  .lp-draft h2 { font-size: 1.5rem; }
+}
+
+/* ---------- 4 · A ficha ---------- */
+.lp-sheet__stage { height: 100svh; display: flex; align-items: center; overflow: clip; }
+.lp-rail { display: flex; align-items: stretch; gap: clamp(16px, 2.4vw, 32px); padding: 0 var(--gutter); }
+.lp-rail > * { flex: none; }
+.lp-rail__lead { width: min(80vw, 560px); align-self: center; padding-right: clamp(8px, 4vw, 64px); }
+.lp-rail__lead h2 { max-width: 9.5em; }
+.lp-rail__lead .lp-lede { margin-top: 16px; }
+.lp-card { width: min(80vw, 420px); min-height: min(52svh, 420px); padding: clamp(20px, 2.2vw, 32px); background: var(--panel); border: 1px solid var(--line); display: grid; gap: 16px; align-content: start; }
+.lp-card h3 { margin: 0; }
+.lp-card p.muted { font-size: 14px; align-self: end; }
+.lp-card .items { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 6px; }
+.lp-card .items figure { width: auto; }
+.lp-card .prio { font-size: 15px; line-height: 1.7; }
+.lp-card .skills__row i { background: var(--panel-2); }
+.lp-card .skills__row i.on { background: var(--gold); }
+.lp-card .runes { row-gap: 14px; }
+.lp-face { width: 64px; display: grid; gap: 6px; justify-items: center; font-size: 11.5px; color: var(--muted); }
+.lp-face img { width: 60px; height: 60px; clip-path: var(--cut); }
+.lp-face span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp--still .lp-sheet__stage { height: auto; padding: 72px 0; }
+.lp--still .lp-rail { flex-wrap: wrap; }
+.lp--still .lp-rail__lead { width: 100%; padding: 0 0 12px; }
+.lp--still .lp-card { width: min(100%, 420px); flex: 1 1 280px; min-height: 0; }
+.lp--still .lp-draft__stage { height: auto; padding: 72px 0; }
+.lp--still .lp-draft__copy .lp-lede { margin-top: 14px; }
+
+/* ---------- 5 · Os números ---------- */
+.lp-facts { padding: clamp(64px, 9vw, 140px) 0; }
+.lp-facts__grid { display: grid; gap: 4px; border-top: 1px solid var(--line-strong); }
+.lp-fact { display: grid; grid-template-columns: 5.2rem 1fr; align-items: baseline; gap: 18px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.lp-fact b { font: 700 3.6rem/0.9 var(--display); color: var(--gold-hi); font-variant-numeric: tabular-nums; }
+.lp-fact span { color: var(--muted); }
+.lp-note { margin-top: 28px; max-width: 64ch; color: var(--muted); font-size: 15px; text-wrap: pretty; }
+@media (min-width: 900px) {
+  .lp-facts__grid { grid-template-columns: 1.4fr 1fr 1fr; gap: 0 48px; border: 0; }
+  .lp-fact { grid-template-columns: 1fr; gap: 10px; padding: 26px 0 0; border: 0; border-top: 1px solid var(--line-strong); }
+  .lp-fact b { font-size: clamp(5rem, 9vw, 8.5rem); }
+  .lp-note { margin-top: 48px; }
+}
+
+/* ---------- 6 · Fecho ---------- */
+.lp-close__stage { --t: clamp(0, calc(var(--sc-p, 1) * 1.7), 1); height: 100svh; min-height: 560px; overflow: clip; display: grid; align-content: center; justify-items: center; text-align: center; gap: clamp(22px, 4vh, 44px); padding: calc(70px + var(--safe-t)) var(--gutter) calc(84px + var(--safe-b)); }
+.lp--still .lp-close__stage { --t: 1; height: auto; position: relative; }
+.lp-mark { position: relative; width: min(56vw, 38vh, 380px); aspect-ratio: 1; }
+.lp-mark > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lp-mark__hex { overflow: visible; fill: #0d0b17; stroke: var(--gold); stroke-width: 9; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--t)); }
+.lp-mark__blue { transform: translate3d(calc((1 - var(--t)) * -52vw), 0, 0) rotate(calc((1 - var(--t)) * -16deg)); }
+.lp-mark__pink { transform: translate3d(calc((1 - var(--t)) * 52vw), 0, 0) rotate(calc((1 - var(--t)) * 16deg)); }
+.lp-mark__spark { fill: #fff1c9; transform-origin: 50% 44%; transform: scale(calc(max(0, var(--t) - 0.82) * 5.6)) rotate(calc((1 - var(--t)) * 180deg)); }
+.lp-close__copy { display: grid; gap: 14px; justify-items: center; }
+.lp-close__copy .lp-cta { justify-content: center; margin-top: 10px; }
+.lp-foot { position: absolute; inset: auto var(--gutter) calc(18px + var(--safe-b)); margin: 0 auto; font-size: 11.5px; color: var(--muted); max-width: 60ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-plane, .lp-spark { transform: none !important; }
+  .lp-plane img, .lp-spark::before, .lp-mist, .lp-lock img, .lp-rank .pick__score { animation: none !important; }
+  .lp-rank .pick, .lp-scribble { transition: none; }
+  .lp-embers { display: none; }
+}

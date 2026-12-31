@@ -15,6 +15,11 @@ export function LaneIcon({ lane, size = 20 }: { lane: Lane; size?: number }) {
   );
 }
 
+export const IconHome = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="miter" aria-hidden="true">
+    <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z" />
+  </svg>
+);
 export const IconDraft = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
     <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z" /><path d="m12 8.5 3.5 3.5-3.5 3.5L8.5 12Z" />

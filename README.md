@@ -27,6 +27,30 @@ O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rot
 
 `src/engine.ts` pontua cada campeão jogável na rota escolhida somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.
 
+## Contas e tela inicial
+
+O app abre numa tela inicial pública (`src/landing/`) e só mostra o assistente para quem está logado. O login usa o Supabase Auth (e-mail e senha, ou Google).
+
+Configuração, num arquivo `.env` na raiz:
+
+```
+VITE_SUPABASE_URL=https://<ref-do-projeto>.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
+
+A chave publicável é pública por natureza e pode ficar no repositório. A chave `service_role` e o segredo do OAuth do Google nunca entram aqui.
+
+No painel do Supabase, em Authentication:
+
+- **URL Configuration**: Site URL `https://tonycelestino.github.io/wr-draft/` e, em Redirect URLs, essa mesma URL e `http://localhost:5173/`.
+- **Providers → Google**: ative e cole o Client ID e o Client Secret de um cliente OAuth "Web application" criado no Google Cloud, cujo "Authorized redirect URI" é `https://<ref-do-projeto>.supabase.co/auth/v1/callback`.
+
+Sem essas variáveis o app ainda compila, mas as telas de conta avisam que o login não foi configurado.
+
+O bloqueio é feito no navegador: os dados de campeões são arquivos públicos no GitHub Pages. A conta serve para identificar o usuário, não para esconder os dados.
+
+A tela inicial usa o motor do [scroll-craft](https://github.com/nateherkai/scroll-craft) (cópia sem edição em `src/landing/engine/`). O brief está em `scrollcraft/builds/landing/BRIEF.md` e a arte do hero é gerada por `node scrollcraft/builds/landing/art.mjs`.
+
 ## Deploy e atualização automática
 
 `.github/workflows/sync-deploy.yml` roda todo dia: sincroniza os dados, salva o snapshot no repositório, faz o build e publica no GitHub Pages. Para ativar, em **Settings → Pages**, escolha **Source: GitHub Actions**. O agendamento só roda na branch padrão.

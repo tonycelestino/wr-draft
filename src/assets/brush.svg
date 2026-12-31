@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 340" preserveAspectRatio="xMidYMid slice">
+<defs>
+<filter id="brush" x="-5%" y="-60%" width="110%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.08" numOctaves="2" seed="4" result="warp"/><feDisplacementMap in="SourceGraphic" in2="warp" scale="16" xChannelSelector="R" yChannelSelector="G" result="shape"/><feTurbulence type="fractalNoise" baseFrequency="0.004 0.3" numOctaves="2" seed="21" result="streak"/><feColorMatrix in="streak" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -10 0 0 0 6.1" result="gaps"/><feComposite in="shape" in2="gaps" operator="in"/></filter>
+<filter id="brush2" x="-5%" y="-60%" width="110%" height="220%"><feTurbulence type="fractalNoise" baseFrequency="0.014 0.1" numOctaves="2" seed="33" result="warp"/><feDisplacementMap in="SourceGraphic" in2="warp" scale="14" xChannelSelector="R" yChannelSelector="G" result="shape"/><feTurbulence type="fractalNoise" baseFrequency="0.004 0.36" numOctaves="2" seed="8" result="streak"/><feColorMatrix in="streak" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -10 0 0 0 5.8" result="gaps"/><feComposite in="shape" in2="gaps" operator="in"/></filter>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 -.17"/></filter>
+<radialGradient id="gA" cx="1" cy="0" r=".9"><stop offset="0" stop-color="#B42C74" stop-opacity=".7"/><stop offset="1" stop-color="#B42C74" stop-opacity="0"/></radialGradient>
+<radialGradient id="gB" cx="0" cy=".9" r=".8"><stop offset="0" stop-color="#1A86B0" stop-opacity=".5"/><stop offset="1" stop-color="#1A86B0" stop-opacity="0"/></radialGradient>
+<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".62" stop-color="#0B0A14" stop-opacity="0"/><stop offset="1" stop-color="#0B0A14"/></linearGradient>
+</defs>
+<rect width="390" height="340" fill="#0B0A14"/><rect width="390" height="340" fill="url(#gA)"/><rect width="390" height="340" fill="url(#gB)"/>
+<g transform="translate(150 -6) rotate(22)"><path d="M0 -39 L300 -42 L324 38 L-12 42 Z" fill="#E0257F" opacity="0.55" filter="url(#brush)"/></g>
+<g transform="translate(214 54) rotate(22)"><path d="M0 -19 L240 -22 L264 18 L-12 22 Z" fill="#FF7AB8" opacity="0.45" filter="url(#brush2)"/></g>
+<g transform="translate(250 6) rotate(22)"><path d="M0 -6 L200 -9 L224 5 L-12 9 Z" fill="#F2DDA4" opacity="0.4" filter="url(#brush2)"/></g>
+<g transform="translate(-60 236) rotate(22)"><path d="M0 -29 L230 -32 L254 28 L-12 32 Z" fill="#1C8FBF" opacity="0.5" filter="url(#brush2)"/></g>
+<g transform="translate(-40 300) rotate(22)"><path d="M0 -12 L200 -15 L224 11 L-12 15 Z" fill="#7FE9FF" opacity="0.34" filter="url(#brush)"/></g>
+<rect width="390" height="340" fill="url(#fade)"/>
+<rect width="390" height="340" filter="url(#grain)" opacity=".5"/>
+</svg>
