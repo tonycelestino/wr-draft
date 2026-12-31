@@ -81,7 +81,7 @@ export function buildShapes(n: number, aspect: number, slots: Slots) {
       put(SHAPE.SLOTS, i, cx + (p0[0] + (p1[0] - p0[0]) * t) * g + (r() - 0.5) * 0.008, cy + (p0[1] + (p1[1] - p0[1]) * t) * g + (r() - 0.5) * 0.008, (r() - 0.5) * 0.04, left ? HEX : PINK, fill ? 0.16 : 0.6 + r() * 0.4);
     } else dust(SHAPE.SLOTS, i, COOL, 0.1);
 
-    // a resposta: anéis de ouro em volta do cristal e um feixe na vertical
+    // a resposta: anéis de ouro em volta da caixa e um feixe na vertical
     if (f < 0.66) {
       const k = i % 3, rad = how.s * (0.56 + k * 0.2) * (1 + (r() - 0.5) * 0.02), a = r() * 6.2832, rz = [-0.36, 0.2, 0.66][k];
       const x = Math.cos(a) * rad, y = Math.sin(a) * rad * 0.31, z = Math.sin(a) * rad * 0.95;

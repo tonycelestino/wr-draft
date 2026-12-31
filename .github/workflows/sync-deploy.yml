@@ -43,7 +43,15 @@ jobs:
           git add public/data
           git diff --cached --quiet || (git commit -m "chore(data): sync $(date -u +%F)" && git push)
 
-      - run: npm run build
+      # A caixa 3D da tela inicial vem cifrada; a chave fica no segredo RELIC_KEY, fora do código
+      - name: Build
+        env:
+          VITE_RELIC_KEY: ${{ secrets.RELIC_KEY }}
+        run: |
+          if [ -z "$VITE_RELIC_KEY" ]; then
+            echo "::warning::Segredo RELIC_KEY ausente. A tela inicial será publicada sem a caixa 3D."
+          fi
+          npm run build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

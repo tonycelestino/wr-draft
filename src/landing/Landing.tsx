@@ -14,6 +14,8 @@ import mFg from './art/hero/m-fg.webp';
 import veeBlue from './art/vee-blue.svg';
 import veePink from './art/vee-pink.svg';
 import type { World } from './gl/world';
+import relicHi from '../assets/relic-hi.bin?url';
+import relicLo from '../assets/relic-lo.bin?url';
 
 declare global {
   interface Window {
@@ -259,6 +261,7 @@ export function Landing() {
         world.current = createWorld({
           canvas: glCanvas.current, root: root.current,
           art: { wide: [dSky, dCity, dFg], tall: [mSky, mCity, mFg] },
+          relic: { hi: relicHi, lo: relicLo },
           onReady: () => { if (!dead) setGl(true); },
           onLost: drop,
         });
