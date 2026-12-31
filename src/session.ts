@@ -2,7 +2,7 @@ import type { Account } from './auth/AuthProvider';
 import type { PoolStore } from './pool/usePool';
 import type { DraftState, Lane, Meta, Rank } from './types';
 
-export type Tab = 'home' | 'draft' | 'meta';
+export type Tab = 'home' | 'draft' | 'meta' | 'matches';
 
 /** Tudo o que o app sabe depois do login. O celular e o desktop desenham a mesma sessão, cada um do seu jeito. */
 export interface Session {

@@ -9,7 +9,8 @@ import { Draft } from './components/Draft';
 import { MetaList } from './components/MetaList';
 import { ChampionSheet } from './components/ChampionSheet';
 import { Home } from './components/Home';
-import { IconDraft, IconHome, IconMeta } from './components/Icons';
+import { IconDraft, IconHome, IconMatches, IconMeta } from './components/Icons';
+import { Matches } from './matches/Matches';
 import { useAuth } from './auth/AuthProvider';
 import { initials } from './auth/initials';
 import type { Session, Tab } from './session';
@@ -154,8 +155,10 @@ export function App() {
             onEditPool={() => setEditing(draft.lane)}
             onStrategy={() => setStrategy(true)}
           />
-        ) : (
+        ) : tab === 'meta' ? (
           <MetaList meta={meta} rank={prefs.rank} pool={store.pool} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
+        ) : (
+          <Matches meta={meta} rank={prefs.rank} uid={account?.id ?? null} />
         )}
         <footer className="foot">
           <p>
@@ -173,6 +176,7 @@ export function App() {
         <button className={tab === 'home' ? 'on' : ''} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => go('home')}><IconHome /><span>Início</span></button>
         <button className={tab === 'draft' ? 'on' : ''} aria-current={tab === 'draft' ? 'page' : undefined} onClick={() => go('draft')}><IconDraft /><span>Draft</span></button>
         <button className={tab === 'meta' ? 'on' : ''} aria-current={tab === 'meta' ? 'page' : undefined} onClick={() => go('meta')}><IconMeta /><span>Meta</span></button>
+        <button className={tab === 'matches' ? 'on' : ''} aria-current={tab === 'matches' ? 'page' : undefined} onClick={() => go('matches')}><IconMatches /><span>Partidas</span></button>
       </nav>
 
       {strategy && draft.pick && meta.champions[draft.pick] && (

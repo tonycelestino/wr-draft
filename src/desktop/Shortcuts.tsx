@@ -30,7 +30,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
   {
     title: 'Em qualquer sala',
     rows: [
-      [['1', '2', '3'], 'Comando, Draft e Meta'],
+      [['1', '2', '3', '4'], 'Comando, Draft, Meta e Partidas'],
       [['R'], 'Próxima rota (Shift volta)'],
       [['E'], 'Próximo elo (Shift volta)'],
       [['?'], 'Esta lista'],
