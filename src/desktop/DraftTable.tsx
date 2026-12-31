@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as KeyPress } from 'react';
 import { champIcon, champSplash, laneLabel, LANES } from '../data';
 import { assignLanes, draftScore, emptyDraft, rankPool, recommend, suggestPoolBans, SYNERGY_LABEL, THREAT_LABEL, type DraftScore, type PoolEntry, type Suggestion } from '../engine';
 import { IconBan, IconClose, IconPlus, IconSearch, LaneIcon } from '../components/Icons';
@@ -13,12 +13,13 @@ import { deliver, draftCard } from '../share';
 import { cached, draftKey } from '../strategy';
 import type { Champion, DraftState, Lane } from '../types';
 import { defenseHint, duel, LANE_IDS, lean, profile, type Profile } from './insight';
+import { cycle, keyOf, shiftDigit, step, useKeys, vacated, type Place } from './keys';
 import { Face, Key, order, Panel, useMedia } from './parts';
 
 export type PulseKind = 'ally' | 'enemy' | 'ban' | 'pick';
 type Side = 'allies' | 'enemies';
 /** Para onde vai o próximo campeão escolhido na grade. */
-type Target = { side: 'bans' } | { side: 'pick' } | { side: Side; index: number };
+type Target = Place;
 
 const MAX_BANS = 10;
 const LEAD: Record<DraftScore['lead'], string> = { mine: 'Seu time sai na frente', theirs: 'Os inimigos saem na frente', even: 'Draft equilibrado' };
@@ -37,7 +38,6 @@ const MODES: { side: Target['side']; label: string; key: string }[] = [
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const firstEmpty = (list: (string | null)[]) => list.findIndex((x) => !x);
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
 /** Onde o próximo campeão deve cair depois de uma mudança: segue no mesmo lado enquanto houver vaga. */
 function follow(draft: DraftState, prefer: Target['side']): Target {
@@ -103,7 +103,7 @@ function ShareButton({ s, board }: { s: Session; board: DraftScore | null }) {
 }
 
 /** Mesa de draft: seu time à esquerda, inimigos à direita, e no meio o placar, os bans, a recomendação e a grade. */
-export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKind) => void }) {
+export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boolean; undo: () => DraftState | null; onPulse: (kind: PulseKind) => void }) {
   const { meta, rank, draft, setDraft } = s;
   const favorites = s.store.pool[draft.lane] ?? NONE;
   const [target, setTarget] = useState<Target>(() => follow(draft, draft.allies.some(Boolean) || draft.enemies.some(Boolean) ? 'enemies' : 'bans'));
@@ -112,7 +112,11 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
   const [limit, setLimit] = useState(6);
   const [over, setOver] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
-  const busy = !!s.open || s.editing || s.strategy || s.first;
+  const tiles = useRef<HTMLDivElement>(null);
+  // Campeão marcado na grade pelas setas; sem marca, vale o primeiro resultado da busca
+  const [mark, setMark] = useState<string | null>(null);
+  // O que acabou de acontecer, para conferir de relance sem procurar na tela
+  const [said, setSaid] = useState('');
 
   const pool = useMemo(() => rankPool(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
@@ -121,6 +125,8 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
   const quota = useQuota();
   // Quantos pares aparecem na faixa do placar antes do "+N": em tela baixa, só o que cabe numa linha
   const maxEdges = useMedia('(max-height: 760px)') ? 4 : 7;
+  // Em janela estreita só cabem duas sugestões de ban
+  const maxHints = useMedia('(max-width: 1360px)') ? 2 : 3;
 
   const mine = draft.pick ? meta.champions[draft.pick] ?? null : null;
   const champs = (ids: (string | null)[]) => ids.map((id) => (id ? meta.champions[id] : null)).filter((c): c is Champion => !!c);
@@ -147,6 +153,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
     setDraft(next);
     setTarget(follow(next, prefer));
     setQ('');
+    setMark(null);
     onPulse(kind);
   };
   /** Põe o campeão num lugar; se ele já estava em outro, sai de lá. */
@@ -160,9 +167,15 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
     };
     if (to.side === 'bans') {
       if (clean.bans.length >= MAX_BANS) return;
+      setSaid(`${meta.champions[id].name} banido`);
       commit({ ...clean, bans: [...clean.bans, id] }, 'ban', 'bans');
-    } else if (to.side === 'pick') commit({ ...clean, pick: id }, 'pick', 'enemies');
-    else commit({ ...clean, [to.side]: clean[to.side].map((v, i) => (i === to.index ? id : v)) }, to.side === 'allies' ? 'ally' : 'enemy', to.side);
+    } else if (to.side === 'pick') {
+      setSaid(`${meta.champions[id].name} é o seu pick`);
+      commit({ ...clean, pick: id }, 'pick', 'enemies');
+    } else {
+      setSaid(`${meta.champions[id].name} em ${to.side === 'allies' ? 'aliado' : 'inimigo'} ${to.index + 1}`);
+      commit({ ...clean, [to.side]: clean[to.side].map((v, i) => (i === to.index ? id : v)) }, to.side === 'allies' ? 'ally' : 'enemy', to.side);
+    }
   };
   const place = (id: string) => {
     if (where(id)) return;
@@ -176,6 +189,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
   const unban = (id: string) => setDraft({ ...draft, bans: draft.bans.filter((b) => b !== id) });
   const choose = (id: string | null) => {
     setDraft({ ...draft, pick: id });
+    setSaid(id ? `${meta.champions[id].name} é o seu pick` : '');
     if (id) onPulse('pick');
     else setTarget({ side: 'pick' });
   };
@@ -190,6 +204,17 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
     setDraft(emptyDraft(lane));
     setTarget({ side: 'bans' });
     setLimit(6);
+    setQ('');
+    setMark(null);
+    if (dirty) setSaid('Novo draft');
+  };
+  const back = () => {
+    const prev = undo();
+    setSaid(prev ? 'Desfeito' : 'Nada para desfazer');
+    if (prev) setTarget(vacated(draft, prev) ?? follow(prev, target.side));
+  };
+  const setLane = (lane: Lane) => {
+    if (lane !== draft.lane) setDraft({ ...draft, lane, pick: null });
   };
 
   // O alvo guardado pode ter deixado de existir (draft trocado em outra tela, vaga preenchida)
@@ -201,23 +226,6 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
     if (gone) setTarget(follow(draft, target.side));
   }, [draft, target]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (busy || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (typing(e.target)) return;
-      const k = e.key.toLowerCase();
-      if (k === '/') {
-        e.preventDefault();
-        search.current?.focus();
-      } else {
-        const mode = MODES.find((m) => m.key.toLowerCase() === k);
-        if (mode) arm(mode.side);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   const all = useMemo(() => Object.values(meta.champions).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), [meta]);
   const needle = fold(q);
   const list = useMemo(() => {
@@ -227,7 +235,95 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
       .filter((c) => (needle ? fold(c.name).includes(needle) || fold(c.id).includes(needle) : !filter || c.lanes.includes(filter) || !!c.stats[filter]))
       .sort((a, b) => (needle ? Number(starts(b)) - Number(starts(a)) : 0));
   }, [all, needle, filter]);
-  const firstFree = list.find((c) => !where(c.id));
+  // O campeão que o Enter coloca. Com a busca vazia e nada marcado não há nenhum: um Enter solto não registra nada
+  const next = list.find((c) => c.id === mark && !where(c.id)) ?? (needle ? list.find((c) => !where(c.id)) : undefined);
+  const nextId = next?.id;
+  useEffect(() => {
+    if (nextId) tiles.current?.querySelector('.dk-tile--next')?.scrollIntoView({ block: 'nearest' });
+  }, [nextId]);
+
+  // ---------- teclado ----------
+  const banning = target.side === 'bans' && !picks && !mine;
+  // As sugestões que Shift+número aceita, na ordem em que aparecem: os bans enquanto se bane, depois os picks
+  const offers: string[] = banning
+    ? banHints.slice(0, maxHints).map((b) => b.champ.id)
+    : mine ? [] : [...poolView.filter((p) => p.state === 'open'), ...others.slice(0, shown)].slice(0, 9).map((p) => p.champ.id);
+  const offerKey = (id: string, on: boolean) => {
+    const n = offers.indexOf(id);
+    return on && n >= 0 ? <Key>⇧{n + 1}</Key> : null;
+  };
+  const accept = (n: number) => {
+    const id = offers[n - 1];
+    if (!id) return;
+    if (banning) put(id, { side: 'bans' });
+    else choose(id);
+  };
+  const isFull = (side: Target['side']) =>
+    side === 'bans' ? draft.bans.length >= MAX_BANS : side === 'pick' ? !!draft.pick : firstEmpty(draft[side]) < 0;
+  /** Marca o destino e já abre a busca: a próxima tecla é o nome do campeão. */
+  const aim = (side: Target['side']) => {
+    if (side === 'pick' && draft.pick) choose(null);
+    else if (isFull(side)) {
+      setSaid(side === 'bans' ? 'Os bans já estão completos' : side === 'allies' ? 'Seu time já está completo' : 'O time inimigo já está completo');
+      return;
+    } else arm(side);
+    search.current?.focus();
+  };
+
+  useKeys(!busy, (key, e) => {
+    const n = shiftDigit(e);
+    const mode = MODES.find((m) => m.key.toLowerCase() === key);
+    if (n) accept(n);
+    else if (key === '/' || key === ' ') search.current?.focus();
+    else if (mode) aim(mode.side);
+    else if (key === 'Backspace' || key === 'undo') back();
+    else if (key === 'n') reset();
+    else if (key === 'r') setLane(cycle(LANES.map((l) => l.id), draft.lane, e.shiftKey));
+    else if (key === 'g' && mine) s.setStrategy(true);
+    else return;
+    e.preventDefault();
+  });
+
+  const onSearchKey = (e: KeyPress<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    const key = keyOf(e.nativeEvent);
+    const n = shiftDigit(e.nativeEvent);
+    const arrow = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[key ?? ''];
+    if (key === 'Escape') {
+      if (q || mark) {
+        setQ('');
+        setMark(null);
+      } else e.currentTarget.blur();
+    } else if (n) {
+      if (!e.repeat) accept(n);
+    } else if (key === 'Enter') {
+      if (!next || e.repeat) return;
+      if (e.shiftKey) s.setOpen({ id: next.id });
+      else place(next.id);
+    } else if (arrow) {
+      const wide = key === 'ArrowUp' || key === 'ArrowDown';
+      if (!next && !wide) return;
+      const cols = wide && tiles.current ? getComputedStyle(tiles.current).gridTemplateColumns.split(' ').length : 1;
+      const free = list.map((c) => !where(c.id));
+      const to = next ? step(free, list.indexOf(next), arrow * cols) : free.indexOf(true);
+      if (list[to]) setMark(list[to].id);
+    } else if (!q && key === ' ') {
+      const open = MODES.map((m) => m.side).filter((side) => side === target.side || !isFull(side));
+      if (!e.repeat) {
+        arm(cycle(open, target.side, e.shiftKey));
+        // o último aviso falava do destino anterior
+        setSaid('');
+      }
+    } else if (!q && (key === 'Backspace' || key === 'undo')) {
+      // tecla presa apagando a busca não pode sair apagando o draft
+      if (!e.repeat) back();
+    } else if (!q && (key === '1' || key === '2' || key === '3')) {
+      s.go(key === '1' ? 'home' : key === '2' ? 'draft' : 'meta');
+    } else if (!q && key === '/') {
+      // já está na busca
+    } else return;
+    e.preventDefault();
+  };
 
   // ---------- arrastar da grade para um lugar ----------
   const dragOver = (key: string) => (e: DragEvent) => {
@@ -322,13 +418,13 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
             <h2 className="lanetag"><LaneIcon lane={draft.lane} size={18} /> Draft · {laneLabel(draft.lane)}</h2>
             <div className="dk-laneswitch" role="radiogroup" aria-label="Sua rota neste draft">
               {LANES.map((l) => (
-                <button key={l.id} role="radio" aria-checked={draft.lane === l.id} aria-label={l.label} title={l.label} className={draft.lane === l.id ? 'on' : ''} onClick={() => draft.lane !== l.id && setDraft({ ...draft, lane: l.id, pick: null })}>
+                <button key={l.id} role="radio" aria-checked={draft.lane === l.id} aria-label={l.label} title={l.label} className={draft.lane === l.id ? 'on' : ''} onClick={() => setLane(l.id)}>
                   <LaneIcon lane={l.id} size={18} />
                 </button>
               ))}
             </div>
             <ShareButton s={s} board={board} />
-            <button className="link" disabled={!dirty} onClick={() => reset()}>Novo draft</button>
+            <button className="link" disabled={!dirty} onClick={() => reset()}>Novo draft <Key>N</Key></button>
           </header>
           <div className="dk-gauge" role="img" aria-label={board ? `Placar do draft: seu time ${board.mine}, inimigos ${board.theirs}` : 'Placar do draft: aguardando picks dos dois lados'}>
             <b className="ally">{board ? board.mine : '–'}</b>
@@ -402,11 +498,11 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
           </div>
           {!picks && !mine && banHints.length > 0 && (
             <ul className="dk-banhints" aria-label={fallback ? 'Os mais fortes do meta' : 'Sugestões para proteger seu pool'}>
-              {banHints.map((b) => (
+              {banHints.slice(0, maxHints).map((b) => (
                 <li key={b.champ.id}>
                   <button onClick={() => put(b.champ.id, { side: 'bans' })} title={`Banir ${b.champ.name}`}>
                     <span className="ban ban--hint"><img src={champIcon(meta, b.champ)} alt="" /></span>
-                    <span><strong>{b.champ.name}</strong><em>{b.reason}</em></span>
+                    <span><strong>{b.champ.name} {offerKey(b.champ.id, banning)}</strong><em>{b.reason}</em></span>
                   </button>
                 </li>
               ))}
@@ -428,7 +524,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                       <li key={p.champ.id} className={`dk-rec ${best ? 'dk-rec--best' : ''} ${chosen ? 'dk-rec--mine' : ''} ${p.state !== 'open' ? 'dk-rec--out' : ''} ${mine && !chosen ? 'dk-rec--dim' : ''}`}>
                         {best && picks > 0 && <span className="pick__tag" aria-hidden="true">melhor pick!</span>}
                         <button className="dk-rec__main" onClick={() => s.setOpen({ id: p.champ.id, lane: draft.lane })}>
-                          <Face meta={meta} champ={p.champ} size={52} />
+                          <span className="dk-offer"><Face meta={meta} champ={p.champ} size={52} />{offerKey(p.champ.id, !banning)}</span>
                           <span className="pick__body">
                             <PickName pick={p} />
                             {p.state === 'open' ? <PickWhy pick={p} /> : <span className="pick__why"><em className="bad">{STATE[p.state]}</em></span>}
@@ -486,7 +582,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                       {best && picks > 0 && <span className="pick__tag" aria-hidden="true">melhor pick!</span>}
                       <button className="dk-rec__main" onClick={() => s.setOpen({ id: p.champ.id, lane: draft.lane })}>
                         <span className="dk-pick__rank">{i + 1}</span>
-                        <Face meta={meta} champ={p.champ} size={44} />
+                        <span className="dk-offer"><Face meta={meta} champ={p.champ} size={44} />{offerKey(p.champ.id, !banning)}</span>
                         <span className="pick__body">
                           <PickName pick={p} />
                           <PickWhy pick={p} />
@@ -503,7 +599,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
             </div>
             {mine && (
               <div className="dk-recs__cta">
-                <button className="paint" onClick={() => s.setStrategy(true)}>Gerar estratégia</button>
+                <button className="paint" onClick={() => s.setStrategy(true)}>Gerar estratégia <Key>G</Key></button>
                 <QuotaLine quota={quota} saved={!!cached(draftKey(meta, rank, draft))} />
               </div>
             )}
@@ -527,14 +623,8 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                 <IconSearch />
                 <span className="sr">Buscar campeão</span>
                 <input
-                  ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar campeão" autoComplete="off" autoCorrect="off" spellCheck={false}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && firstFree) place(firstFree.id);
-                    if (e.key === 'Escape') {
-                      if (q) setQ('');
-                      else e.currentTarget.blur();
-                    }
-                  }}
+                  ref={search} value={q} onChange={(e) => { setQ(e.target.value); setMark(null); }} placeholder="Buscar campeão" autoComplete="off" autoCorrect="off" spellCheck={false}
+                  onKeyDown={onSearchKey}
                 />
                 <Key>/</Key>
               </label>
@@ -546,11 +636,19 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                 ))}
               </div>
             </div>
-            <div className="dk-scroll dk-tiles">
+            <p className="dk-hint">
+              <span role="status">
+                {next ? <><b>{next.name}</b> vai para {targetLabel}</> : needle ? 'Nenhum campeão livre com esse nome' : said}
+              </span>
+              <span className="dk-hint__keys" aria-hidden="true">
+                {next ? <><Key>Enter</Key> coloca</> : needle ? <><Key>Esc</Key> limpa</> : <><Key>Espaço</Key> troca o destino <Key>Backspace</Key> desfaz</>}
+              </span>
+            </p>
+            <div className="dk-scroll dk-tiles" ref={tiles}>
               {list.map((c) => {
                 const at = where(c.id);
                 return (
-                  <div key={c.id} className={`dk-tile ${at ? `dk-tile--${at}` : ''} ${needle && c === firstFree ? 'dk-tile--next' : ''}`}>
+                  <div key={c.id} className={`dk-tile ${at ? `dk-tile--${at}` : ''} ${c === next ? 'dk-tile--next' : ''}`}>
                     <button
                       className="dk-tile__main" disabled={!!at} onClick={() => place(c.id)} draggable={!at}
                       onDragStart={(e) => { e.dataTransfer.setData(DRAG, c.id); e.dataTransfer.effectAllowed = 'copy'; }}

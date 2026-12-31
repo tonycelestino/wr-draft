@@ -11,12 +11,13 @@ import type { Lane } from '../types';
 import { metaShift, type Mover } from '../shift';
 import { weekOf, type Day } from '../history';
 import { LANE_IDS, mostBanned, topOf } from './insight';
-import { Bar, Face, order, Panel, Span, TierBadge, useRows } from './parts';
+import { cycle, useKeys } from './keys';
+import { Bar, Face, Key, order, Panel, Span, TierBadge, useRows } from './parts';
 
 /** Sala de comando: a rota desta partida, o pool dela e o estado do meta no elo, tudo numa tela. */
 const short = (date: string) => fmtDate(date).replace(/\.$/, '');
 
-export function Command({ s, days }: { s: Session; days: Day[] }) {
+export function Command({ s, days, busy }: { s: Session; days: Day[]; busy: boolean }) {
   const { meta, rank, store, draft } = s;
   const pool = store.pool;
   const mine = LANES.filter((l) => pool[l.id]?.length);
@@ -53,6 +54,15 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
   const art = face ? champSplash(face) : duelo;
   const rankLabel = RANKS.find((r) => r.id === rank)!.label;
 
+  const start = () => {
+    s.setDraft(emptyDraft(lane));
+    s.go('draft');
+  };
+  useKeys(!busy, (key, e) => {
+    if (key === 'r') setLane(cycle(LANES.map((l) => l.id), lane, e.shiftKey));
+    else if (key === 'n') start();
+  });
+
   const mover = (m: Mover) => (
     <li key={`${m.champ.id}:${m.lane}`}>
       <button onClick={() => s.setOpen({ id: m.champ.id, lane: m.lane })}>
@@ -87,8 +97,8 @@ export function Command({ s, days }: { s: Session; days: Day[] }) {
             })}
           </div>
           <div className="dk-hero__cta">
-            <button className="paint" onClick={() => { s.setDraft(emptyDraft(lane)); s.go('draft'); }}>Começar draft</button>
-            {s.ongoing && <button className="btn btn--ghost" onClick={() => s.go('draft')}><span>Continuar o draft</span></button>}
+            <button className="paint" onClick={start}>Começar draft <Key>N</Key></button>
+            {s.ongoing && <button className="btn btn--ghost" onClick={() => s.go('draft')}><span>Continuar o draft <Key>2</Key></span></button>}
           </div>
         </div>
         {face && (
