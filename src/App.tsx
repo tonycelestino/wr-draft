@@ -12,6 +12,7 @@ import { Home } from './components/Home';
 import { IconDraft, IconHome, IconMatches, IconMeta } from './components/Icons';
 import { Matches } from './matches/Matches';
 import { useAuth } from './auth/AuthProvider';
+import { initials } from './auth/initials';
 import type { Session, Tab } from './session';
 
 // O painel de tela grande (e o WebGL dele) só é baixado por quem abre o app num computador ou num tablet deitado.
@@ -117,7 +118,7 @@ export function App() {
         {account && (
           <div className="account">
             <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
-              {account.name.slice(0, 1)}
+              {initials(account.name)}
             </button>
             {menu && (
               <div className="account__menu">

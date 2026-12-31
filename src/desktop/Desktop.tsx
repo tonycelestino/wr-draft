@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { initials } from '../auth/initials';
 import { fmtDate, RANKS } from '../data';
 import type { DraftState } from '../types';
 import { draftScore } from '../engine';
@@ -10,6 +11,7 @@ import { Briefing } from './Briefing';
 import { Command } from './Command';
 import { Dossier } from './Dossier';
 import { DraftTable, type PulseKind } from './DraftTable';
+import { EloMenu } from './EloMenu';
 import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
 import { useHistory } from '../history';
 import { Matches } from '../matches/Matches';
@@ -28,6 +30,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ];
 const FX_KEY = 'wr-draft:fx';
 const FX_NEXT: Record<Fx, Fx> = { cinema: 'leve', leve: 'off', off: 'cinema' };
+const FX_ICON: Record<Fx, IconName> = { cinema: 'cinema', leve: 'tela', off: 'tela-sem-efeitos' };
 /** De onde parte a onda de luz de cada acontecimento do draft, e em que cor. */
 const PULSE: Record<PulseKind, [[number, number, number], number]> = {
   ally: [[0.3, 0.8, 0.96], 0.12],
@@ -122,20 +125,16 @@ export default function Desktop({ s: base }: { s: Session }) {
         </nav>
 
         <div className="dk-tools">
-          <div className="dk-elo" role="radiogroup" aria-label="Elo" title="Trocar o elo (E)">
-            {RANKS.map((r) => (
-              <button key={r.id} role="radio" aria-checked={rank === r.id} className={rank === r.id ? 'on' : ''} onClick={() => s.setRank(r.id)}>{r.label}</button>
-            ))}
-          </div>
+          <EloMenu rank={rank} onChange={s.setRank} />
           <button className="dk-fx" onClick={cycleFx} title="Efeitos visuais: Cinema, Leve ou Desligados" aria-label={`Efeitos visuais: ${failed ? 'indisponíveis nesta máquina' : FX_LABEL[fx]}. Trocar`}>
-            <Icon name="runa" size={18} />
+            <Icon name={FX_ICON[shown]} size={20} />
             <span>{failed ? 'Sem 3D' : FX_LABEL[fx]}</span>
           </button>
           <button className="dk-help" onClick={() => setHelp(true)} title="Atalhos do teclado" aria-label="Atalhos do teclado" aria-keyshortcuts="?">?</button>
           {account && (
             <div className="account" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
               <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
-                {account.name.slice(0, 1)}
+                {initials(account.name)}
               </button>
               {menu && (
                 <div className="account__menu">
