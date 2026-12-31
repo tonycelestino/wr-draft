@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { answers, NEED_THREAT } from '../answers';
-import { assetIcon, champIcon, champSplash, laneLabel } from '../data';
+import { assetIcon, champIcon, laneLabel } from '../data';
 import { draftScore } from '../engine';
 import { draftKey, generate, isLevelLine, parse, powerCurve, StrategyError, summary, type Failure, type Level, type Section } from '../strategy';
 import { IconClose } from '../components/Icons';
@@ -8,6 +8,7 @@ import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, DraftState, Meta, Rank } from '../types';
 import { useDialog } from './keys';
+import { ChampArt } from '../components/ChampArt';
 
 interface Props {
   meta: Meta;
@@ -155,7 +156,7 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
     <div className="dk-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`dk-brief ${failed ? 'dk-brief--facts' : ''}`} role="dialog" aria-modal="true" aria-label={`Estratégia com ${me.name}`} tabIndex={-1} ref={box}>
         <div className="dk-brief__art">
-          <div className="dk-brief__img" style={{ backgroundImage: `url(${champSplash(me)})` }} />
+          <ChampArt className="dk-brief__img" champ={me} />
           <div className="dk-brief__name">
             <p className="eyebrow">Plano de jogo · {laneLabel(draft.lane)}</p>
             <h1>{me.name}</h1>

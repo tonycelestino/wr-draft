@@ -1,4 +1,5 @@
 // O draft em uma imagem para compartilhar: 1080×1350 (4:5), desenhada em canvas com a identidade do app.
+import { artOffset, FOCUS } from './art';
 import { champIcon, champSplash, laneLabel, RANKS } from './data';
 import type { DraftScore } from './engine';
 import type { Champion, DraftState, Meta, Rank } from './types';
@@ -74,7 +75,10 @@ export async function draftCard({ meta, rank, draft, score, site }: CardInput): 
   if (splash) {
     const scale = Math.max(W / splash.width, heroH / splash.height);
     const [sw, sh] = [W / scale, heroH / scale];
-    ctx.drawImage(splash, (splash.width - sw) / 2, Math.max(0, (splash.height - sh) * 0.2), sw, sh, 0, 0, W, heroH);
+    const focus = hero && FOCUS[hero.id];
+    const at = focus && artOffset({ w: W, h: heroH }, { w: splash.width, h: splash.height }, focus, [0.5, 0.36]);
+    const [sx, sy] = at ? [-at.x / scale, -at.y / scale] : [(splash.width - sw) / 2, Math.max(0, (splash.height - sh) * 0.2)];
+    ctx.drawImage(splash, sx, sy, sw, sh, 0, 0, W, heroH);
   }
   const shade = ctx.createLinearGradient(0, 0, 0, heroH);
   shade.addColorStop(0, 'rgba(11,10,20,0.55)');

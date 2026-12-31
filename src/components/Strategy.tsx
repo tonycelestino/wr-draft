@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { answers, NEED_THREAT } from '../answers';
-import { assetIcon, champIcon, champSplash, laneLabel } from '../data';
+import { assetIcon, champIcon, laneLabel } from '../data';
 import { quotaText, useQuota } from '../quota';
 import { draftKey, generate, isLevelLine, parse, powerCurve, StrategyError, summary, type Failure, type Level, type Phase, type Section } from '../strategy';
 import type { DraftState, Meta, Rank } from '../types';
@@ -8,6 +8,7 @@ import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import { IconClose } from './Icons';
 import { QuotaLine } from './QuotaLine';
+import { ChampArt } from './ChampArt';
 
 interface Props {
   meta: Meta;
@@ -162,7 +163,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
   return (
     <div className="sheet plan" role="dialog" aria-modal="true" aria-label={`Estratégia com ${me.name}`}>
       <div className="hero">
-        <div className="hero__art" style={{ backgroundImage: `url(${champSplash(me)})` }} />
+        <ChampArt className="hero__art" champ={me} atY={0.36} zoom={1.28} />
         <button className="icon hero__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
         <div className="hero__text">
           <p className="eyebrow">Estratégia · {laneLabel(draft.lane)}</p>

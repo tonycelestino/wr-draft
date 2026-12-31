@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
+import { assetIcon, champIcon, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
 import { labelPt, stylePt } from '../answers';
 import { linksFor, strongAgainst } from '../engine';
 import { Delta } from '../components/Delta';
@@ -10,6 +10,7 @@ import { cycle, useDialog, useKeys } from './keys';
 import type { Champion, Lane, Link, Meta, Pool, Rank } from '../types';
 import { series, type Day } from '../history';
 import { Spark, TierBadge, WinBar } from './parts';
+import { ChampArt } from '../components/ChampArt';
 
 interface Props {
   meta: Meta;
@@ -86,7 +87,7 @@ export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onRank, o
     <div className="dk-veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dk-dos" role="dialog" aria-modal="true" aria-label={champ.name} ref={box} tabIndex={-1}>
         <div className="dk-dos__art">
-          <div className="dk-dos__img" key={champ.id} style={{ backgroundImage: `url(${champSplash(champ)})` }} />
+          <ChampArt className="dk-dos__img" key={champ.id} champ={champ} />
           <div className="dk-dos__name">
             <p className="eyebrow">{champ.tags.map((t) => CLASS[t] ?? t).join(' · ')}</p>
             <h1>{champ.name}</h1>

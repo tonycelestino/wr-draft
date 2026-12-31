@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtClock, goldSources, me as mine, parseAnalysis, rival as rivalOf, swing, type Player, type Timeline } from '../../supabase/functions/matches/core';
-import { champSplash, laneLabel } from '../data';
+import { laneLabel } from '../data';
 import { Icon } from '../icons/Icon';
 import { IconClose, LaneIcon } from '../components/Icons';
 import { Picker } from '../components/Picker';
@@ -9,6 +9,7 @@ import { analyze, FAILURE_TEXT, MatchError, quotaLine, useMatchQuota, type Failu
 import { Face, num, RESULT_PT, when } from './parts';
 import type { Match, MatchData, Swing } from './stats';
 import type { MatchStore } from './useMatches';
+import { ChampArt } from '../components/ChampArt';
 
 interface Props {
   meta: Meta;
@@ -161,7 +162,7 @@ export function MatchSheet({ meta, rank, match, store, auto, onClose }: Props) {
     <>
       <div className="sheet mt-sheet" role="dialog" aria-modal="true" aria-label={`Partida: ${champ?.name ?? 'campeão não reconhecido'}, ${RESULT_PT[match.result]}`}>
         <div className="hero">
-          {champ && <div className="hero__art" style={{ backgroundImage: `url(${champSplash(champ)})` }} />}
+          {champ && <ChampArt className="hero__art" champ={champ} atY={0.36} zoom={1.28} />}
           <button className="icon hero__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
           <div className="hero__text">
             <span className={`eyebrow mt-result mt-result--${match.result}`}>{RESULT_PT[match.result]}{data ? ` · ${data.allyKills} a ${data.enemyKills}` : ''}{data?.duration ? ` · ${fmtClock(data.duration)}` : ''}</span>
