@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { champIcon, laneLabel, LANES } from '../data';
-import { rankPool, recommend, suggestPoolBans, type PoolEntry, type Suggestion } from '../engine';
+import { champIcon, laneLabel } from '../data';
+import { rankPool, recommend, suggestPoolBans, type PoolEntry } from '../engine';
 import type { DraftState, Lane, Meta, Rank } from '../types';
 import { IconBan, IconClose, IconPlus, LaneIcon } from './Icons';
+import { Lanes } from './Lanes';
+import { PickCard, PickName, PickWhy } from './PickCard';
 import { Picker } from './Picker';
 
 type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' };
@@ -68,20 +70,6 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
       );
     });
 
-  const why = (s: Suggestion) => (
-    <span className="pick__why">
-      {s.reasons.length
-        ? s.reasons.slice(0, 3).map((r, k) => <em key={k} className={r.kind}>{r.text}</em>)
-        : <em className="meta">{s.wr ? `${s.wr.toFixed(1)}% de vitória` : 'Sem estatística nesta rota'}</em>}
-    </span>
-  );
-  const title = (s: Suggestion) => (
-    <span className="pick__name">
-      {s.champ.name}
-      {s.tier && <i className={`tier tier--${s.tier.replace('+', 'p')}`}>{s.tier}</i>}
-    </span>
-  );
-
   return (
     <>
       <section className="block">
@@ -93,14 +81,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
           </span>
         </div>
         {lanes && (
-          <div className="lanes" role="radiogroup" aria-label="Sua rota">
-            {LANES.map((l) => (
-              <button key={l.id} role="radio" aria-checked={draft.lane === l.id} className={draft.lane === l.id ? 'on' : ''} onClick={() => { setDraft({ ...draft, lane: l.id, pick: null }); setLanes(false); }}>
-                <LaneIcon lane={l.id} />
-                <span>{l.label}</span>
-              </button>
-            ))}
-          </div>
+          <Lanes value={draft.lane} onChange={(lane) => { setDraft({ ...draft, lane, pick: null }); setLanes(false); }} />
         )}
       </section>
 
@@ -116,12 +97,12 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
               const chosen = draft.pick === p.champ.id;
               return (
                 <li key={p.champ.id} className={`fav ${best ? 'fav--best' : ''} ${chosen ? 'fav--mine' : ''} ${p.state !== 'open' ? 'fav--out' : ''} ${mine && !chosen ? 'fav--dim' : ''}`}>
-                  {best && picks.length > 0 && <span className="scribble" aria-hidden="true">melhor pick!</span>}
+                  {best && picks.length > 0 && <span className="pick__tag" aria-hidden="true">melhor pick!</span>}
                   <button className="fav__main" onClick={() => onOpen(p.champ.id, draft.lane)}>
                     <img src={champIcon(meta, p.champ)} alt="" />
                     <span className="pick__body">
-                      {title(p)}
-                      {p.state === 'open' ? why(p) : <span className="pick__why"><em className="bad">{STATE[p.state]}</em></span>}
+                      <PickName pick={p} />
+                      {p.state === 'open' ? <PickWhy pick={p} /> : <span className="pick__why"><em className="bad">{STATE[p.state]}</em></span>}
                     </span>
                     {p.state === 'open' && <span className="pick__score">{Math.round(p.score)}</span>}
                   </button>
@@ -155,8 +136,8 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
             <button className="fav__main" onClick={() => onOpen(mine.id, draft.lane)}>
               <img src={champIcon(meta, mine)} alt="" />
               <span className="pick__body">
-                <span className="pick__name">{mine.name}</span>
-                <span className="pick__why"><em>Fora do seu pool</em></span>
+                <span className="pick__name"><span>{mine.name}</span></span>
+                <span className="pick__why"><em className="meta">Fora do seu pool</em></span>
               </span>
             </button>
             <div className="fav__acts">
@@ -236,15 +217,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
         <ol className="picks">
           {others.slice(0, shown).map((s, i) => (
             <li key={s.champ.id} className="pickrow">
-              <button className={`pick ${fallback && i === 0 && !mine ? 'pick--best' : ''}`} onClick={() => onOpen(s.champ.id, draft.lane)}>
-                <span className="pick__rank">{i + 1}</span>
-                <img src={champIcon(meta, s.champ)} alt="" loading="lazy" />
-                <span className="pick__body">
-                  {title(s)}
-                  {why(s)}
-                </span>
-                <span className="pick__score">{Math.round(s.score)}</span>
-              </button>
+              <PickCard meta={meta} pick={s} index={i} best={fallback && i === 0 && !mine} onOpen={() => onOpen(s.champ.id, draft.lane)} />
               <button className="pickrow__go" onClick={() => choose(s.champ.id)} aria-label={`Escolhi ${s.champ.name}`} aria-pressed={draft.pick === s.champ.id}>Escolhi</button>
             </li>
           ))}
@@ -254,7 +227,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
 
       {mine && (
         <div className="cta">
-          <button className="btn btn--wide" onClick={onStrategy}><span>Gerar estratégia com {mine.name}</span></button>
+          <button className="paint" onClick={onStrategy}>Gerar estratégia</button>
         </div>
       )}
 

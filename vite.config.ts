@@ -28,7 +28,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,svg}'],
+        // as pinceladas, o granulado e a arte do Início entram no cache offline; as imagens da tela pública, não
+        globPatterns: ['**/*.{js,css,html,woff2,svg}', 'assets/{brush,grain,duelo}-*.{webp,png}'],
         globIgnores: ['**/*{cyrillic,greek,vietnamese,extra}*'],
         runtimeCaching: [
           {

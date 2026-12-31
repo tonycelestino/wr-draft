@@ -1,8 +1,8 @@
 import type { Lane } from '../types';
 
 /** Glifos de rota: o mapa como um quadrado, com a rota em destaque. */
-export function LaneIcon({ lane, size = 20 }: { lane: Lane; size?: number }) {
-  const dim = { stroke: 'currentColor', strokeOpacity: 0.28, strokeWidth: 2.2, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+export function LaneIcon({ lane, size = 22 }: { lane: Lane; size?: number }) {
+  const dim = { stroke: 'currentColor', strokeOpacity: 0.3, strokeWidth: 2.2, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   const lit = { ...dim, strokeOpacity: 1 };
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -15,9 +15,10 @@ export function LaneIcon({ lane, size = 20 }: { lane: Lane; size?: number }) {
   );
 }
 
+/** A faísca da marca: onde os dois lados se cruzam. */
 export const IconHome = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="miter" aria-hidden="true">
-    <path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z" />
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z" />
   </svg>
 );
 export const IconDraft = () => (
@@ -31,7 +32,7 @@ export const IconMeta = () => (
   </svg>
 );
 export const IconClose = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
@@ -41,7 +42,7 @@ export const IconPlus = () => (
   </svg>
 );
 export const IconSearch = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" />
   </svg>
 );
@@ -60,3 +61,15 @@ export const IconBack = () => (
     <path d="M14 6 8 12l6 6" />
   </svg>
 );
+
+/** Motivo de uma sugestão: o ícone repete o que a cor diz (estrela = meta, seta para cima = a favor, para baixo = contra). */
+export function ReasonIcon({ kind }: { kind: 'good' | 'bad' | 'meta' }) {
+  if (kind === 'meta') {
+    return <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 0l1.6 4.4L12 6 7.6 7.6 6 12 4.4 7.6 0 6l4.4-1.6z" /></svg>;
+  }
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === 'good' ? <path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" /> : <path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" />}
+    </svg>
+  );
+}

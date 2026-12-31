@@ -24,6 +24,12 @@ npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 
 O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rota e elo.
 
+## Identidade visual
+
+Estilo de cinema pintado, inspirado em Arcane: fundo de fuligem, molduras de latão, azul Hextec para aliados e magenta Cintila para inimigos. As cores, as fontes (Antonio nos títulos, Inter no texto, Permanent Marker no rabisco "melhor pick!") e as formas ficam nas variáveis no topo de `src/styles.css`. As pinceladas e o granulado estão em `src/assets`; o símbolo e os ícones do PWA, em `public/icons`.
+
+A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
+
 ## Como a recomendação funciona
 
 `src/engine.ts` pontua cada campeão somando: força no meta, matchups contra os inimigos escolhidos (peso maior na mesma rota), sinergia com aliados e equilíbrio da composição (dano físico/mágico e linha de frente). Cada sugestão mostra os motivos.
@@ -64,7 +70,7 @@ Para publicar a função de novo: `supabase functions deploy strategy --no-verif
 
 O app abre numa tela inicial pública (`src/landing/`) e só mostra o assistente para quem está logado. O login usa o Supabase Auth (e-mail e senha, ou Google).
 
-Configuração, num arquivo `.env` na raiz:
+A configuração fica no arquivo `.env` na raiz, já apontando para o projeto `wr-draft` (região `sa-east-1`):
 
 ```
 VITE_SUPABASE_URL=https://<ref-do-projeto>.supabase.co
@@ -82,7 +88,9 @@ Sem essas variáveis o app ainda compila, mas as telas de conta avisam que o log
 
 O bloqueio é feito no navegador: os dados de campeões são arquivos públicos no GitHub Pages. A conta serve para identificar o usuário, não para esconder os dados.
 
-A tela inicial usa o motor do [scroll-craft](https://github.com/nateherkai/scroll-craft) (cópia sem edição em `src/landing/engine/`). O brief está em `scrollcraft/builds/landing/BRIEF.md` e a arte do hero é gerada por `node scrollcraft/builds/landing/art.mjs`.
+Enquanto o Google não for ativado no painel, o botão "Continuar com Google" avisa isso em vez de redirecionar.
+
+A tela inicial usa o motor do [scroll-craft](https://github.com/nateherkai/scroll-craft) (cópia sem edição em `src/landing/engine/`). O brief está em `scrollcraft/builds/landing/BRIEF.md`. O hero é uma pintura original em camadas (`src/landing/art/hero/`), gerada por IA e sem arte da Riot.
 
 ## Deploy e atualização automática
 

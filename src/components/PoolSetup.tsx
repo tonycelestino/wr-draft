@@ -65,7 +65,7 @@ export function PoolSetup({ meta, rank, initial, first, name, onSave, onClose }:
             })}
           </div>
           <div className="setup__foot">
-            <button className="btn btn--wide" disabled={!lanes.length} onClick={() => setStep('champs')}><span>Continuar</span></button>
+            <button className="paint" disabled={!lanes.length} onClick={() => setStep('champs')}>Continuar</button>
           </div>
         </div>
       ) : (
@@ -106,7 +106,7 @@ export function PoolSetup({ meta, rank, initial, first, name, onSave, onClose }:
                   ? 'Com 2 ou 3 favoritos por rota você tem alternativa quando um for banido.'
                   : 'Tudo certo. O draft já vai abrir com eles.'}
             </p>
-            <button className="btn btn--wide" disabled={busy || !!missing.length} onClick={save}><span>{busy ? 'Salvando…' : 'Salvar favoritos'}</span></button>
+            <button className="paint" disabled={busy || !!missing.length} onClick={save}>{busy ? 'Salvando…' : 'Salvar favoritos'}</button>
           </div>
         </div>
       )}

@@ -27,7 +27,7 @@ function Sections({ list }: { list: Section[] }) {
         const prose = s.lines.filter((l) => !l.startsWith('- '));
         return (
           <section key={i} className="plan__sec">
-            <h2>{s.title}</h2>
+            <h3>{s.title}</h3>
             {prose.map((l, k) => <p key={k}>{l}</p>)}
             {bullets.length > 0 && <ul>{bullets.map((l, k) => <li key={k}>{l.slice(2)}</li>)}</ul>}
           </section>
@@ -73,7 +73,8 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
 
   return (
     <div className="sheet plan" role="dialog" aria-modal="true" aria-label={`Estratégia com ${me.name}`}>
-      <div className="hero" style={{ backgroundImage: `url(${champSplash(me)})` }}>
+      <div className="hero">
+        <div className="hero__art" style={{ backgroundImage: `url(${champSplash(me)})` }} />
         <button className="icon hero__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
         <div className="hero__text">
           <p className="eyebrow">Estratégia · {laneLabel(draft.lane)}</p>
@@ -81,7 +82,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
         </div>
       </div>
 
-      <div className="plan__body" aria-live="polite" aria-busy={state === 'loading'}>
+      <div className="sheet__body plan__body" aria-live="polite" aria-busy={state === 'loading'}>
         {enemies.length > 0 && (
           <div className="plan__vs">
             <span>contra</span>

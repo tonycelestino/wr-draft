@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
+import duelo from '../assets/duelo.webp';
 import { champIcon, fmtDate, laneLabel, LANES } from '../data';
 import { emptyDraft, rankPool, recommend } from '../engine';
 import type { Lane, Meta, Pool, Rank } from '../types';
 import { LaneIcon } from './Icons';
+import { Lanes } from './Lanes';
+import { PickCard } from './PickCard';
 
 interface Props {
   meta: Meta;
@@ -21,8 +24,10 @@ interface Props {
   onOpen: (id: string, lane: Lane) => void;
 }
 
+/** Tela de entrada: pergunta a rota desta partida, mostra o pool dela e leva ao draft. */
 export function Home({ meta, rank, pool, lane: last, ongoing, offline, onStart, onResume, onEdit, onRetry, onOpen }: Props) {
   const mine = LANES.filter((l) => pool[l.id]?.length);
+  const rest = LANES.filter((l) => !pool[l.id]?.length).map((l) => l.id);
   const [lane, setLane] = useState<Lane>(pool[last] || !mine.length ? last : mine[0].id);
   const [others, setOthers] = useState(!mine.length || !pool[lane]);
   const ids = pool[lane] ?? [];
@@ -33,16 +38,21 @@ export function Home({ meta, rank, pool, lane: last, ongoing, offline, onStart, 
   }, [meta, rank, lane, ids]);
 
   return (
-    <div className="home">
-      <section className="home__hero">
-        <p className="eyebrow">Patch {meta.patch ?? '?'} · estatísticas de {fmtDate(meta.statsDate)}</p>
-        <h1>Qual rota agora?</h1>
+    <>
+      <section className="duel">
+        <img src={duelo} alt="" width={780} height={700} />
+        <div className="duel__text">
+          <p className="eyebrow">Patch {meta.patch ?? '—'} · estatísticas de {fmtDate(meta.statsDate)}</p>
+          <h1>Qual rota agora?</h1>
+        </div>
+      </section>
 
+      <section className="block block--lift">
         {mine.length > 0 && (
           <div className="mylanes" role="radiogroup" aria-label="Suas rotas">
             {mine.map((l) => (
               <button key={l.id} role="radio" aria-checked={lane === l.id} className={lane === l.id ? 'on' : ''} onClick={() => setLane(l.id)}>
-                <LaneIcon lane={l.id} size={22} />
+                <LaneIcon lane={l.id} />
                 <span>{l.label}</span>
                 <span className="mylanes__faces">
                   {pool[l.id]!.map((id) => meta.champions[id] && <img key={id} src={champIcon(meta, meta.champions[id])} alt={meta.champions[id].name} />)}
@@ -52,21 +62,12 @@ export function Home({ meta, rank, pool, lane: last, ongoing, offline, onStart, 
           </div>
         )}
 
-        {others ? (
-          <div className="lanes" role="radiogroup" aria-label={mine.length ? 'Outras rotas' : 'Sua rota'}>
-            {LANES.filter((l) => !pool[l.id]?.length).map((l) => (
-              <button key={l.id} role="radio" aria-checked={lane === l.id} className={lane === l.id ? 'on' : ''} onClick={() => setLane(l.id)}>
-                <LaneIcon lane={l.id} />
-                <span>{l.label}</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          mine.length < LANES.length && <button className="link home__other" onClick={() => setOthers(true)}>Caí em outra rota</button>
-        )}
+        {others
+          ? rest.length > 0 && <Lanes value={lane} onChange={setLane} only={mine.length ? rest : undefined} label={mine.length ? 'Outras rotas' : 'Sua rota'} />
+          : rest.length > 0 && <button className="link link--center" onClick={() => setOthers(true)}>Caí em outra rota</button>}
 
-        <button className="btn btn--wide" onClick={() => onStart(lane)}><span>Começar draft</span></button>
-        {ongoing && <button className="link home__resume" onClick={onResume}>Continuar o draft em andamento</button>}
+        <button className="paint" onClick={() => onStart(lane)}>Começar draft</button>
+        {ongoing && <button className="link link--center" onClick={onResume}>Continuar o draft em andamento</button>}
       </section>
 
       {offline && (
@@ -75,33 +76,21 @@ export function Home({ meta, rank, pool, lane: last, ongoing, offline, onStart, 
         </p>
       )}
 
-      <section className="block home__best">
+      <section className="block">
         <div className="block__head">
-          <h2>{ids.length ? `Seu pool · ${laneLabel(lane)}` : `Melhores picks · ${laneLabel(lane)}`}</h2>
-          {!offline && <button className="link" onClick={onEdit}>{mine.length ? 'Editar favoritos' : 'Escolher favoritos'}</button>}
+          <h2>{ids.length ? 'Seu pool' : 'Melhores picks'}</h2>
+          {offline
+            ? <span className="muted">{laneLabel(lane)} · pelo meta atual</span>
+            : <button className="link" onClick={onEdit}>{mine.length ? 'Editar favoritos' : 'Escolher favoritos'}</button>}
         </div>
-        {!ids.length && !offline && <p className="muted note home__nopool">Você não tem favoritos nesta rota. Estes são os mais fortes do meta.</p>}
+        {!ids.length && !offline && <p className="muted note">Você não tem favoritos em {laneLabel(lane)}. Estes são os mais fortes do meta.</p>}
         <ol className="picks">
           {rows.map((s, i) => (
-            <li key={s.champ.id}>
-              <button className={`pick ${i === 0 ? 'pick--best' : ''}`} onClick={() => onOpen(s.champ.id, lane)}>
-                <span className="pick__rank">{i + 1}</span>
-                <img src={champIcon(meta, s.champ)} alt="" loading="lazy" />
-                <span className="pick__body">
-                  <span className="pick__name">
-                    {s.champ.name}
-                    {s.tier && <i className={`tier tier--${s.tier.replace('+', 'p')}`}>{s.tier}</i>}
-                  </span>
-                  <span className="pick__why">
-                    <em>{s.wr ? `${s.wr.toFixed(1)}% de vitória` : 'Sem estatística nesta rota'}</em>
-                  </span>
-                </span>
-                <span className="pick__score">{Math.round(s.score)}</span>
-              </button>
-            </li>
+            <li key={s.champ.id}><PickCard meta={meta} pick={s} index={i} onOpen={() => onOpen(s.champ.id, lane)} /></li>
           ))}
         </ol>
+        {!rows.length && <p className="muted empty">Sem estatísticas para esta rota.</p>}
       </section>
-    </div>
+    </>
   );
 }

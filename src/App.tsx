@@ -70,8 +70,8 @@ export function App() {
   const ongoing = [...draft.allies, ...draft.enemies, ...draft.bans, draft.pick].some(Boolean);
 
   return (
-    <div className={`app app--${tab}`}>
-      <header className="top">
+    <div className="app">
+      <header className={`top ${tab === 'home' ? 'top--clear' : ''}`}>
         <span className="wordmark"><img src="./icons/logo.svg" alt="" /><span><b>WR</b>Draft</span></span>
         <div className="top__tools">
         <label className="rank">
@@ -137,10 +137,10 @@ export function App() {
         </footer>
       </main>
 
-      <nav className="tabs">
-        <button className={tab === 'home' ? 'on' : ''} onClick={() => go('home')}><IconHome /><span>Início</span></button>
-        <button className={tab === 'draft' ? 'on' : ''} onClick={() => go('draft')}><IconDraft /><span>Draft</span></button>
-        <button className={tab === 'meta' ? 'on' : ''} onClick={() => go('meta')}><IconMeta /><span>Meta</span></button>
+      <nav className="tabs" aria-label="Abas">
+        <button className={tab === 'home' ? 'on' : ''} aria-current={tab === 'home' ? 'page' : undefined} onClick={() => go('home')}><IconHome /><span>Início</span></button>
+        <button className={tab === 'draft' ? 'on' : ''} aria-current={tab === 'draft' ? 'page' : undefined} onClick={() => go('draft')}><IconDraft /><span>Draft</span></button>
+        <button className={tab === 'meta' ? 'on' : ''} aria-current={tab === 'meta' ? 'page' : undefined} onClick={() => go('meta')}><IconMeta /><span>Meta</span></button>
       </nav>
 
       {strategy && draft.pick && meta.champions[draft.pick] && (
