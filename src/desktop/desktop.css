@@ -595,7 +595,7 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   background: rgba(6, 5, 12, 0.74); backdrop-filter: blur(12px);
   animation: dk-veil 0.25s ease-out;
 }
-/* as folhas do celular (favoritos, busca, estratégia) viram janelas no meio da tela */
+/* as folhas do celular (favoritos, busca) viram janelas no meio da tela */
 .dk-veil .sheet {
   position: fixed; inset: 0; margin: auto; max-width: none;
   width: min(780px, 92vw); height: min(820px, 90vh);
@@ -615,17 +615,113 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-veil .search { margin: 0 24px; }
 .dk-veil .chips { padding: 12px 24px; }
 
-/* a estratégia: a ilustração de um lado e o plano em duas colunas, para ler de longe durante a partida */
-.dk-veil .plan { width: min(1320px, 95vw); height: min(880px, 92vh); display: grid; grid-template-columns: minmax(300px, 32%) minmax(0, 1fr); overflow: hidden; }
-.dk-veil .plan .hero { height: 100%; }
-.dk-veil .plan .hero__art { background-size: cover; background-position: center 20%; }
-.dk-veil .plan .hero__text { left: 28px; right: 28px; bottom: 30px; }
-.dk-veil .plan .hero__text h1 { font-size: clamp(44px, 4.4vw, 76px); }
-.dk-veil .plan .hero__close { position: fixed; top: calc(50% - min(440px, 46vh) + 16px); right: calc(50% - min(660px, 47.5vw) + 16px); z-index: 3; }
-.dk-veil .plan__body { display: block; columns: 2; column-gap: 36px; overflow-y: auto; padding: 32px 36px; }
-.dk-veil .plan__body > * { break-inside: avoid; margin-bottom: 24px; }
-.dk-veil .plan__vs, .dk-veil .plan__body > .notice, .dk-veil .plan__wait, .dk-veil .plan__foot { column-span: all; }
-.dk-veil .plan__sec p, .dk-veil .plan__sec li { font-size: 16.5px; }
+/* ---------- Plano de jogo ---------- */
+.dk-brief {
+  position: relative; width: min(1400px, 95vw); height: min(900px, 92vh);
+  display: grid; grid-template-columns: minmax(300px, 31%) minmax(0, 1fr);
+  background: var(--bg); border: 1px solid var(--line-strong); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.75);
+  overflow: hidden; outline: 0;
+  animation: dk-in 0.45s var(--ease) both;
+}
+.dk-brief__art { position: relative; overflow: hidden; background: var(--panel); }
+.dk-brief__img { position: absolute; inset: 0; background: center 18% / cover no-repeat; animation: dk-art 1s var(--ease) both; }
+.dk-brief__img::before { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, var(--ally), transparent 45%, transparent 55%, var(--enemy)); mix-blend-mode: soft-light; opacity: 0.6; }
+.dk-brief__img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgba(11, 10, 20, 0.92)), linear-gradient(90deg, transparent 70%, var(--bg)); }
+.dk-brief__name { position: absolute; left: 30px; right: 30px; bottom: 30px; display: grid; gap: 8px; }
+.dk-brief__name::before { content: ''; position: absolute; inset: -22px -60px -18px; z-index: -1; background: url('../assets/brush-fuligem.webp') center / 100% 100% no-repeat; opacity: 0.9; }
+.dk-brief__name .eyebrow { color: var(--gold-hi); }
+.dk-brief__name h1 { font: 700 clamp(46px, 4.8vw, 84px)/0.92 var(--display); letter-spacing: 0.03em; text-transform: uppercase; text-wrap: balance; }
+.dk-brief__close { position: absolute; top: 16px; right: 16px; z-index: 3; }
+.dk-brief__close:hover { border-color: var(--gold-hi); background: rgba(42, 37, 48, 0.9); }
+.dk-brief__body { overflow-y: auto; padding: 22px 40px 20px 36px; display: flex; flex-direction: column; gap: 20px; }
+.dk-brief__body > * { flex: none; animation: dk-in 0.5s var(--ease) both; }
+.dk-brief__body h3 { display: flex; align-items: center; gap: 9px; font: 700 19px/1 var(--display); letter-spacing: 0.08em; color: var(--text); --icon-accent: var(--gold-hi); }
+.dk-brief__body h3 svg { flex: none; }
+.dk-brief__body p, .dk-brief__body li { font-size: 16.5px; line-height: 1.45; color: var(--text); text-wrap: pretty; }
+.dk-brief__body ul { list-style: none; padding: 0; display: grid; gap: 12px; }
+.dk-brief__body ul li:not(.who) { padding-left: 16px; position: relative; }
+.dk-brief__body ul li:not(.who)::before { content: ''; position: absolute; left: 0; top: 0.62em; width: 6px; height: 6px; background: var(--gold); transform: rotate(45deg); }
+.dk-brief__body li.who { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
+.dk-brief__body li.who img { width: 40px; height: 40px; clip-path: var(--cut-s); }
+.dk-brief__body li.who b { font-weight: 700; color: var(--enemy); }
+.dk-brief__body .notice { margin: 0; font-size: 13.5px; }
+.dk-brief__body .notice .link { min-height: 0; }
+/* quem está do outro lado e como o draft fechou */
+.dk-brief__top { display: flex; align-items: center; gap: 20px; padding-right: 56px; }
+.dk-brief__vs { display: flex; align-items: center; gap: 7px; }
+.dk-brief__vs span { margin-right: 6px; font: 600 12px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--enemy); }
+.dk-brief__vs img { width: 38px; height: 38px; clip-path: var(--cut-s); }
+.dk-brief__body .dk-brief__score { margin-left: auto; display: flex; align-items: baseline; gap: 7px; font: 700 26px/1 var(--display); font-variant-numeric: tabular-nums; cursor: help; }
+.dk-brief__score .ally { color: var(--ally); }
+.dk-brief__score .enemy { color: var(--enemy); }
+.dk-brief__score i { font: 500 14px/1 var(--body); color: var(--dim); }
+.dk-brief__score span { margin-left: 8px; font: 600 11.5px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); }
+/* a condição de vitória: a frase que o jogador leva para a partida */
+.dk-brief__lead { display: grid; gap: 10px; padding: 16px 24px 18px; border-left: 3px solid var(--gold); background: linear-gradient(90deg, rgba(201, 164, 92, 0.13), transparent 78%); }
+.dk-brief__lead h3 { font-size: 14px; letter-spacing: 0.22em; color: var(--gold-hi); }
+.dk-brief__body .dk-brief__lead p { font-size: clamp(20px, 1.65vw, 25px); line-height: 1.32; font-weight: 500; text-wrap: balance; }
+/* as três fases numa linha do tempo: a faísca nasce, chega ao alto e se põe */
+.dk-phases { list-style: none; padding: 0; display: grid; gap: 30px; position: relative; }
+.dk-phases::before { content: ''; position: absolute; left: 0; right: 0; top: 21px; height: 1px; background: linear-gradient(90deg, var(--gold), var(--line-strong) 60%, transparent); }
+.dk-phases li { display: grid; gap: 11px; align-content: start; }
+.dk-phases__node { position: relative; width: 43px; height: 43px; display: grid; place-items: center; background: var(--panel-2); clip-path: var(--cut-s); color: var(--gold); --icon-accent: var(--gold-hi); }
+.dk-phases li h3 { margin-top: 3px; }
+/* ameaças, papel nas lutas e ajuste de item */
+.dk-brief__cards { flex: 1 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.dk-brief__cards section { display: grid; gap: 12px; align-content: start; padding: 16px 20px 18px; background: rgba(31, 28, 45, 0.55); border-top: 2px solid var(--line-strong); }
+.dk-brief__cards section.enemy { border-top-color: var(--enemy); background: linear-gradient(180deg, rgba(245, 83, 159, 0.09), rgba(31, 28, 45, 0.55) 60%); }
+.dk-brief__cards section.ally { border-top-color: var(--ally); }
+.dk-brief__body .dk-brief__wait { color: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dk-brief__body .dk-brief__wait, .dk-brief__body > *, .dk-brief, .dk-brief__img { animation: none; } }
+/* sem o plano da IA: os cartões ficam do tamanho do que dizem e a build inteira entra na janela */
+.dk-brief--facts .dk-brief__cards { flex: none; }
+.dk-brief__build { display: grid; gap: 16px; padding-top: 4px; }
+.dk-brief__rows { display: grid; gap: 12px; }
+.dk-brief__body .dk-brief__rows p { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; font-size: 14px; }
+.dk-brief__rows p > span:first-child { font: 600 11.5px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.dk-brief__line { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.dk-brief--facts .dk-brief__kit { display: none; }
+.dk-brief__chip { display: inline-flex; align-items: center; gap: 9px; padding-right: 8px; font-weight: 600; color: var(--soft); white-space: nowrap; }
+.dk-brief__chip img { width: 38px; height: 38px; clip-path: var(--cut-s); }
+.dk-brief__chip.rune img { clip-path: none; border-radius: 50%; }
+/* a build da partida fica sempre à mão, sob o nome do campeão */
+.dk-brief__kit { margin-top: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dk-brief__kit span { flex-basis: 100%; font: 600 11.5px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+.dk-brief__kit img { width: 38px; height: 38px; clip-path: var(--cut-s); }
+.dk-brief__kit img.rune { clip-path: none; border-radius: 50%; }
+.dk-brief__kit i { width: 1px; height: 24px; margin: 0 3px; background: var(--line-strong); }
+.dk-brief__body .dk-brief__foot { margin-top: auto; font-size: 12px; color: var(--muted); }
+/* telas altas: letra maior, para ler de longe */
+@media (min-height: 1000px) {
+  .dk-brief__body { gap: 24px; padding-top: 26px; }
+  .dk-brief__body p, .dk-brief__body li { font-size: 17.5px; }
+  .dk-brief__body .dk-brief__rows p { font-size: 14.5px; }
+  .dk-brief__cards section { padding: 20px 22px 22px; gap: 14px; }
+}
+/* telas de notebook: o plano inteiro continua cabendo sem rolar */
+@media (max-height: 960px) {
+  .dk-brief { height: min(900px, 94vh); }
+}
+@media (max-height: 760px) {
+  .dk-brief { height: 95vh; }
+  .dk-brief__body { gap: 14px; padding: 16px 30px 12px 28px; }
+  .dk-brief__body p, .dk-brief__body li { font-size: 15px; line-height: 1.4; }
+  .dk-brief__body h3 { font-size: 16.5px; }
+  .dk-brief__body ul { gap: 8px; }
+  .dk-brief__lead { padding: 11px 18px 13px; gap: 7px; }
+  .dk-brief__lead h3 { font-size: 12.5px; }
+  .dk-brief__body .dk-brief__lead p { font-size: 19px; }
+  .dk-brief__cards section { padding: 11px 14px 13px; gap: 8px; }
+  .dk-brief__cards { gap: 10px; }
+  .dk-phases { gap: 20px; }
+  .dk-phases li { gap: 7px; }
+  .dk-phases__node { width: 36px; height: 36px; }
+  .dk-phases::before { top: 18px; }
+  .dk-brief__vs img { width: 32px; height: 32px; }
+  .dk-brief__body li.who { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; }
+  .dk-brief__body li.who img { width: 32px; height: 32px; }
+  .dk-brief__kit img { width: 32px; height: 32px; }
+}
 
 /* ---------- Ficha do campeão ---------- */
 .dk-dos {

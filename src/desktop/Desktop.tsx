@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, RANKS } from '../data';
 import { draftScore } from '../engine';
 import { PoolSetup } from '../components/PoolSetup';
-import { Strategy } from '../components/Strategy';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Session, Tab } from '../session';
+import { Briefing } from './Briefing';
 import { Command } from './Command';
 import { Dossier } from './Dossier';
 import { DraftTable, type PulseKind } from './DraftTable';
@@ -148,7 +148,7 @@ export default function Desktop({ s }: { s: Session }) {
       </footer>
 
       {s.strategy && draft.pick && meta.champions[draft.pick] && (
-        <div className="dk-veil"><Strategy meta={meta} rank={rank} draft={draft} onClose={() => s.setStrategy(false)} /></div>
+        <Briefing meta={meta} rank={rank} draft={draft} onClose={() => s.setStrategy(false)} />
       )}
 
       {(s.first || s.editing) && (
