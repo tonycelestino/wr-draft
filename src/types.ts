@@ -6,6 +6,10 @@ export interface Stat {
   wr: number;
   pr: number;
   br: number;
+  /** Posição no ranking oficial da rota neste elo (1 = o mais forte). */
+  pos?: number;
+  /** Variação de vitória, pick e ban, em pontos percentuais, desde `Meta.deltaFrom`. */
+  d?: [number, number, number];
 }
 
 export interface Build {
@@ -49,6 +53,8 @@ export interface Asset {
 export interface Meta {
   updatedAt: string;
   statsDate: string;
+  /** Dia com que as variações (`Stat.d`) foram comparadas. Ausente enquanto não há dia anterior guardado. */
+  deltaFrom?: string;
   patch: string | null;
   ddragon: string;
   champions: Record<string, Champion>;

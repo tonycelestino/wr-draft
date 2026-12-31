@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { assetIcon, champIcon, champSplash, fmtPct, laneLabel, standings } from '../data';
+import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, standings } from '../data';
 import { strongAgainst } from '../engine';
 import type { Champion, Lane, Meta, Rank } from '../types';
+import { Delta } from './Delta';
 import { IconClose, LaneIcon } from './Icons';
 
 interface Props {
@@ -34,6 +35,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
   // Sem guia para a rota, mostra o guia principal do campeão
   const build = champ.builds.find((b) => b.lane === lane) ?? champ.builds[0];
   const standing = standings(meta, lane, rank).get(champ.id);
+  const delta = meta.deltaFrom ? standing?.stat.d : undefined;
   const beats = useMemo(() => strongAgainst(meta, champ.id), [meta, champ.id]);
 
   const items = (slugs: string[]) => (
@@ -81,11 +83,22 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
         )}
 
         {standing ? (
-          <div className="stats">
-            <div><b className={`tier tier--${standing.tier.replace('+', 'p')}`}>{standing.tier}</b><span>Tier</span></div>
-            <div><b>{fmtPct(standing.stat.wr)}</b><span>Vitória</span></div>
-            <div><b>{fmtPct(standing.stat.pr)}</b><span>Pick</span></div>
-            <div><b>{fmtPct(standing.stat.br)}</b><span>Ban</span></div>
+          <div className="statbox">
+            <div className="stats">
+              <div>
+                <b className={`tier tier--${standing.tier.replace('+', 'p')}`}>{standing.tier}</b><span>Tier</span>
+                {standing.stat.pos && <small>{standing.stat.pos}º oficial</small>}
+              </div>
+              <div><b>{fmtPct(standing.stat.wr)}</b><span>Vitória</span>{delta && <Delta value={delta[0]} tone what="Vitória" />}</div>
+              <div><b>{fmtPct(standing.stat.pr)}</b><span>Pick</span>{delta && <Delta value={delta[1]} what="Pick" />}</div>
+              <div><b>{fmtPct(standing.stat.br)}</b><span>Ban</span>{delta && <Delta value={delta[2]} what="Ban" />}</div>
+            </div>
+            {(delta || standing.stat.pos) && (
+              <p className="muted hint">
+                {delta && `Setas: variação desde ${fmtDate(meta.deltaFrom!).replace(/\.$/, '')}. `}
+                {standing.stat.pos && 'Oficial: posição no ranking de força da rota publicado pelo jogo.'}
+              </p>
+            )}
           </div>
         ) : (
           <p className="muted note">Sem estatísticas oficiais em {laneLabel(lane)} neste elo.</p>
