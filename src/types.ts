@@ -50,6 +50,11 @@ export interface Champion {
   source?: string;
   stats: Partial<Record<Lane, Partial<Record<Rank, Stat>>>>;
   builds: Build[];
+  /**
+   * Quantas habilidades do campeão falam de [cura, escudo, controle de grupo], lidas dos textos do kit de PC.
+   * Indica presença, não intensidade. Ausente em dados antigos e em campeões fora do Data Dragon.
+   */
+  kit?: [number, number, number];
   /** Todos os counters do campeão, de todas as rotas juntas. Para a leitura por rota use `Build.counters`. */
   counters: string[];
   /** Todas as sinergias, de todas as rotas juntas. Para a leitura por rota use `Build.synergies`. */

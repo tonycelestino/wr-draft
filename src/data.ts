@@ -1,5 +1,6 @@
 import type { Champion, Lane, Meta, Rank, Stat, Tier } from './types';
 
+
 // No Capacitor, aponte VITE_DATA_BASE para a URL pública (GitHub Pages) para receber dados novos sem republicar o app.
 const DATA_BASE: string = import.meta.env.VITE_DATA_BASE ?? './data/';
 const CACHE_KEY = 'wr-draft:meta';
@@ -38,6 +39,27 @@ export async function fetchMeta(): Promise<Meta> {
     /* armazenamento cheio: segue só em memória */
   }
   return meta;
+}
+
+/** Os dias que o sync guardou em data/history. Lista vazia quando não dá para ler (offline, app antigo). */
+export async function fetchHistoryDates(): Promise<string[]> {
+  try {
+    const res = await fetch(`${DATA_BASE}history/index.json`, { cache: 'no-cache' });
+    const body = res.ok ? ((await res.json()) as { dates?: unknown }) : null;
+    return Array.isArray(body?.dates) ? body.dates.filter((d): d is string => typeof d === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Um dia do histórico; null quando não dá para ler. */
+export async function fetchSnapshot<T>(date: string): Promise<T | null> {
+  try {
+    const res = await fetch(`${DATA_BASE}history/${date}.json`);
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 const DD = 'https://ddragon.leagueoflegends.com/cdn';

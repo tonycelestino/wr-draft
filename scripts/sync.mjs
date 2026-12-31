@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGuide, norm } from './parse-guide.mjs';
 import { applyDeltas, loadPrevious, saveSnapshot, toSnapshot } from './history.mjs';
+import { kitTraits } from './kit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'public', 'data');
@@ -73,9 +74,11 @@ async function main() {
 
   // ---------- 1. Data Dragon ----------
   const ddVersion = (await fetchJson(`${DD}/api/versions.json`))[0];
-  const [ddEn, ddPt] = await Promise.all([
+  const [ddEn, ddPt, ddFull] = await Promise.all([
     fetchJson(`${DD}/cdn/${ddVersion}/data/en_US/champion.json`),
     fetchJson(`${DD}/cdn/${ddVersion}/data/pt_BR/champion.json`),
+    // Textos das habilidades, para saber quem tem cura, escudo e controle. Sem isso o sync segue, só sem `kit`.
+    fetchJson(`${DD}/cdn/${ddVersion}/data/en_US/championFull.json`).catch(() => ({ data: {} })),
   ]);
   const ddByNorm = new Map();
   for (const c of Object.values(ddEn.data)) {
@@ -85,7 +88,9 @@ async function main() {
 
   const fromDd = (dd, lanes) => {
     const pt = ddPt.data[dd.id];
+    const kit = kitTraits(ddFull.data?.[dd.id]);
     return {
+      ...(kit ? { kit } : {}),
       id: dd.id,
       name: pt?.name ?? dd.name,
       title: pt?.title ?? dd.title,

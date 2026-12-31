@@ -152,7 +152,7 @@ export function App() {
       )}
 
       {open && meta.champions[open.id] && (
-        <ChampionSheet meta={meta} rank={prefs.rank} champ={meta.champions[open.id]} lane={open.lane} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />
+        <ChampionSheet meta={meta} rank={prefs.rank} champ={meta.champions[open.id]} lane={open.lane} onRank={(rank) => setPrefs({ rank })} onClose={() => setOpen(null)} onOpen={(id) => setOpen({ id })} />
       )}
     </div>
   );

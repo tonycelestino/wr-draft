@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { champIcon, champSplash, laneLabel } from '../data';
-import { draftKey, generate, parse, StrategyError, summary, type Failure, type Section } from '../strategy';
+import { answers, NEED_THREAT } from '../answers';
+import { assetIcon, champIcon, champSplash, laneLabel } from '../data';
+import { draftKey, generate, isLevelLine, parse, powerCurve, StrategyError, summary, type Failure, type Level, type Phase, type Section } from '../strategy';
 import type { DraftState, Meta, Rank } from '../types';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
@@ -41,7 +42,7 @@ function Sections({ list }: { list: Section[] }) {
     <>
       {list.map((s, i) => {
         const bullets = s.lines.filter((l) => l.startsWith('- '));
-        const prose = s.lines.filter((l) => !l.startsWith('- '));
+        const prose = s.lines.filter((l) => !l.startsWith('- ') && !isLevelLine(l));
         const [, icon, accent] = SECTION_ICON.find(([re]) => re.test(s.title)) ?? [];
         return (
           <section key={i} className="plan__sec">
@@ -52,6 +53,61 @@ function Sections({ list }: { list: Section[] }) {
         );
       })}
     </>
+  );
+}
+
+const PHASE_LABEL: Record<Phase, string> = { early: 'Início', mid: 'Meio', late: 'Fim' };
+const LEVEL_LABEL: Record<Level, string> = { 1: 'Baixa', 2: 'Média', 3: 'Alta' };
+
+/** Onde o campeão pesa mais nesta partida: três fases, três degraus. A estimativa é da IA, junto com o plano. */
+function Curve({ points }: { points: { phase: Phase; level: Level }[] }) {
+  return (
+    <section className="curve" aria-label="Sua força por fase">
+      <h3>Sua força por fase</h3>
+      <ol>
+        {points.map((p) => (
+          <li key={p.phase} className={`curve__p curve__p--${p.level}`} aria-label={`${PHASE_LABEL[p.phase]}: força ${LEVEL_LABEL[p.level].toLowerCase()}`}>
+            <span className="curve__bar" aria-hidden="true"><i /><i /><i /></span>
+            <Icon name={p.phase} size={22} />
+            <span className="curve__phase">{PHASE_LABEL[p.phase]}</span>
+            <b>{LEVEL_LABEL[p.level]}</b>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** O que o time inimigo pede de item, com a troca que o guia do campeão registra. Vem dos dados, não da IA. */
+function Answers({ meta, rank, draft }: { meta: Meta; rank: Rank; draft: DraftState }) {
+  const all = useMemo(() => answers(meta, rank, draft), [meta, rank, draft]);
+  const swaps = all.filter((a) => a.swaps.length);
+  const rest = all.filter((a) => !a.swaps.length);
+  if (!all.length) return null;
+  const item = (slug: string) => meta.items[slug]?.name ?? slug;
+  const join = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} e ${words[words.length - 1]}` : words[0]);
+  return (
+    <section className="plan__sec answers">
+      <h3><Icon name="itens" size={22} />Itens de resposta</h3>
+      {swaps.map((a) => (
+        <div key={a.need} className="answer">
+          <strong>{a.label}</strong>
+          <p>{a.why}</p>
+          {a.swaps.map((s, i) => (
+            <p key={i} className="answer__swap">
+              <img src={assetIcon('items', s.in)} alt="" />
+              <span><b>{item(s.in)}</b> no lugar de {item(s.out)}</span>
+            </p>
+          ))}
+        </div>
+      ))}
+      {rest.length > 0 && (
+        <p className="muted answers__rest">
+          Este time {swaps.length ? 'também ' : ''}tem {join(rest.map((a) => NEED_THREAT[a.need]))}; o guia não registra troca para isso.
+        </p>
+      )}
+      <p className="muted answers__src">Pelos dados do app: kits e builds dos inimigos, trocas do guia de {meta.champions[draft.pick!]?.name}.</p>
+    </section>
   );
 }
 
@@ -85,6 +141,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
   }, [onClose]);
 
   const sections = useMemo(() => parse(text), [text]);
+  const curve = useMemo(() => powerCurve(sections), [sections]);
   const facts = useMemo(() => summary(meta, draft), [meta, draft]);
   const failed = state !== 'loading' && state !== 'done';
   const enemies = draft.enemies.filter((id): id is string => !!id && !!meta.champions[id]);
@@ -108,8 +165,10 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
           </div>
         )}
 
+        {!failed && curve && <Curve points={curve} />}
         {!failed && <Sections list={sections} />}
         {state === 'loading' && <p className="plan__wait">{sections.length ? 'Escrevendo…' : 'Lendo o draft e montando o plano…'}</p>}
+        {state === 'done' && <Answers meta={meta} rank={rank} draft={draft} />}
 
         {failed && (
           <>
@@ -118,6 +177,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
               {(state === 'error' || state === 'offline') && <> <button className="link" onClick={() => setAttempt(attempt + 1)}>Tentar de novo</button></>}
             </p>
             <Sections list={facts} />
+            <Answers meta={meta} rank={rank} draft={draft} />
           </>
         )}
 

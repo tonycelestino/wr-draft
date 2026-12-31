@@ -8,7 +8,7 @@ Assistente de draft para Wild Rift: você cadastra seus campeões favoritos por 
 npm install
 npm run dev      # desenvolvimento
 npm run build    # gera dist/
-npm test         # testes do motor, do pool e do pedido de estratégia
+npm test         # testes do motor, do pool, do pedido de estratégia e das telas de dados
 npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 ```
 
@@ -17,7 +17,7 @@ npm run sync     # atualiza public/data (estatísticas, builds e ícones)
 | Dado | Fonte | Frequência |
 | --- | --- | --- |
 | Vitória, pick, ban e posição no ranking oficial, por rota e elo | JSON oficial da Riot/Tencent (servidor CN, Diamante+ até Lendária) | diária |
-| Nomes em pt-BR, tags e artes | Riot Data Dragon | a cada sync |
+| Nomes em pt-BR, tags, artes e o kit (quais habilidades falam de cura, escudo e controle) | Riot Data Dragon | a cada sync |
 | Builds, runas, feitiços, ordem de skills, counters e sinergias (por rota) | Páginas de guia do WildRiftFire (scraping) | a cada sync |
 
 `scripts/sync.mjs` junta tudo em `public/data/meta.json` e baixa os ícones para `public/data/img`. Se o guia de um campeão falhar, o dado anterior dele é mantido; se mais de 30% falharem (mudança de layout do site), o sync aborta sem sobrescrever nada. O parser do HTML fica isolado em `scripts/parse-guide.mjs`.
@@ -72,6 +72,18 @@ Os dados de matchup são listas de counters (cerca de três por rota), não taxa
 
 As rotas aparecem como Barão, Selva, Meio, Dragão e Suporte (internamente `top`, `jungle`, `mid`, `adc`, `support`).
 
+### Compartilhar o draft
+
+Com o placar na tela, **Compartilhar draft** desenha o draft em uma imagem 1080×1350 (`src/share.ts`): arte do pick, os dois times, o placar e o endereço do app. No celular abre a folha de compartilhar do aparelho; onde ela não aceita arquivo, a imagem é baixada. A arte e os ícones vêm do Data Dragon, que libera o uso em canvas; uma imagem de outro domínio sem essa liberação fica de fora do desenho, sem quebrar o resto.
+
+## Meta
+
+A aba Meta abre com **O que mudou** (`src/shift.ts`): quem subiu e quem caiu de taxa de vitória e quem apareceu em uma rota, em todas as rotas do elo escolhido. A comparação padrão é com o dia anterior do histórico. Quando o histórico tem um dia entre 5 e 9 dias atrás, aparece também a comparação com a semana; dia ausente não é interpolado. Só entra quem tem pelo menos 1% de pick, porque abaixo disso a taxa balança demais.
+
+## Ficha do campeão
+
+A ficha acompanha a rota e o elo, e o elo pode ser trocado ali mesmo. A build aparece em etapas (início, botas, núcleo, build completa), com o estilo que o guia marca e as trocas por situação em português ("anti-cura", "contra controle"). Confrontos e sinergias são os da rota selecionada.
+
 ## Pool de favoritos
 
 Até três campeões por rota, em ordem de preferência. O cadastro abre no primeiro acesso e fica em **conta → Meus favoritos**. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
@@ -95,6 +107,20 @@ Segredos da função (painel do Supabase → Edge Functions → Secrets):
 | `META_URL` | não | De onde a função lê o meta (padrão: o `meta.json` do GitHub Pages). |
 
 Para publicar a função de novo: `supabase functions deploy strategy --no-verify-jwt` (ela confere o login no próprio código). O banco está em `supabase/migrations/`.
+
+### Força por fase
+
+O plano traz três fases (níveis 1 a 4, meio de jogo, fim de jogo), e cada uma abre com uma linha `Força: alta|média|baixa`. A tela lê essas linhas e desenha a curva de força do campeão nesta partida (`powerCurve` em `src/strategy.ts`). É uma estimativa do modelo, como o resto do plano. Um plano sem as três linhas (gerado antes desta mudança, ou com a função ainda na versão anterior) aparece normalmente, só sem a curva. Mudar o prompt exige publicar a função de novo no Supabase.
+
+### Itens de resposta
+
+Abaixo do plano, e também no resumo sem IA, a tela mostra o que o time inimigo pede de item (`src/answers.ts`): cura, escudo, controle de grupo, dano mágico ou físico em peso, crítico, velocidade de ataque, assassinos e tanques. Cada aviso cita os campeões que o geraram e, quando o guia do seu pick registra uma troca para aquela situação, mostra qual item entra e qual sai. Sem troca registrada, só o aviso aparece.
+
+De onde sai cada sinal:
+
+- **Cura, escudo e controle:** o sync conta quantas habilidades de cada campeão falam disso nos textos do Data Dragon (`scripts/kit.mjs`). É leitura por palavra-chave do kit de PC: indica presença, não intensidade, e pode errar em campeões que mudam no Wild Rift. Por isso o aviso sempre diz quem o gerou.
+- **Crítico e velocidade de ataque:** os itens da build registrada de cada inimigo.
+- **Dano, assassinos e tanques:** tipo de dano e classe do campeão.
 
 ## Contas e tela inicial
 

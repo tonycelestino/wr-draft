@@ -48,6 +48,28 @@ export function parse(text: string): Section[] {
   return out;
 }
 
+export type Phase = 'early' | 'mid' | 'late';
+/** 1 = baixa, 2 = média, 3 = alta. */
+export type Level = 1 | 2 | 3;
+const PHASE_OF: [RegExp, Phase][] = [[/níveis|começo/i, 'early'], [/meio de jogo/i, 'mid'], [/fim de jogo/i, 'late']];
+const LEVEL_LINE = /^Força:\s*(alta|m[eé]dia|baixa)\.?$/i;
+/** A linha "Força: …" que abre cada fase é dado para a curva, não texto do plano. */
+export const isLevelLine = (line: string) => LEVEL_LINE.test(line);
+
+/**
+ * A força do campeão em cada fase, lida das linhas "Força: alta|média|baixa" do plano.
+ * Só devolve a curva quando as três fases têm a linha: plano antigo ou ainda chegando não desenha curva pela metade.
+ */
+export function powerCurve(sections: Section[]): { phase: Phase; level: Level }[] | null {
+  const out: { phase: Phase; level: Level }[] = [];
+  for (const [re, phase] of PHASE_OF) {
+    const word = sections.find((s) => re.test(s.title))?.lines.map((l) => LEVEL_LINE.exec(l)?.[1].toLowerCase()).find(Boolean);
+    if (!word) return null;
+    out.push({ phase, level: word === 'alta' ? 3 : word === 'baixa' ? 1 : 2 });
+  }
+  return out;
+}
+
 export class StrategyError extends Error {
   constructor(public reason: Failure) {
     super(reason);

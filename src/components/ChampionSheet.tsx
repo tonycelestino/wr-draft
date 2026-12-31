@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, standings } from '../data';
+import { labelPt, stylePt } from '../answers';
+import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
 import { linksFor, strongAgainst } from '../engine';
 import type { Champion, Lane, Link, Meta, Rank } from '../types';
 import { Delta } from './Delta';
@@ -10,11 +11,13 @@ interface Props {
   rank: Rank;
   champ: Champion;
   lane?: Lane;
+  /** Troca o elo do app inteiro, sem sair da ficha. */
+  onRank: (rank: Rank) => void;
   onClose: () => void;
   onOpen: (id: string) => void;
 }
 
-export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen }: Props) {
+export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose, onOpen }: Props) {
   const lanes = useMemo(() => {
     const set = new Set<Lane>([...champ.builds.map((b) => b.lane), ...(Object.keys(champ.stats) as Lane[])]);
     return [...set];
@@ -79,13 +82,21 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
       </div>
 
       <div className="sheet__body">
-        {lanes.length > 1 && (
-          <div className="seg">
-            {lanes.map((l) => (
-              <button key={l} className={l === lane ? 'on' : ''} onClick={() => setLane(l)}><LaneIcon lane={l} size={16} />{laneLabel(l)}</button>
-            ))}
-          </div>
-        )}
+        <div className="sheet__filters">
+          {lanes.length > 1 && (
+            <div className="seg">
+              {lanes.map((l) => (
+                <button key={l} className={l === lane ? 'on' : ''} onClick={() => setLane(l)}><LaneIcon lane={l} size={16} />{laneLabel(l)}</button>
+              ))}
+            </div>
+          )}
+          <label className="rank">
+            <span className="sr">Elo</span>
+            <select value={rank} onChange={(e) => onRank(e.target.value as Rank)}>
+              {RANKS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+          </label>
+        </div>
 
         {standing ? (
           <div className="statbox">
@@ -114,16 +125,20 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
             {build.lane !== lane && <p className="muted note">Sem guia para {laneLabel(lane)}: mostrando a build de {laneLabel(build.lane)}.</p>}
             <section>
               <h3>Build</h3>
-              <div className="buildrow buildrow--stack"><span>Início</span>{items([...build.start, ...build.boots])}</div>
-              <div className="buildrow buildrow--stack"><span>Core</span>{items(build.core)}</div>
-              <div className="buildrow buildrow--stack"><span>Final</span>{items(build.final)}</div>
+              {build.tags.length > 0 && <p className="muted buildstyle">Estilo: {stylePt(build.tags).join(' · ')}</p>}
+              <ol className="steps">
+                <li className="buildrow buildrow--stack"><span><b>1</b>Início</span>{items(build.start)}</li>
+                {build.boots.length > 0 && <li className="buildrow buildrow--stack"><span><b>2</b>Botas</span>{items(build.boots)}</li>}
+                <li className="buildrow buildrow--stack"><span><b>{build.boots.length ? 3 : 2}</b>Núcleo</span>{items(build.core)}</li>
+                <li className="buildrow buildrow--stack"><span><b>{build.boots.length ? 4 : 3}</b>Build completa</span>{items(build.final)}</li>
+              </ol>
             </section>
 
             {build.situational.length > 0 && (
               <section>
-                <h3>Situacionais</h3>
+                <h3>Trocas por situação</h3>
                 {build.situational.map((s, i) => (
-                  <div className="buildrow" key={i}><span>{s.label}</span>
+                  <div className="buildrow" key={i}><span>{labelPt(s.label)}</span>
                     <div className="items items--swap">
                       {s.items.map((slug, k) => (
                         <figure key={k}>
@@ -134,7 +149,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onClose, onOpen
                     </div>
                   </div>
                 ))}
-                <p className="muted hint">Troque o primeiro item pelo segundo nessa situação.</p>
+                <p className="muted hint">Quando o time inimigo tiver isso, troque o primeiro item pelo segundo.</p>
               </section>
             )}
 
