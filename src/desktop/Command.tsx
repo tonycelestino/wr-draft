@@ -7,11 +7,15 @@ import { LaneIcon } from '../components/Icons';
 import { PickName, PickWhy } from '../components/PickCard';
 import type { Session } from '../session';
 import type { Lane } from '../types';
-import { LANE_IDS, mostBanned, movers, topOf, type Mover } from './insight';
-import { Bar, Face, order, Panel, TierBadge, useRows } from './parts';
+import { metaShift, type Mover } from '../shift';
+import { weekOf, type Day } from './history';
+import { LANE_IDS, mostBanned, topOf } from './insight';
+import { Bar, Face, order, Panel, Span, TierBadge, useRows } from './parts';
 
 /** Sala de comando: a rota desta partida, o pool dela e o estado do meta no elo, tudo numa tela. */
-export function Command({ s }: { s: Session }) {
+const short = (date: string) => fmtDate(date).replace(/\.$/, '');
+
+export function Command({ s, days }: { s: Session; days: Day[] }) {
   const { meta, rank, store, draft } = s;
   const pool = store.pool;
   const mine = LANES.filter((l) => pool[l.id]?.length);
@@ -28,7 +32,11 @@ export function Command({ s }: { s: Session }) {
   const [pulse, fit] = useRows<HTMLDivElement>({ spare: 56, lists: 2, min: 2, max: 6 });
   const [topsBox, topRows] = useRows<HTMLDivElement>({ spare: 46, min: 3, max: 7 });
   const [banBox, banRows] = useRows<HTMLUListElement>({ min: 3, max: 9 });
-  const moved = useMemo(() => movers(meta, rank, fit), [meta, rank, fit]);
+  // O que mudou: desde o dia anterior ou, quando o histórico chega lá, desde a semana passada
+  const [span, setSpan] = useState<'day' | 'week'>('day');
+  const week = useMemo(() => weekOf(days, meta.statsDate), [days, meta.statsDate]);
+  const shift = useMemo(() => metaShift(meta, rank, span === 'week' ? week : null, fit), [meta, rank, span, week, fit]);
+  const moved = shift ?? { from: '', up: [], down: [], fresh: [] };
   // A ilustração desliza um pouco contra o ponteiro: é o que dá profundidade ao painel
   const drift = (e: PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -50,8 +58,8 @@ export function Command({ s }: { s: Session }) {
         <Face meta={meta} champ={m.champ} size={34} />
         <span className="dk-mover__name">{m.champ.name}</span>
         <LaneIcon lane={m.lane} size={15} />
-        <span className="dk-num">{fmtPct(m.wr)}</span>
-        <Delta value={m.delta} tone what="Vitória" />
+        <span className="dk-num">{fmtPct(m.stat.wr)}</span>
+        <Delta value={m.dwr} tone what="Vitória" />
       </button>
     </li>
   );
@@ -145,9 +153,10 @@ export function Command({ s }: { s: Session }) {
 
       <Panel
         className="dk-pulse" icon="taxa-vitoria" title="Pulso do meta" i={2}
-        aside={meta.deltaFrom ? <span className="muted">vitória desde {fmtDate(meta.deltaFrom).replace(/\.$/, '')}</span> : undefined}
+        aside={week && meta.deltaFrom ? <Span value={span} onChange={setSpan} day={short(meta.deltaFrom)} week={short(week.date)} /> : shift ? <span className="muted">desde {short(shift.from)}</span> : undefined}
       >
         {moved.up.length + moved.down.length > 0 ? (
+          <>
           <div className="dk-movers" ref={pulse}>
             <div>
               <h3 className="up">Em alta</h3>
@@ -158,6 +167,17 @@ export function Command({ s }: { s: Session }) {
               <ul>{moved.down.map(mover)}</ul>
             </div>
           </div>
+          {moved.fresh.length > 0 && (
+              <p className="dk-fresh">
+                <b>Novos na rota</b>
+                {moved.fresh.slice(0, 3).map((m) => (
+                  <button key={`${m.champ.id}:${m.lane}`} onClick={() => s.setOpen({ id: m.champ.id, lane: m.lane })} title={`${m.champ.name} passou a ter estatística em ${laneLabel(m.lane)}`}>
+                    <Face meta={meta} champ={m.champ} size={22} /> {m.champ.name} <LaneIcon lane={m.lane} size={13} />
+                  </button>
+                ))}
+              </p>
+            )}
+          </>
         ) : (
           <p className="muted empty">A variação aparece quando houver um dia anterior guardado para comparar.</p>
         )}
