@@ -28,6 +28,8 @@ O tier (S+ a C) é calculado no app a partir das estatísticas oficiais, por rot
 
 Estilo de cinema pintado, inspirado em Arcane: fundo de fuligem, molduras de latão, azul Hextec para aliados e magenta Cintila para inimigos. As cores, as fontes (Antonio nos títulos, Inter no texto, Permanent Marker no rabisco "melhor pick!") e as formas ficam nas variáveis no topo de `src/styles.css`. As pinceladas e o granulado estão em `src/assets`; o símbolo e os ícones do PWA, em `public/icons`.
 
+Os ícones da interface saem de uma biblioteca própria: os desenhos ficam em `src/icons/library.ts` (grade de 24, traço de 1,75, pontas retas) e o componente `<Icon name="vitoria" />` em `src/icons/Icon.tsx`. O traço segue a cor do texto; a luz do ícone (a faísca, uma gema ou um lado iluminado) segue `--icon-accent` ou a prop `accent`. Azul e magenta só entram como acento em ícones de aliado e inimigo.
+
 A arte do duelo na aba Início (`src/assets/duelo.webp`) e as ilustrações das fichas são da Riot Games, tiradas do Data Dragon. Campeões com skin de Arcane usam essa ilustração na ficha (lista em `src/data.ts`).
 
 ## Como a recomendação funciona

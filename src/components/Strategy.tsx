@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { champIcon, champSplash, laneLabel } from '../data';
 import { draftKey, generate, parse, StrategyError, summary, type Failure, type Section } from '../strategy';
 import type { DraftState, Meta, Rank } from '../types';
+import { Icon } from '../icons/Icon';
+import type { IconName } from '../icons/library';
 import { IconClose } from './Icons';
 
 interface Props {
@@ -19,15 +21,31 @@ const WHY: Record<Failure, string> = {
   error: 'Não deu para gerar a estratégia agora.',
 };
 
+/** O ícone de cada seção do plano, pelo título (os da IA e os do resumo offline). Ameaças levam o acento dos inimigos. */
+const SECTION_ICON: [RegExp, IconName, string?][] = [
+  [/vitória/i, 'vitoria'],
+  [/níveis|começo/i, 'early'],
+  [/meio de jogo/i, 'mid'],
+  [/fim de jogo/i, 'late'],
+  [/ameaças/i, 'inimigos', 'var(--enemy)'],
+  [/lutas/i, 'luta'],
+  [/item/i, 'itens'],
+  [/confrontos/i, 'confronto'],
+  [/seu time/i, 'aliados', 'var(--ally)'],
+  [/build/i, 'build'],
+  [/de olho/i, 'visao'],
+];
+
 function Sections({ list }: { list: Section[] }) {
   return (
     <>
       {list.map((s, i) => {
         const bullets = s.lines.filter((l) => l.startsWith('- '));
         const prose = s.lines.filter((l) => !l.startsWith('- '));
+        const [, icon, accent] = SECTION_ICON.find(([re]) => re.test(s.title)) ?? [];
         return (
           <section key={i} className="plan__sec">
-            <h3>{s.title}</h3>
+            <h3>{icon && <Icon name={icon} size={22} accent={accent} />}{s.title}</h3>
             {prose.map((l, k) => <p key={k}>{l}</p>)}
             {bullets.length > 0 && <ul>{bullets.map((l, k) => <li key={k}>{l.slice(2)}</li>)}</ul>}
           </section>

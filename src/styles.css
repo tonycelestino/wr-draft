@@ -533,6 +533,8 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .plan__vs { display: flex; align-items: center; gap: 6px; }
 .plan__vs span { margin-right: 4px; font: 600 12px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--enemy); }
 .plan__vs img { width: 32px; height: 32px; clip-path: var(--cut-s); }
+.plan__sec h3 { display: flex; align-items: center; gap: 8px; --icon-accent: var(--gold-hi); }
+.plan__sec h3 svg { flex: none; }
 .plan__sec p, .plan__sec li { font-size: 17px; line-height: 1.45; color: var(--text); text-wrap: pretty; }
 .plan__sec ul { padding-left: 20px; display: grid; gap: 8px; }
 .plan__sec li::marker { color: var(--gold); }
