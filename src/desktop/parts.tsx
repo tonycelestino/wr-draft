@@ -1,5 +1,6 @@
 // Peças pequenas que as salas do desktop repetem.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { FavBox } from '../components/Fav';
 import { champIcon } from '../data';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
@@ -82,8 +83,13 @@ export function Panel({ title, icon, tone, aside, className = '', i = 0, childre
 
 export const TierBadge = ({ tier }: { tier: Tier }) => <i className={`tier tier--${tier.replace('+', 'p')}`}>{tier}</i>;
 
-export function Face({ meta, champ, size = 40, className = '' }: { meta: Meta; champ: Champion; size?: number; className?: string }) {
-  return <img className={`dk-face ${className}`} src={champIcon(meta, champ)} alt="" width={size} height={size} loading="lazy" draggable={false} />;
+/** Retrato do campeão. Com `fav`, leva a fita de favorito no canto. */
+export function Face({ meta, champ, size = 40, className = '', fav = false }: { meta: Meta; champ: Champion; size?: number; className?: string; fav?: boolean }) {
+  return (
+    <FavBox fav={fav}>
+      <img className={`dk-face ${className}`} src={champIcon(meta, champ)} alt="" width={size} height={size} loading="lazy" draggable={false} />
+    </FavBox>
+  );
 }
 
 /** Barra simples, de 0 ao máximo. */

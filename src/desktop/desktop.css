@@ -577,6 +577,27 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-board__cell button:hover { transform: scale(1.14); filter: brightness(1.2); }
 .dk-board__cell .dk-face { clip-path: var(--cut-s); display: block; }
 
+/* ---------- Favoritos no meta ---------- */
+/* no mapa a fita fica por fora do círculo, e o favorito nunca some atrás de um vizinho */
+.dk-dot.is-fav { z-index: 3; }
+.dk-dot .favbox { display: block; width: 100%; height: 100%; }
+.dk-dot .favmark { inset: -6px -3px auto auto; width: 11px; height: auto; }
+.dk-dot__tip small { margin-left: 8px; font: 600 10px/1 var(--display); letter-spacing: 0.2em; color: var(--gold-hi); vertical-align: 2px; }
+/* holofote: os outros recuam e os seus ficam; passar o ponteiro devolve a cor a quem recuou */
+.dk-spot {
+  height: 40px; margin-left: auto; padding: 0 14px; display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); background: rgba(11, 10, 20, 0.55); backdrop-filter: blur(8px);
+  font: 600 13px/1 var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s;
+}
+.dk-spot:hover { color: var(--text); border-color: var(--line-strong); }
+.dk-spot.on { color: var(--gold-hi); border-color: var(--gold); background: rgba(42, 37, 48, 0.9); }
+.dk-meta__bar .dk-spot + p { margin-left: 0; }
+.dk-row, .dk-board__cell button { transition: background-color 0.12s, opacity 0.25s, transform 0.18s var(--ease), filter 0.18s; }
+.dk-meta--spot .dk-row:not(.is-fav):not(.hot):not(:hover) { opacity: 0.3; }
+.dk-meta--spot .dk-dot:not(.is-fav):not(.hot):not(:hover) { opacity: 0.18; }
+.dk-meta--spot .dk-board__cell button:not(.is-fav):not(:hover):not(:focus-visible) { opacity: 0.2; filter: saturate(0.3); }
+
 /* ---------- Rodapé ---------- */
 .dk-status {
   display: flex; align-items: center; justify-content: space-between; gap: 24px;

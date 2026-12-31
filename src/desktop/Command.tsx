@@ -5,6 +5,7 @@ import { emptyDraft, rankPool, recommend, suggestPoolBans } from '../engine';
 import { Delta } from '../components/Delta';
 import { LaneIcon } from '../components/Icons';
 import { PickName, PickWhy } from '../components/PickCard';
+import { isFav } from '../pool/favorites';
 import type { Session } from '../session';
 import type { Lane } from '../types';
 import { LANE_IDS, mostBanned, movers, topOf, type Mover } from './insight';
@@ -47,7 +48,7 @@ export function Command({ s }: { s: Session }) {
   const mover = (m: Mover) => (
     <li key={`${m.champ.id}:${m.lane}`}>
       <button onClick={() => s.setOpen({ id: m.champ.id, lane: m.lane })}>
-        <Face meta={meta} champ={m.champ} size={34} />
+        <Face meta={meta} champ={m.champ} size={34} fav={isFav(pool, m.champ.id, m.lane)} />
         <span className="dk-mover__name">{m.champ.name}</span>
         <LaneIcon lane={m.lane} size={15} />
         <span className="dk-num">{fmtPct(m.wr)}</span>
@@ -172,7 +173,7 @@ export function Command({ s }: { s: Session }) {
                 {list.map((r) => (
                   <li key={r.champ.id}>
                     <button onClick={() => s.setOpen({ id: r.champ.id, lane: l })}>
-                      <Face meta={meta} champ={r.champ} size={36} />
+                      <Face meta={meta} champ={r.champ} size={36} fav={isFav(pool, r.champ.id, l)} />
                       <span>
                         <strong>{r.champ.name}</strong>
                         <em><TierBadge tier={r.standing.tier} /> {fmtPct(r.standing.stat.wr)}</em>
@@ -191,7 +192,7 @@ export function Command({ s }: { s: Session }) {
           {banned.map((b) => (
             <li key={b.champ.id}>
               <button onClick={() => s.setOpen({ id: b.champ.id, lane: b.lane })}>
-                <Face meta={meta} champ={b.champ} size={34} />
+                <Face meta={meta} champ={b.champ} size={34} fav={isFav(pool, b.champ.id)} />
                 <span className="dk-banlist__name">{b.champ.name}</span>
                 <Bar value={b.standing.stat.br} max={maxBan} tone="bad" />
                 <span className="dk-num">{fmtPct(b.standing.stat.br)}</span>

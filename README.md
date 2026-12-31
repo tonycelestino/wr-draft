@@ -111,6 +111,8 @@ A ficha acompanha a rota e o elo, e o elo pode ser trocado ali mesmo. A build ap
 
 Até três campeões por rota, em ordem de preferência. O cadastro abre no primeiro acesso e fica em **conta → Meus favoritos**. `src/pool/usePool.ts` guarda uma cópia no aparelho (o app abre e funciona offline) e sincroniza com a tabela `lane_pools` do Supabase, protegida por RLS: cada usuário só lê e escreve as próprias linhas.
 
+Fora do pool, o favorito leva uma fita dourada no canto do retrato (`src/components/Fav.tsx`, a silhueta do ícone `favorito`): na tier list e no mapa do meta, no Panorama, nas listas de alta e queda, na grade do draft e nos confrontos da ficha, que também diz "Seu favorito em tal rota". Onde a tela mostra uma rota, vale o pool daquela rota (`isFav` em `src/pool/favorites.ts`): favorito do Meio não é marcado na coluna do Suporte. No Meta, o botão **Meus favoritos** apaga os outros campeões e, na tabela, traz os seus para o topo.
+
 ## Estratégia por IA
 
 Com o pick confirmado, **Gerar estratégia** chama a função `strategy` do Supabase (`supabase/functions/strategy/`), que devolve em streaming um plano em sete partes: condição de vitória, níveis 1 a 4, meio de jogo, fim de jogo, ameaças, papel nas lutas e ajuste de item.

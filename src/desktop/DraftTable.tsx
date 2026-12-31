@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEven
 import { champIcon, champSplash, laneLabel, LANES } from '../data';
 import { assignLanes, draftScore, emptyDraft, rankPool, recommend, suggestPoolBans, SYNERGY_LABEL, THREAT_LABEL, type DraftScore, type PoolEntry, type Suggestion } from '../engine';
 import { IconBan, IconClose, IconPlus, IconSearch, LaneIcon } from '../components/Icons';
+import { FavBox } from '../components/Fav';
 import { PickName, PickWhy } from '../components/PickCard';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
@@ -518,9 +519,9 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                     <button
                       className="dk-tile__main" disabled={!!at} onClick={() => place(c.id)} draggable={!at}
                       onDragStart={(e) => { e.dataTransfer.setData(DRAG, c.id); e.dataTransfer.effectAllowed = 'copy'; }}
-                      aria-label={at ? `${c.name} (já está no draft)` : `${c.name}: colocar em ${targetLabel}`}
+                      aria-label={`${c.name}${favorites.includes(c.id) ? ', seu favorito' : ''}${at ? ' (já está no draft)' : `: colocar em ${targetLabel}`}`}
                     >
-                      <img src={champIcon(meta, c)} alt="" loading="lazy" draggable={false} />
+                      <FavBox fav={favorites.includes(c.id)}><img src={champIcon(meta, c)} alt="" loading="lazy" draggable={false} /></FavBox>
                       <span>{c.name}</span>
                     </button>
                     <button className="dk-tile__info" onClick={() => s.setOpen({ id: c.id })} aria-label={`Ficha de ${c.name}`} title="Abrir a ficha"><Icon name="info" size={14} weight={2.2} /></button>

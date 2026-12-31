@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
 import { linksFor, strongAgainst } from '../engine';
 import { Delta } from '../components/Delta';
+import { FavBox, FavNote } from '../components/Fav';
 import { IconClose, LaneIcon } from '../components/Icons';
-import type { Champion, Lane, Link, Meta, Rank } from '../types';
+import { isFav } from '../pool/favorites';
+import type { Champion, Lane, Link, Meta, Pool, Rank } from '../types';
 import { series, type Day } from './history';
 import { Spark, TierBadge, WinBar } from './parts';
 
@@ -12,6 +14,8 @@ interface Props {
   rank: Rank;
   champ: Champion;
   lane?: Lane;
+  /** Favoritos do usuário: a ficha avisa quando o campeão (ou alguém dos confrontos) é um deles. */
+  pool: Pool;
   days: Day[];
   onClose: () => void;
   onOpen: (id: string) => void;
@@ -21,7 +25,7 @@ const CLASS: Record<string, string> = { Fighter: 'Lutador', Tank: 'Tanque', Mage
 const day = (iso: string) => fmtDate(iso).replace(/\.$/, '');
 
 /** A ficha do campeão no desktop: a ilustração de um lado, e do outro tudo o que no celular exige rolar. */
-export function Dossier({ meta, rank, champ, lane: wanted, days, onClose, onOpen }: Props) {
+export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onClose, onOpen }: Props) {
   const lanes = useMemo(() => [...new Set<Lane>([...champ.builds.map((b) => b.lane), ...(Object.keys(champ.stats) as Lane[])])], [champ]);
   const [lane, setLane] = useState<Lane>(wanted && lanes.includes(wanted) ? wanted : lanes[0]);
   const body = useRef<HTMLDivElement>(null);
@@ -66,7 +70,7 @@ export function Dossier({ meta, rank, champ, lane: wanted, days, onClose, onOpen
         const c = meta.champions[id];
         return c ? (
           <button key={`${id}:${theirs ?? ''}`} onClick={() => onOpen(id)}>
-            <img src={champIcon(meta, c)} alt="" loading="lazy" />
+            <FavBox fav={isFav(pool, id, theirs)}><img src={champIcon(meta, c)} alt="" loading="lazy" /></FavBox>
             <span>{c.name}</span>
             {where && theirs && theirs !== lane && <small>{laneLabel(theirs)}</small>}
           </button>
@@ -84,6 +88,7 @@ export function Dossier({ meta, rank, champ, lane: wanted, days, onClose, onOpen
             <p className="eyebrow">{champ.tags.map((t) => CLASS[t] ?? t).join(' · ')}</p>
             <h1>{champ.name}</h1>
             {champ.title && <p>{champ.title}</p>}
+            <FavNote pool={pool} id={champ.id} />
             {lanes.length > 1 && (
               <div className="seg">
                 {lanes.map((l) => (

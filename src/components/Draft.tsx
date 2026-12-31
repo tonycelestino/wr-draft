@@ -237,7 +237,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
         </div>
       )}
 
-      {target && <Picker meta={meta} rank={rank} title={target.side === 'bans' ? 'Banir campeão' : target.side === 'allies' ? 'Pick aliado' : 'Pick inimigo'} taken={taken} onPick={place} onClose={() => setTarget(null)} />}
+      {target && <Picker meta={meta} rank={rank} title={target.side === 'bans' ? 'Banir campeão' : target.side === 'allies' ? 'Pick aliado' : 'Pick inimigo'} taken={taken} favorites={favorites} onPick={place} onClose={() => setTarget(null)} />}
     </>
   );
 }

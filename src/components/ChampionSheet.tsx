@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { labelPt, stylePt } from '../answers';
 import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
 import { linksFor, strongAgainst } from '../engine';
-import type { Champion, Lane, Link, Meta, Rank } from '../types';
+import { isFav } from '../pool/favorites';
+import type { Champion, Lane, Link, Meta, Pool, Rank } from '../types';
 import { Delta } from './Delta';
+import { FavBox, FavNote } from './Fav';
 import { IconClose, LaneIcon } from './Icons';
 
 interface Props {
@@ -11,13 +13,15 @@ interface Props {
   rank: Rank;
   champ: Champion;
   lane?: Lane;
+  /** Favoritos do usuário: a ficha avisa quando o campeão (ou alguém dos confrontos) é um deles. */
+  pool: Pool;
   /** Troca o elo do app inteiro, sem sair da ficha. */
   onRank: (rank: Rank) => void;
   onClose: () => void;
   onOpen: (id: string) => void;
 }
 
-export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose, onOpen }: Props) {
+export function ChampionSheet({ meta, rank, champ, lane: wanted, pool, onRank, onClose, onOpen }: Props) {
   const lanes = useMemo(() => {
     const set = new Set<Lane>([...champ.builds.map((b) => b.lane), ...(Object.keys(champ.stats) as Lane[])]);
     return [...set];
@@ -61,7 +65,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
         const c = meta.champions[id];
         return c ? (
           <button key={id} onClick={() => onOpen(id)}>
-            <img src={champIcon(meta, c)} alt="" loading="lazy" />
+            <FavBox fav={isFav(pool, id, theirs)}><img src={champIcon(meta, c)} alt="" loading="lazy" /></FavBox>
             <span>{c.name}</span>
             {where && theirs && theirs !== lane && <small>{laneLabel(theirs)}</small>}
           </button>
@@ -78,6 +82,7 @@ export function ChampionSheet({ meta, rank, champ, lane: wanted, onRank, onClose
         <div className="hero__text">
           <h1>{champ.name}</h1>
           {champ.title && <p>{champ.title}</p>}
+          <FavNote pool={pool} id={champ.id} />
         </div>
       </div>
 

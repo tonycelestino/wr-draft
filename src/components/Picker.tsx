@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { champIcon, LANES } from '../data';
 import type { Lane, Meta, Rank } from '../types';
+import { FavBox } from './Fav';
 import { IconClose, IconSearch, LaneIcon } from './Icons';
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -10,13 +11,15 @@ interface Props {
   rank: Rank;
   title: string;
   taken: string[];
+  /** Favoritos a marcar na grade, para achá-los de relance. */
+  favorites?: string[];
   /** Rota já filtrada ao abrir. */
   lane?: Lane;
   onPick: (id: string) => void;
   onClose: () => void;
 }
 
-export function Picker({ meta, title, taken, lane: startLane, onPick, onClose }: Props) {
+export function Picker({ meta, title, taken, favorites = NONE, lane: startLane, onPick, onClose }: Props) {
   const [q, setQ] = useState('');
   const [lane, setLane] = useState<Lane | null>(startLane ?? null);
 
@@ -56,7 +59,7 @@ export function Picker({ meta, title, taken, lane: startLane, onPick, onClose }:
       <div className="grid">
         {list.map((c) => (
           <button key={c.id} disabled={taken.includes(c.id)} onClick={() => onPick(c.id)}>
-            <img src={champIcon(meta, c)} alt="" loading="lazy" />
+            <FavBox fav={favorites.includes(c.id)}><img src={champIcon(meta, c)} alt="" loading="lazy" /></FavBox>
             <span>{c.name}</span>
           </button>
         ))}
@@ -65,3 +68,5 @@ export function Picker({ meta, title, taken, lane: startLane, onPick, onClose }:
     </div>
   );
 }
+
+const NONE: string[] = [];
