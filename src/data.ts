@@ -5,10 +5,10 @@ const DATA_BASE: string = import.meta.env.VITE_DATA_BASE ?? './data/';
 const CACHE_KEY = 'wr-draft:meta';
 
 export const LANES: { id: Lane; label: string }[] = [
-  { id: 'top', label: 'Solo' },
+  { id: 'top', label: 'Barão' },
   { id: 'jungle', label: 'Selva' },
   { id: 'mid', label: 'Meio' },
-  { id: 'adc', label: 'Atirador' },
+  { id: 'adc', label: 'Dragão' },
   { id: 'support', label: 'Suporte' },
 ];
 export const RANKS: { id: Rank; label: string }[] = [

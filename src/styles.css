@@ -432,3 +432,110 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .splash img { width: 72px; height: 72px; animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.45; transform: scale(0.94); } }
 @media (prefers-reduced-motion: reduce) { .splash img { animation: none; } }
+
+/* ---------- Avisos e ações pequenas ---------- */
+.notice { margin: 12px 0; padding: 12px 14px; border-left: 2px solid var(--bad); background: rgba(255, 106, 77, 0.08); font-size: 13px; line-height: 1.45; color: var(--soft); }
+.link {
+  min-height: 44px; padding: 0 2px;
+  color: var(--gold); font-size: 14px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.link--center { display: block; margin: 4px auto 0; }
+.block__head .link, .notice .link, .note .link { min-height: 0; margin: -12px 0; padding: 12px 2px; }
+.block__links { display: flex; gap: 16px; }
+.paint:disabled { opacity: 0.45; cursor: default; }
+.chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong);
+  font: 600 13px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); white-space: nowrap;
+}
+.chip--ban { border-radius: 999px; color: var(--bad); border-color: rgba(255, 106, 77, 0.55); }
+.chip--go { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.lanetag { display: flex; align-items: center; gap: 8px; }
+.lanes--fit { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+
+/* ---------- Início: suas rotas ---------- */
+.mylanes { display: grid; gap: 6px; margin-bottom: 6px; }
+.mylanes button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 60px; padding: 8px 12px 8px 14px;
+  border: 1px solid var(--line); background: var(--panel);
+  color: var(--muted); font: 600 16px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.mylanes button.on { color: var(--gold-hi); border-color: var(--gold); background: #2a2530; }
+.mylanes__faces { display: flex; gap: 4px; }
+.mylanes__faces img { width: 36px; height: 36px; clip-path: var(--cut-s); }
+.mylanes button:not(.on) .mylanes__faces { opacity: 0.6; }
+
+/* ---------- Draft: seu pool ---------- */
+/* a folga de cima dá lugar ao rabisco do melhor pick */
+.favs { list-style: none; padding: 10px 0 0; display: grid; gap: 8px; }
+.fav { position: relative; border: 1px solid var(--line); background: var(--panel); }
+.fav--best { border-color: var(--gold); background: var(--panel-2); }
+.fav--mine { border-color: var(--ally); background: var(--panel-2); }
+.fav--out, .fav--dim { opacity: 0.6; }
+.fav--out .fav__main img { filter: grayscale(1) brightness(0.65); }
+.fav__main { width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px 8px 10px; }
+.fav__main img { width: 52px; height: 52px; clip-path: var(--cut); }
+.fav__acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 14px 10px 74px; }
+.fav__acts:empty { display: none; }
+.fav__tag { font: 700 13px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; color: var(--ally); }
+.favs + .fav, .notice + .fav { margin-top: 8px; }
+
+.bansug { list-style: none; padding: 0; display: grid; gap: 6px; margin-bottom: 12px; }
+.bansug button { width: 100%; min-height: 60px; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--panel); }
+.bansug .ban--hint { width: 40px; height: 40px; }
+.bansug .chip { min-height: 36px; }
+.bansug__text { min-width: 0; display: grid; gap: 4px; }
+.bansug__text strong { font-weight: 650; font-size: 15px; line-height: 1.2; }
+.bansug__text span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bans__hint { font-size: 12px; margin-left: 4px; }
+
+.slot--me { border: 1px solid var(--gold); color: var(--gold-hi); background: rgba(201, 164, 92, 0.08); overflow: hidden; }
+.slots--allies .slot--me { border-color: var(--gold); color: var(--gold-hi); }
+.slot--me .slot__name { color: var(--gold-hi); letter-spacing: 0.08em; text-transform: uppercase; }
+.slot:disabled { opacity: 0.3; cursor: default; }
+
+.pickrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.pickrow__go { min-width: 44px; padding: 0 12px; border: 1px solid var(--line); background: var(--panel); font: 600 12px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); }
+.pickrow__go[aria-pressed='true'] { background: var(--ally); border-color: var(--ally); color: var(--bg); }
+
+/* a ação final fica presa acima das abas */
+.cta { position: sticky; bottom: calc(62px + var(--safe-b)); z-index: 4; margin: 0 -16px; padding: 12px 16px 10px; background: linear-gradient(transparent, var(--bg) 38%); }
+.cta .paint { margin-top: 0; }
+
+/* ---------- Cadastro do pool ---------- */
+/* a pincelada do topo some na fuligem antes de acabar */
+.setup { background: linear-gradient(rgba(11, 10, 20, 0) 160px, var(--bg) 440px), url('./assets/brush.svg') center top / 100% auto no-repeat, var(--bg); }
+.setup__gap { width: 44px; }
+.setup__body { display: grid; gap: 22px; padding: 12px 16px calc(28px + var(--safe-b)); }
+.setup h1 { font: 700 clamp(34px, 10.3vw, 48px)/0.96 var(--display); letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 10px; }
+.setup__lanes { display: grid; gap: 6px; }
+.setup__lanes button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) 24px; align-items: center; gap: 14px;
+  min-height: 60px; padding: 0 16px; border: 1px solid var(--line); background: var(--panel);
+  color: var(--muted); font: 600 16px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.setup__lanes button.on { color: var(--gold-hi); border-color: var(--gold); background: #2a2530; }
+.setup__lanes i { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--line-strong); color: transparent; }
+.setup__lanes button.on i { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.setup__lane h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.slots--pool { grid-template-columns: repeat(3, minmax(0, 96px)); }
+.slots--pool .slot { border-color: var(--line-strong); color: var(--gold); }
+.slots--pool .slot--full { border-color: var(--gold); }
+.setup__foot { display: grid; gap: 4px; }
+
+/* ---------- Estratégia ---------- */
+.hero__text .eyebrow { font-size: 12px; color: var(--gold-hi); }
+.plan__body { gap: 22px; }
+.plan__vs { display: flex; align-items: center; gap: 6px; }
+.plan__vs span { margin-right: 4px; font: 600 12px/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--enemy); }
+.plan__vs img { width: 32px; height: 32px; clip-path: var(--cut-s); }
+.plan__sec p, .plan__sec li { font-size: 17px; line-height: 1.45; color: var(--text); text-wrap: pretty; }
+.plan__sec ul { padding-left: 20px; display: grid; gap: 8px; }
+.plan__sec li::marker { color: var(--gold); }
+.plan__wait { color: var(--muted); animation: pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .plan__wait { animation: none; } }
+.plan__foot { font-size: 12px; }

@@ -25,7 +25,7 @@ export function buildDemo(meta: Meta): Demo | null {
   const rank: Rank = 'diamond';
   const ids: string[] = [];
   const frames: Suggestion[][] = [];
-  const run = () => recommend(meta, rank, { lane, allies: [null, null, null, null], enemies: [...ids, ...Array(5 - ids.length).fill(null)], bans: [] });
+  const run = () => recommend(meta, rank, { lane, allies: [null, null, null, null], enemies: [...ids, ...Array(5 - ids.length).fill(null)], bans: [], pick: null });
 
   for (let k = 0; k <= 5; k++) {
     const list = run();

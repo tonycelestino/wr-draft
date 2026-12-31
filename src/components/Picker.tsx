@@ -10,13 +10,15 @@ interface Props {
   rank: Rank;
   title: string;
   taken: string[];
+  /** Rota já filtrada ao abrir. */
+  lane?: Lane;
   onPick: (id: string) => void;
   onClose: () => void;
 }
 
-export function Picker({ meta, title, taken, onPick, onClose }: Props) {
+export function Picker({ meta, title, taken, lane: startLane, onPick, onClose }: Props) {
   const [q, setQ] = useState('');
-  const [lane, setLane] = useState<Lane | null>(null);
+  const [lane, setLane] = useState<Lane | null>(startLane ?? null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -28,7 +30,8 @@ export function Picker({ meta, title, taken, onPick, onClose }: Props) {
   const needle = fold(q);
   const starts = (c: (typeof all)[number]) => fold(c.name).startsWith(needle) || fold(c.id).startsWith(needle);
   const list = all
-    .filter((c) => (!lane || c.lanes.includes(lane) || !!c.stats[lane]) && (!needle || fold(c.name).includes(needle) || fold(c.id).includes(needle)))
+    // quem digita um nome quer achar o campeão, esteja ele na rota filtrada ou não
+    .filter((c) => (needle ? fold(c.name).includes(needle) || fold(c.id).includes(needle) : !lane || c.lanes.includes(lane) || !!c.stats[lane]))
     // quem começa com o texto digitado vem antes de quem só o contém
     .sort((a, b) => (needle ? Number(starts(b)) - Number(starts(a)) : 0));
 

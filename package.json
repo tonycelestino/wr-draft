@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "sync": "node scripts/sync.mjs"
+    "sync": "node scripts/sync.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/antonio": "^6.0.1",
@@ -26,6 +27,7 @@
     "cheerio": "^1.2.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

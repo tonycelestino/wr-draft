@@ -1,0 +1,153 @@
+import { strongAgainst } from './engine';
+import type { DraftState, Meta, Rank } from './types';
+
+export interface Section {
+  title: string;
+  /** Parágrafos; os que começam com "- " viram itens de lista. */
+  lines: string[];
+}
+
+/** Por que a estratégia por IA não veio; decide o aviso mostrado junto do resumo pelos dados. */
+export type Failure = 'offline' | 'not_configured' | 'limit' | 'auth' | 'error';
+
+const picked = (list: (string | null)[]) => list.filter((x): x is string => !!x);
+const KEY = 'wr-draft:strategies';
+const KEEP = 12;
+
+export function draftKey(meta: Meta, rank: Rank, draft: DraftState): string {
+  return [meta.patch ?? '?', rank, draft.lane, draft.pick, picked(draft.allies).sort().join(','), picked(draft.enemies).sort().join(',')].join('|');
+}
+
+export function cached(key: string): string | null {
+  try {
+    const all = JSON.parse(localStorage.getItem(KEY) ?? '[]') as [string, string][];
+    return all.find(([k]) => k === key)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+function remember(key: string, text: string) {
+  try {
+    const all = (JSON.parse(localStorage.getItem(KEY) ?? '[]') as [string, string][]).filter(([k]) => k !== key);
+    localStorage.setItem(KEY, JSON.stringify([[key, text], ...all].slice(0, KEEP)));
+  } catch {
+    /* sem persistência */
+  }
+}
+
+/** "## Título" abre uma seção; o resto são linhas dela. Funciona com o texto ainda chegando. */
+export function parse(text: string): Section[] {
+  const out: Section[] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/\*\*/g, '').trim();
+    if (!line) continue;
+    const head = /^#{1,3}\s+(.*)$/.exec(line);
+    if (head) out.push({ title: head[1], lines: [] });
+    else if (out.length) out[out.length - 1].lines.push(line);
+  }
+  return out;
+}
+
+export class StrategyError extends Error {
+  constructor(public reason: Failure) {
+    super(reason);
+  }
+}
+
+/**
+ * Pede a estratégia ao servidor e entrega o texto conforme chega.
+ * O mesmo draft volta do aparelho sem nova chamada; o servidor também guarda o que já gerou.
+ */
+export async function generate(meta: Meta, rank: Rank, draft: DraftState, onText: (text: string) => void, signal: AbortSignal): Promise<string> {
+  const key = draftKey(meta, rank, draft);
+  const local = cached(key);
+  if (local) {
+    onText(local);
+    return local;
+  }
+  if (!navigator.onLine) throw new StrategyError('offline');
+
+  const { supabase, functionsUrl, publishableKey } = await import('./auth/supabase').catch(() => {
+    throw new StrategyError('offline');
+  });
+  if (!supabase || !functionsUrl || !publishableKey) throw new StrategyError('not_configured');
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new StrategyError('auth');
+
+  let res: Response;
+  try {
+    res = await fetch(`${functionsUrl}/strategy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: publishableKey },
+      body: JSON.stringify({ lane: draft.lane, rank, pick: draft.pick, allies: picked(draft.allies), enemies: picked(draft.enemies) }),
+      signal,
+    });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    throw new StrategyError('offline');
+  }
+  if (!res.ok || !res.body) {
+    const code = await res.json().then((j) => j?.error as string, () => '');
+    throw new StrategyError(code === 'not_configured' ? 'not_configured' : res.status === 429 ? 'limit' : res.status === 401 ? 'auth' : 'error');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    onText(text);
+  }
+  text += decoder.decode();
+  if (!parse(text).length) throw new StrategyError('error');
+  remember(key, text);
+  return text;
+}
+
+/** O que os dados do app já dizem sobre este draft, sem IA: serve offline e quando a IA não responde. */
+export function summary(meta: Meta, draft: DraftState): Section[] {
+  const me = draft.pick ? meta.champions[draft.pick] : null;
+  if (!me) return [];
+  const allies = picked(draft.allies).map((id) => meta.champions[id]).filter(Boolean);
+  const enemies = picked(draft.enemies).map((id) => meta.champions[id]).filter(Boolean);
+  const out: Section[] = [];
+
+  const threats = enemies.filter((e) => me.counters.includes(e.id));
+  const prey = enemies.filter((e) => e.counters.includes(me.id));
+  const matchups = [
+    ...threats.map((e) => `- ${e.name} countera ${me.name}: evite a troca longa e peça ajuda da selva.`),
+    ...prey.map((e) => `- Você leva vantagem sobre ${e.name}: pressione enquanto a rota for sua.`),
+  ];
+  if (matchups.length) out.push({ title: 'Confrontos', lines: matchups });
+  else if (enemies.length) out.push({ title: 'Confrontos', lines: ['Nenhum counter registrado entre você e os inimigos escolhidos.'] });
+
+  const team: string[] = [];
+  const friends = allies.filter((a) => a.synergies.includes(me.id) || me.synergies.includes(a.id));
+  if (friends.length) team.push(`- Sinergia com ${friends.map((a) => a.name).join(' e ')}: procure jogar perto.`);
+  const squad = [me, ...allies];
+  if (squad.length >= 3) {
+    if (!squad.some((c) => c.dmg === 'ap' || c.dmg === 'mix')) team.push('- Time todo de dano físico: o inimigo vai empilhar armadura.');
+    if (!squad.some((c) => c.dmg === 'ad' || c.dmg === 'mix')) team.push('- Time todo de dano mágico: o inimigo vai empilhar resistência mágica.');
+    if (!squad.some((c) => c.tags.includes('Tank'))) team.push('- Sem linha de frente: evite lutas longas de frente.');
+  }
+  if (team.length) out.push({ title: 'Seu time', lines: team });
+
+  const build = me.builds.find((b) => b.lane === draft.lane) ?? me.builds[0];
+  if (build) {
+    const name = (slugs: string[], table: Meta['items']) => slugs.map((s) => table[s]?.name ?? s).join(', ');
+    const lines = [`- Itens principais: ${name(build.core, meta.items)}.`];
+    if (build.spells.length) lines.push(`- Feitiços: ${name(build.spells, meta.spells)}.`);
+    const keystone = build.runes.find((r) => meta.runes[r]?.keystone) ?? build.runes[0];
+    if (keystone) lines.push(`- Runa principal: ${meta.runes[keystone]?.name ?? keystone}.`);
+    out.push({ title: 'Build', lines });
+  }
+
+  const beats = strongAgainst(meta, me.id).filter((c) => !enemies.includes(c)).slice(0, 4);
+  if (!enemies.length && me.counters.length) {
+    out.unshift({ title: 'Fique de olho', lines: [`- ${me.name} sofre contra ${me.counters.map((id) => meta.champions[id]?.name ?? id).join(', ')}.`, ...(beats.length ? [`- Leva vantagem sobre ${beats.map((c) => c.name).join(', ')}.`] : [])] });
+  }
+  return out;
+}

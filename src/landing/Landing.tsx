@@ -27,7 +27,7 @@ const ROW_SHORT = 50;
 
 /** Os três passos do ato "Como funciona": cada um ocupa um trecho da rolagem. */
 const HOW = [
-  { cue: '0.04 0.37', title: 'Diga sua rota.', text: 'Solo, Selva, Meio, Atirador ou Suporte. O ranking muda de uma para a outra.' },
+  { cue: '0.04 0.37', title: 'Diga sua rota.', text: 'Barão, Selva, Meio, Dragão ou Suporte. O ranking muda de uma para a outra.' },
   { cue: '0.39 0.69', title: 'Marque os picks.', text: 'Aliados, inimigos e bans, na ordem em que aparecem na sua tela.' },
   { cue: '0.71 1', title: 'Receba a resposta.', text: 'O melhor campeão para aquele draft, com o motivo escrito ao lado.' },
 ];
