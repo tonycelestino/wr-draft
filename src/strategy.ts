@@ -1,4 +1,4 @@
-import { strongAgainst } from './engine';
+import { linksFor, strongAgainst } from './engine';
 import type { DraftState, Meta, Rank } from './types';
 
 export interface Section {
@@ -115,8 +115,11 @@ export function summary(meta: Meta, draft: DraftState): Section[] {
   const enemies = picked(draft.enemies).map((id) => meta.champions[id]).filter(Boolean);
   const out: Section[] = [];
 
-  const threats = enemies.filter((e) => me.counters.includes(e.id));
-  const prey = enemies.filter((e) => e.counters.includes(me.id));
+  // Só o que vale para a rota em que você está jogando
+  const weak = [...new Set(linksFor(me, draft.lane, 'counters').links.map((l) => l.id))];
+  const strong = strongAgainst(meta, me.id, draft.lane);
+  const threats = enemies.filter((e) => weak.includes(e.id));
+  const prey = enemies.filter((e) => strong.includes(e));
   const matchups = [
     ...threats.map((e) => `- ${e.name} countera ${me.name}: evite a troca longa e peça ajuda da selva.`),
     ...prey.map((e) => `- Você leva vantagem sobre ${e.name}: pressione enquanto a rota for sua.`),
@@ -145,9 +148,9 @@ export function summary(meta: Meta, draft: DraftState): Section[] {
     out.push({ title: 'Build', lines });
   }
 
-  const beats = strongAgainst(meta, me.id).filter((c) => !enemies.includes(c)).slice(0, 4);
-  if (!enemies.length && me.counters.length) {
-    out.unshift({ title: 'Fique de olho', lines: [`- ${me.name} sofre contra ${me.counters.map((id) => meta.champions[id]?.name ?? id).join(', ')}.`, ...(beats.length ? [`- Leva vantagem sobre ${beats.map((c) => c.name).join(', ')}.`] : [])] });
+  const beats = strong.filter((c) => !enemies.includes(c)).slice(0, 4);
+  if (!enemies.length && weak.length) {
+    out.unshift({ title: 'Fique de olho', lines: [`- ${me.name} sofre contra ${weak.map((id) => meta.champions[id]?.name ?? id).join(', ')}.`, ...(beats.length ? [`- Leva vantagem sobre ${beats.map((c) => c.name).join(', ')}.`] : [])] });
   }
   return out;
 }

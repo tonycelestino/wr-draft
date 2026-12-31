@@ -12,6 +12,12 @@ export interface Stat {
   d?: [number, number, number];
 }
 
+/** Um counter ou uma sinergia registrada em um guia: quem é e em que rota joga. */
+export interface Link {
+  id: string;
+  lane: Lane | null;
+}
+
 export interface Build {
   lane: Lane;
   tier: string | null;
@@ -26,6 +32,10 @@ export interface Build {
   abilities: string[];
   skillOrder: number[];
   skillPriority: number[];
+  /** Quem countera este campeão quando ele joga nesta rota. Ausente em dados antigos. */
+  counters?: Link[];
+  /** Quem combina com este campeão quando ele joga nesta rota. Ausente em dados antigos. */
+  synergies?: Link[];
 }
 
 export interface Champion {
@@ -40,7 +50,9 @@ export interface Champion {
   source?: string;
   stats: Partial<Record<Lane, Partial<Record<Rank, Stat>>>>;
   builds: Build[];
+  /** Todos os counters do campeão, de todas as rotas juntas. Para a leitura por rota use `Build.counters`. */
   counters: string[];
+  /** Todas as sinergias, de todas as rotas juntas. Para a leitura por rota use `Build.synergies`. */
   synergies: string[];
 }
 

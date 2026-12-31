@@ -79,6 +79,20 @@ export function parseGuide(html) {
       .map((img) => abilities.indexOf($(img).attr('alt')) + 1)
       .filter((n) => n > 0);
 
+    // Counters e sinergias vêm por guia (rota), cada um com a rota em que o outro campeão joga.
+    // Em páginas de guia único o bloco não tem data-guide-id.
+    let duel = $(`.skills-counters-block[data-guide-id="${g.gid}"]`).first();
+    if (!duel.length) duel = guides.length === 1 ? $('body') : $();
+    const links = (kind) =>
+      duel
+        .find(`.counters-mod.${kind} .ico-holder`)
+        .toArray()
+        .map((h) => ({
+          slug: /\/guide\/([a-z0-9-]+)/.exec($(h).find('a.champion').attr('href') ?? '')?.[1],
+          lane: laneFromSrc($(h).find('img.lane').attr('src')),
+        }))
+        .filter((l) => l.slug);
+
     const build = {
       lane: g.lane,
       tier: g.tier,
@@ -97,6 +111,8 @@ export function parseGuide(html) {
       abilities,
       skillOrder: order.every((n) => n > 0) ? order : [],
       skillPriority: priority,
+      counters: links('counters'),
+      synergies: links('synergies'),
     };
     if (build.core.length && build.runes.length) builds.push(build);
   }
