@@ -22,6 +22,9 @@ export interface Session {
   first: boolean;
   /** Há um draft em andamento. */
   ongoing: boolean;
+  /** O perfil aberto, ou a escolha do avatar em cima dele. */
+  profile: 'view' | 'avatar' | null;
+  setProfile: (profile: 'view' | 'avatar' | null) => void;
   /** A edição dos favoritos está aberta; uma rota quando foi pedida a partir dela. */
   editing: Lane | boolean;
   setEditing: (on: Lane | boolean) => void;

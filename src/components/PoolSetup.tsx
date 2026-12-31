@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { champIcon, laneLabel, LANES } from '../data';
+import { champIcon, laneLabel, LANES, RANKS } from '../data';
 import { MAX_POOL, type Lane, type Meta, type Pool, type Rank } from '../types';
 import { IconBack, IconCheck, IconClose, IconPlus, LaneIcon } from './Icons';
 import { Picker } from './Picker';
@@ -7,6 +7,9 @@ import { Picker } from './Picker';
 interface Props {
   meta: Meta;
   rank: Rank;
+  onRank: (rank: Rank) => void;
+  /** Cadastro: a rota principal escolhida. */
+  onMain: (lane: Lane) => void;
   initial: Pool;
   /** Primeira vez: não dá para fechar sem salvar. */
   first: boolean;
@@ -23,11 +26,12 @@ const ALL = LANES.map((l) => l.id);
  * Favoritos por rota. Na primeira vez é um cadastro em dois passos (as rotas que a pessoa joga, depois
  * os campeões de cada uma); depois disso é uma tela só, com as cinco rotas abertas para pôr e tirar campeões.
  */
-export function PoolSetup({ meta, rank, initial, first, name, focus, onSave, onClose }: Props) {
+export function PoolSetup({ meta, rank, onRank, onMain, initial, first, name, focus, onSave, onClose }: Props) {
   // Salvar o primeiro pool muda `first` com a tela ainda aberta: o modo é o de quando ela abriu
   const [guided] = useState(first);
   const [step, setStep] = useState<'lanes' | 'champs'>('lanes');
   const [lanes, setLanes] = useState<Lane[]>([]);
+  const [picked, setPicked] = useState<Lane | null>(null);
   const [pool, setPool] = useState<Pool>(initial);
   const [target, setTarget] = useState<Lane | null>(!first && focus && !initial[focus]?.length ? focus : null);
   const [leaving, setLeaving] = useState(false);
@@ -42,6 +46,8 @@ export function PoolSetup({ meta, rank, initial, first, name, focus, onSave, onC
   const toggle = (lane: Lane) => setLanes(ALL.filter((l) => (l === lane) !== lanes.includes(l)));
   const of = (lane: Lane, from = pool) => (from[lane] ?? []).filter((id) => meta.champions[id]);
   const shown = guided ? lanes : ALL;
+  // Sem escolha, a principal é a primeira das rotas marcadas
+  const main = picked && lanes.includes(picked) ? picked : lanes[0];
   const missing = guided ? lanes.filter((l) => !of(l).length) : [];
   const thin = lanes.some((l) => of(l).length === 1);
   const empty = !ALL.some((l) => of(l).length);
@@ -49,6 +55,7 @@ export function PoolSetup({ meta, rank, initial, first, name, focus, onSave, onC
 
   const save = async () => {
     setBusy(true);
+    if (guided && main) onMain(main);
     await onSave(Object.fromEntries(shown.map((l) => [l, of(l)])));
     setBusy(false);
     onClose();
@@ -84,22 +91,37 @@ export function PoolSetup({ meta, rank, initial, first, name, focus, onSave, onC
         <div className="setup__body">
           <header>
             <h1>Quais rotas você joga?</h1>
-            <p className="muted">{name ? `Bem-vindo, ${name}. ` : ''}Marque todas as que você costuma pegar. Dá para mudar depois.</p>
+            <p className="muted">{name ? `Bem-vindo, ${name}. ` : ''}Marque todas e diga qual é a principal. Dá para mudar depois no perfil.</p>
           </header>
           <div className="setup__lanes">
             {LANES.map((l) => {
               const on = lanes.includes(l.id);
               return (
-                <button key={l.id} className={on ? 'on' : ''} role="checkbox" aria-checked={on} onClick={() => toggle(l.id)}>
-                  <LaneIcon lane={l.id} size={26} />
-                  <span>{l.label}</span>
-                  <i>{on && <IconCheck />}</i>
-                </button>
+                <div key={l.id} className={`setup__pick ${on ? 'on' : ''}`}>
+                  <button className="setup__check" role="checkbox" aria-checked={on} onClick={() => toggle(l.id)}>
+                    <LaneIcon lane={l.id} size={26} />
+                    <span>{l.label}</span>
+                    <i>{on && <IconCheck />}</i>
+                  </button>
+                  {on && (
+                    <button className={`setup__main ${main === l.id ? 'on' : ''}`} aria-pressed={main === l.id} aria-label={`${l.label} como rota principal`} onClick={() => setPicked(l.id)}>
+                      {main === l.id ? 'Principal' : 'Tornar principal'}
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
+          <div>
+            <h2 className="setup__ask">Estatísticas de qual elo?</h2>
+            <div className="setup__elos" role="radiogroup" aria-label="Elo das estatísticas">
+              {RANKS.map((r) => (
+                <button key={r.id} role="radio" aria-checked={rank === r.id} className={rank === r.id ? 'on' : ''} onClick={() => onRank(r.id)}>{r.label}</button>
+              ))}
+            </div>
+          </div>
           <div className="setup__foot">
-            <button className="paint" disabled={!lanes.length} onClick={() => setStep('champs')}>Continuar</button>
+            <button className="paint" disabled={!lanes.length} onClick={() => setStep('champs')}>Escolher campeões</button>
           </div>
         </div>
       ) : (
