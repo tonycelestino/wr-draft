@@ -1,0 +1,31 @@
+import type { Account } from './auth/AuthProvider';
+import type { PoolStore } from './pool/usePool';
+import type { DraftState, Lane, Meta, Rank } from './types';
+
+export type Tab = 'home' | 'draft' | 'meta';
+
+/** Tudo o que o app sabe depois do login. O celular e o desktop desenham a mesma sessão, cada um do seu jeito. */
+export interface Session {
+  meta: Meta;
+  /** Não deu para buscar o meta agora: a tela mostra a última cópia guardada. */
+  stale: boolean;
+  rank: Rank;
+  setRank: (rank: Rank) => void;
+  draft: DraftState;
+  setDraft: (draft: DraftState) => void;
+  tab: Tab;
+  go: (tab: Tab) => void;
+  account: Account | null;
+  signOut: () => Promise<void>;
+  store: PoolStore;
+  /** Acabou de criar a conta: monta o pool antes de qualquer coisa. */
+  first: boolean;
+  /** Há um draft em andamento. */
+  ongoing: boolean;
+  editing: boolean;
+  setEditing: (on: boolean) => void;
+  strategy: boolean;
+  setStrategy: (on: boolean) => void;
+  open: { id: string; lane?: Lane } | null;
+  setOpen: (open: { id: string; lane?: Lane } | null) => void;
+}

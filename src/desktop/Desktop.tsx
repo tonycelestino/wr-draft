@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { fmtDate, RANKS } from '../data';
+import { PoolSetup } from '../components/PoolSetup';
+import { Strategy } from '../components/Strategy';
+import { Icon } from '../icons/Icon';
+import type { IconName } from '../icons/library';
+import type { Session, Tab } from '../session';
+import { Command } from './Command';
+import { Dossier } from './Dossier';
+import { DraftTable, type PulseKind } from './DraftTable';
+import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
+import { useHistory } from './history';
+import { balance } from './insight';
+import { Observatory } from './Observatory';
+import { Key } from './parts';
+import './desktop.css';
+
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'home', label: 'Comando', icon: 'inicio' },
+  { id: 'draft', label: 'Draft', icon: 'draft' },
+  { id: 'meta', label: 'Meta', icon: 'meta' },
+];
+const FX_KEY = 'wr-draft:fx';
+const FX_NEXT: Record<Fx, Fx> = { cinema: 'leve', leve: 'off', off: 'cinema' };
+/** De onde parte a onda de luz de cada acontecimento do draft, e em que cor. */
+const PULSE: Record<PulseKind, [[number, number, number], number]> = {
+  ally: [[0.3, 0.8, 0.96], 0.12],
+  enemy: [[0.96, 0.33, 0.62], 0.88],
+  ban: [[1, 0.42, 0.3], 0.5],
+  pick: [[0.95, 0.87, 0.64], 0.12],
+};
+
+function storedFx(): Fx {
+  try {
+    const v = localStorage.getItem(FX_KEY);
+    return v === 'leve' || v === 'off' ? v : 'cinema';
+  } catch {
+    return 'cinema';
+  }
+}
+const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+
+/** O WR Draft em tela grande: um painel de tela cheia, com a atmosfera em WebGL por trás. */
+export default function Desktop({ s }: { s: Session }) {
+  const { meta, rank, draft, tab, account } = s;
+  const [fx, setFx] = useState<Fx>(storedFx);
+  // A cena não roda nesta máquina: o painel segue com o fundo pintado, sem mudar a preferência guardada
+  const [failed, setFailed] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const atmo = useRef<AtmosphereHandle>(null);
+  const days = useHistory();
+  const overlay = !!s.open || s.editing || s.strategy || s.first;
+
+  const lean = useMemo(() => balance(meta, draft).lean, [meta, draft]);
+  // A linha entre azul e magenta acompanha a balança do draft; fora dele, fica no meio e a fumaça ganha ouro
+  const mood = useMemo(
+    () => (tab === 'draft' ? { split: 0.5 + lean * 0.22, clash: 1, warm: 0.15 } : tab === 'meta' ? { split: 0.5, clash: 0, warm: 0.3 } : { split: 0.5, clash: 0.25, warm: 0.75 }),
+    [tab, lean],
+  );
+  const pulse = useCallback((kind: PulseKind) => atmo.current?.pulse(PULSE[kind][0], PULSE[kind][1], 0.5), []);
+  const cycleFx = () => {
+    const next = failed ? 'cinema' : FX_NEXT[fx];
+    setFailed(false);
+    setFx(next);
+    try {
+      localStorage.setItem(FX_KEY, next);
+    } catch {
+      /* sem persistência */
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (overlay || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+      const hit = TABS[Number(e.key) - 1];
+      if (hit) s.go(hit.id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const shown: Fx = failed ? 'off' : fx;
+
+  return (
+    <div className={`desk desk--${tab} desk--fx-${shown}`}>
+      <Atmosphere ref={atmo} fx={shown} mood={mood} onFail={() => setFailed(true)} />
+      <div className="dk-grain" aria-hidden="true" />
+
+      <header className="dk-top">
+        <span className="wordmark"><img src="./icons/logo.svg" alt="" /><span><b>WR</b>Draft</span></span>
+
+        <nav className="dk-nav" aria-label="Salas">
+          {TABS.map((t, i) => (
+            <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => s.go(t.id)}>
+              <Icon name={t.icon} size={20} />
+              <span>{t.label}</span>
+              <Key>{i + 1}</Key>
+            </button>
+          ))}
+        </nav>
+
+        <div className="dk-tools">
+          <div className="dk-elo" role="radiogroup" aria-label="Elo">
+            {RANKS.map((r) => (
+              <button key={r.id} role="radio" aria-checked={rank === r.id} className={rank === r.id ? 'on' : ''} onClick={() => s.setRank(r.id)}>{r.label}</button>
+            ))}
+          </div>
+          <button className="dk-fx" onClick={cycleFx} title="Efeitos visuais: Cinema, Leve ou Desligados" aria-label={`Efeitos visuais: ${failed ? 'indisponíveis nesta máquina' : FX_LABEL[fx]}. Trocar`}>
+            <Icon name="runa" size={18} />
+            <span>{failed ? 'Sem 3D' : FX_LABEL[fx]}</span>
+          </button>
+          {account && (
+            <div className="account" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
+              <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
+                {account.name.slice(0, 1)}
+              </button>
+              {menu && (
+                <div className="account__menu">
+                  <div>
+                    <strong>{account.name}</strong>
+                    <span>{account.email}</span>
+                  </div>
+                  <button onClick={() => { setMenu(false); s.setEditing(true); }}>Meus favoritos</button>
+                  <button onClick={s.signOut}>Sair da conta</button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <main className="dk-main" key={tab}>
+        {tab === 'home' ? <Command s={s} /> : tab === 'draft' ? <DraftTable s={s} onPulse={pulse} /> : <Observatory s={s} days={days} />}
+      </main>
+
+      <footer className="dk-status">
+        <p>
+          <span className={`dk-status__dot ${s.stale ? 'off' : ''}`} />
+          Patch {meta.patch ?? '?'} · estatísticas de {fmtDate(meta.statsDate)} · sincronizado {fmtDate(meta.updatedAt)}
+          {s.stale && ' · offline, mostrando a última cópia'}
+          {account && (s.store.synced ? ' · favoritos sincronizados' : ' · favoritos guardados neste computador')}
+        </p>
+        <p>
+          Estatísticas oficiais da Riot/Tencent (servidor CN). Builds e matchups:{' '}
+          <a href="https://www.wildriftfire.com" target="_blank" rel="noreferrer">WildRiftFire</a>. Projeto de fã, sem vínculo com a Riot Games.
+        </p>
+      </footer>
+
+      {s.strategy && draft.pick && meta.champions[draft.pick] && (
+        <div className="dk-veil"><Strategy meta={meta} rank={rank} draft={draft} onClose={() => s.setStrategy(false)} /></div>
+      )}
+
+      {(s.first || s.editing) && (
+        <div className="dk-veil">
+          <PoolSetup meta={meta} rank={rank} initial={s.store.pool} first={s.first} name={account?.name} onSave={s.store.save} onClose={() => s.setEditing(false)} />
+        </div>
+      )}
+
+      {s.open && meta.champions[s.open.id] && (
+        <Dossier meta={meta} rank={rank} champ={meta.champions[s.open.id]} lane={s.open.lane} days={days} onClose={() => s.setOpen(null)} onOpen={(id) => s.setOpen({ id })} />
+      )}
+    </div>
+  );
+}

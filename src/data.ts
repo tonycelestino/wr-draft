@@ -1,7 +1,7 @@
 import type { Champion, Lane, Meta, Rank, Stat, Tier } from './types';
 
 // No Capacitor, aponte VITE_DATA_BASE para a URL pública (GitHub Pages) para receber dados novos sem republicar o app.
-const DATA_BASE: string = import.meta.env.VITE_DATA_BASE ?? './data/';
+export const DATA_BASE: string = import.meta.env.VITE_DATA_BASE ?? './data/';
 const CACHE_KEY = 'wr-draft:meta';
 
 export const LANES: { id: Lane; label: string }[] = [

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { cachedMeta, fetchMeta, fmtDate, RANKS } from './data';
 import type { DraftState, Meta, Rank } from './types';
 import { emptyDraft } from './engine';
@@ -11,6 +11,12 @@ import { ChampionSheet } from './components/ChampionSheet';
 import { Home } from './components/Home';
 import { IconDraft, IconHome, IconMeta } from './components/Icons';
 import { useAuth } from './auth/AuthProvider';
+import type { Session, Tab } from './session';
+
+// O painel de tela grande (e o WebGL dele) só é baixado por quem abre o app num computador.
+const Desktop = lazy(() => import('./desktop/Desktop'));
+/** A partir daqui a tela comporta o painel; abaixo disso, vale a versão de uma coluna. */
+const WIDE = '(min-width: 1180px) and (min-height: 600px)';
 
 const EMPTY: DraftState = emptyDraft('mid');
 const NONE: string[] = [];
@@ -34,12 +40,25 @@ function usePersisted<T>(key: string, initial: T) {
   return [value, setValue] as const;
 }
 
+function useWide() {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const mq = matchMedia(WIDE);
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  return wide;
+}
+
 export function App() {
   const [meta, setMeta] = useState<Meta | null>(cachedMeta);
   const [error, setError] = useState(false);
   const [prefs, setPrefs] = usePersisted<{ rank: Rank }>('wr-draft:prefs', { rank: 'diamond' });
   const [draft, setDraft] = usePersisted<DraftState>('wr-draft:draft', EMPTY);
-  const [tab, setTab] = useState<'home' | 'draft' | 'meta'>('home');
+  const [tab, setTab] = useState<Tab>('home');
+  const wide = useWide();
   const [menu, setMenu] = useState(false);
   const { account, signOut } = useAuth();
   const store = usePool(account?.id ?? null);
@@ -60,7 +79,7 @@ export function App() {
     );
   }
 
-  const go = (next: typeof tab) => {
+  const go = (next: Tab) => {
     setTab(next);
     window.scrollTo(0, 0);
   };
@@ -68,6 +87,18 @@ export function App() {
   // Quem acabou de criar a conta monta o pool antes de qualquer coisa
   const first = store.status === 'ready' && !lanes.length;
   const ongoing = [...draft.allies, ...draft.enemies, ...draft.bans, draft.pick].some(Boolean);
+
+  if (wide) {
+    const session: Session = {
+      meta, stale: error, rank: prefs.rank, setRank: (rank) => setPrefs({ rank }), draft, setDraft, tab, go, account, signOut, store, first, ongoing,
+      editing, setEditing, strategy, setStrategy, open, setOpen,
+    };
+    return (
+      <Suspense fallback={<div className="splash"><img src="./icons/logo.svg" alt="" /></div>}>
+        <Desktop s={session} />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="app">

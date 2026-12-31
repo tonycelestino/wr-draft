@@ -1,0 +1,206 @@
+import { useMemo, useState } from 'react';
+import { champIcon, fmtDate, fmtPct, laneLabel, LANES, RANKS, standings } from '../data';
+import { Delta } from '../components/Delta';
+import { LaneIcon } from '../components/Icons';
+import type { Session } from '../session';
+import type { Champion, Lane, Tier } from '../types';
+import { series, type Day } from './history';
+import { along, LANE_IDS, median, movers, pickAxis, winAxis } from './insight';
+import { Bar, Face, order, Panel, Spark, TierBadge, WinBar } from './parts';
+
+type Sort = 'power' | 'wr' | 'pr' | 'br' | 'pos' | 'delta';
+type Mode = 'lane' | 'board';
+const TIERS: Tier[] = ['S+', 'S', 'A', 'B', 'C'];
+const CLASS: Record<string, string> = { Fighter: 'Lutador', Tank: 'Tanque', Mage: 'Mago', Assassin: 'Assassino', Marksman: 'Atirador', Support: 'Suporte' };
+const root = Math.sqrt;
+
+/** Observatório do meta: a tabela completa de uma rota ao lado do mapa de vitória por escolha, ou todas as rotas de uma vez. */
+export function Observatory({ s, days }: { s: Session; days: Day[] }) {
+  const { meta, rank } = s;
+  const [lane, setLane] = useState<Lane>(s.draft.lane);
+  const [mode, setMode] = useState<Mode>('lane');
+  const [sort, setSort] = useState<Sort>('power');
+  const [hover, setHover] = useState<string | null>(null);
+  const since = meta.deltaFrom ? fmtDate(meta.deltaFrom).replace(/\.$/, '') : null;
+  const rankLabel = RANKS.find((r) => r.id === rank)!.label;
+
+  const rows = useMemo(() => {
+    const list = [...standings(meta, lane, rank)].map(([id, st]) => ({ champ: meta.champions[id], ...st })).filter((r) => r.champ);
+    const by: Record<Sort, (r: (typeof list)[number]) => number> = {
+      power: (r) => r.power,
+      wr: (r) => r.stat.wr,
+      pr: (r) => r.stat.pr,
+      br: (r) => r.stat.br,
+      // posição oficial: a menor é a melhor
+      pos: (r) => -(r.stat.pos ?? 999),
+      delta: (r) => r.stat.d?.[0] ?? -99,
+    };
+    return list.sort((a, b) => by[sort](b) - by[sort](a));
+  }, [meta, lane, rank, sort]);
+
+  const maxPick = Math.max(1, ...rows.map((r) => r.stat.pr));
+  const maxBan = Math.max(1, ...rows.map((r) => r.stat.br));
+  const trend = days.length >= 3;
+  const moved = useMemo(() => movers(meta, rank, 3, lane), [meta, rank, lane]);
+
+  // ---------- mapa: escolha (raiz) na horizontal, vitória na vertical, ban no tamanho ----------
+  const map = useMemo(() => {
+    const x = pickAxis(rows.map((r) => r.stat.pr));
+    const y = winAxis(rows.map((r) => r.stat.wr));
+    return { x, y, mx: median(rows.map((r) => r.stat.pr)), my: median(rows.map((r) => r.stat.wr)) };
+  }, [rows]);
+  const px = (v: number) => 4 + along(map.x, v, root) * 92;
+  const py = (v: number) => 96 - along(map.y, v) * 92;
+
+  const th = (key: Sort, label: string, title?: string) => (
+    <button className={sort === key ? 'on' : ''} onClick={() => setSort(sort === key ? 'power' : key)} title={title} aria-pressed={sort === key}>{label}</button>
+  );
+
+  const board = useMemo(
+    () => LANE_IDS.map((l) => {
+      const by = new Map<Tier, Champion[]>();
+      for (const [id, st] of [...standings(meta, l, rank)].sort((a, b) => b[1].power - a[1].power)) {
+        const c = meta.champions[id];
+        if (c) by.set(st.tier, [...(by.get(st.tier) ?? []), c]);
+      }
+      return { lane: l, by };
+    }),
+    [meta, rank],
+  );
+
+  return (
+    <div className="dk-view dk-meta">
+      <header className="dk-meta__bar" style={order(0)}>
+        <div className="dk-tabs" role="radiogroup" aria-label="Visão">
+          <button role="radio" aria-checked={mode === 'lane'} className={mode === 'lane' ? 'on' : ''} onClick={() => setMode('lane')}>Por rota</button>
+          <button role="radio" aria-checked={mode === 'board'} className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')}>Panorama</button>
+        </div>
+        {mode === 'lane' && (
+          <div className="dk-lanetabs" role="radiogroup" aria-label="Rota">
+            {LANES.map((l) => (
+              <button key={l.id} role="radio" aria-checked={lane === l.id} className={lane === l.id ? 'on' : ''} onClick={() => setLane(l.id)}>
+                <LaneIcon lane={l.id} size={20} /> {l.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="muted">
+          {rankLabel} · estatísticas de {fmtDate(meta.statsDate).replace(/\.$/, '')}
+          {since && ` · setas: variação desde ${since}`}
+        </p>
+      </header>
+
+      {mode === 'lane' ? (
+        <>
+          <Panel className={`dk-table ${trend ? 'dk-table--trend' : ''}`} icon="meta" title={`${laneLabel(lane)} · ${rows.length} campeões`} i={1} aside={<span className="muted">clique numa coluna para ordenar</span>}>
+            <div className="dk-table__head">
+              <span>#</span>
+              {th('power', 'Campeão', 'Ordenar pela força no meta')}
+              {th('wr', 'Vitória')}
+              {th('delta', since ? 'Var.' : '—', since ? `Variação da vitória desde ${since}` : undefined)}
+              {th('pr', 'Pick')}
+              {th('br', 'Ban')}
+              {th('pos', 'Oficial', 'Posição no ranking de força publicado pelo jogo')}
+              {trend && <span>{days.length} dias</span>}
+            </div>
+            <div className="dk-scroll" onMouseLeave={() => setHover(null)}>
+              {rows.map((r, i) => (
+                <button
+                  key={r.champ.id} className={`dk-row ${hover === r.champ.id ? 'hot' : ''}`}
+                  onClick={() => s.setOpen({ id: r.champ.id, lane })} onMouseEnter={() => setHover(r.champ.id)} onFocus={() => setHover(r.champ.id)}
+                >
+                  <span className="dk-row__n">{i + 1}</span>
+                  <span className="dk-row__champ">
+                    <TierBadge tier={r.tier} />
+                    <Face meta={meta} champ={r.champ} size={40} />
+                    <span><strong>{r.champ.name}</strong><em>{r.champ.tags.map((t) => CLASS[t] ?? t).join(' · ')}</em></span>
+                  </span>
+                  <span className="dk-row__wr">
+                    <b className={r.stat.wr >= 52 ? 'up' : r.stat.wr < 49 ? 'down' : ''}>{fmtPct(r.stat.wr)}</b>
+                    <WinBar value={r.stat.wr} />
+                  </span>
+                  <span>{meta.deltaFrom && r.stat.d ? <Delta value={r.stat.d[0]} tone what="Vitória" /> : <i className="dk-none">—</i>}</span>
+                  <span className="dk-row__bar"><b>{fmtPct(r.stat.pr)}</b><Bar value={r.stat.pr} max={maxPick} /></span>
+                  <span className="dk-row__bar"><b>{fmtPct(r.stat.br)}</b><Bar value={r.stat.br} max={maxBan} tone="bad" /></span>
+                  <span className="dk-row__pos">{r.stat.pos ? `${r.stat.pos}º` : '—'}</span>
+                  {trend && <span><Spark points={series(days, rank, lane, r.champ.id)} pick={(p) => p.wr} width={92} height={28} label={`Vitória de ${r.champ.name} nos últimos ${days.length} dias`} /></span>}
+                </button>
+              ))}
+              {!rows.length && <p className="muted empty">Sem estatísticas para esta rota.</p>}
+            </div>
+          </Panel>
+
+          <Panel className="dk-map" icon="mapa" title="Mapa do meta" i={2} aside={<span className="muted">tamanho = taxa de ban</span>}>
+            <div className="dk-plot" onMouseLeave={() => setHover(null)}>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                {map.y.ticks.map((t) => <line key={`y${t}`} x1="4" x2="96" y1={py(t)} y2={py(t)} className={t === 50 ? 'fifty' : ''} />)}
+                {map.x.ticks.map((t) => <line key={`x${t}`} y1="4" y2="96" x1={px(t)} x2={px(t)} />)}
+                <line className="mid" x1={px(map.mx)} x2={px(map.mx)} y1="4" y2="96" />
+                <line className="mid" y1={py(map.my)} y2={py(map.my)} x1="4" x2="96" />
+              </svg>
+              {map.y.ticks.map((t) => <span key={`ly${t}`} className="dk-plot__y" style={{ top: `${py(t)}%` }}>{t}%</span>)}
+              {map.x.ticks.map((t) => <span key={`lx${t}`} className="dk-plot__x" style={{ left: `${px(t)}%` }}>{String(t).replace('.', ',')}%</span>)}
+              <span className="dk-plot__q dk-plot__q--tl">Joias escondidas</span>
+              <span className="dk-plot__q dk-plot__q--tr">Fortes e populares</span>
+              <span className="dk-plot__q dk-plot__q--bl">Fora do meta</span>
+              <span className="dk-plot__q dk-plot__q--br">Populares, mas perdem</span>
+              <span className="dk-plot__axis dk-plot__axis--y">Vitória</span>
+              <span className="dk-plot__axis dk-plot__axis--x">Pick</span>
+              {rows.map((r) => {
+                const size = 26 + root(r.stat.br / maxBan) * 26;
+                return (
+                  <button
+                    key={r.champ.id} className={`dk-dot dk-dot--${r.tier.replace('+', 'p')} ${hover === r.champ.id ? 'hot' : ''} ${hover && hover !== r.champ.id ? 'cold' : ''}`}
+                    style={{ left: `${px(r.stat.pr)}%`, top: `${py(r.stat.wr)}%`, width: size, height: size }}
+                    onMouseEnter={() => setHover(r.champ.id)} onFocus={() => setHover(r.champ.id)} onBlur={() => setHover(null)}
+                    onClick={() => s.setOpen({ id: r.champ.id, lane })}
+                    aria-label={`${r.champ.name}: ${fmtPct(r.stat.wr)} de vitória, ${fmtPct(r.stat.pr)} de pick, ${fmtPct(r.stat.br)} de ban`}
+                  >
+                    <img src={champIcon(meta, r.champ)} alt="" loading="lazy" draggable={false} />
+                    <span className="dk-dot__tip">
+                      <strong>{r.champ.name}</strong>
+                      <em>{fmtPct(r.stat.wr)} vitória · {fmtPct(r.stat.pr)} pick · {fmtPct(r.stat.br)} ban</em>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {moved.up.length + moved.down.length > 0 && (
+              <div className="dk-map__movers">
+                {moved.up.length > 0 && (
+                  <p><b className="up">Em alta</b>{moved.up.map((m) => <button key={m.champ.id} onClick={() => s.setOpen({ id: m.champ.id, lane })}><Face meta={meta} champ={m.champ} size={24} /> {m.champ.name} <Delta value={m.delta} tone /></button>)}</p>
+                )}
+                {moved.down.length > 0 && (
+                  <p><b className="down">Em queda</b>{moved.down.map((m) => <button key={m.champ.id} onClick={() => s.setOpen({ id: m.champ.id, lane })}><Face meta={meta} champ={m.champ} size={24} /> {m.champ.name} <Delta value={m.delta} tone /></button>)}</p>
+                )}
+              </div>
+            )}
+          </Panel>
+        </>
+      ) : (
+        <Panel className="dk-board" icon="tier" title="Panorama · todas as rotas" i={1} aside={<span className="muted">tier calculado pelas estatísticas oficiais, por rota</span>}>
+          <div className="dk-scroll">
+            <div className="dk-board__grid">
+              <span />
+              {LANES.map((l) => <h3 key={l.id}><LaneIcon lane={l.id} size={18} /> {l.label}</h3>)}
+              {TIERS.map((tier) => (
+                <div key={tier} className="dk-board__row" style={{ display: 'contents' }}>
+                  <b className={`dk-board__tier tier tier--${tier.replace('+', 'p')}`}>{tier}</b>
+                  {board.map(({ lane: l, by }) => (
+                    <div key={l} className="dk-board__cell">
+                      {(by.get(tier) ?? []).map((c) => (
+                        <button key={c.id} onClick={() => s.setOpen({ id: c.id, lane: l })} title={`${c.name} · ${fmtPct(c.stats[l]?.[rank]?.wr ?? 0)} de vitória`} aria-label={`${c.name}, tier ${tier} em ${laneLabel(l)}`}>
+                          <Face meta={meta} champ={c} size={38} />
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Panel>
+      )}
+    </div>
+  );
+}
