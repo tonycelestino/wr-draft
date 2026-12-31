@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { champIcon, fmtDate, fmtPct, laneLabel, LANES, RANKS, standings, wrTone } from '../data';
 import { Delta } from '../components/Delta';
 import { FavBox } from '../components/Fav';
@@ -9,7 +9,8 @@ import type { Session } from '../session';
 import type { Champion, Lane, Tier } from '../types';
 import { series, weekOf, type Day } from '../history';
 import { along, laneShift, LANE_IDS, median, pickAxis, winAxis } from './insight';
-import { Bar, Face, order, Panel, Span, Spark, TierBadge, WinBar } from './parts';
+import { cycle, useKeys } from './keys';
+import { Bar, Face, Key, order, Panel, Span, Spark, TierBadge, WinBar } from './parts';
 
 type Sort = 'power' | 'wr' | 'pr' | 'br' | 'pos' | 'delta';
 type Mode = 'lane' | 'board';
@@ -19,7 +20,7 @@ const root = Math.sqrt;
 const day = (date: string) => fmtDate(date).replace(/\.$/, '');
 
 /** Observatório do meta: a tabela completa de uma rota ao lado do mapa de vitória por escolha, ou todas as rotas de uma vez. */
-export function Observatory({ s, days }: { s: Session; days: Day[] }) {
+export function Observatory({ s, days, busy }: { s: Session; days: Day[]; busy: boolean }) {
   const { meta, rank } = s;
   const [lane, setLane] = useState<Lane>(s.draft.lane);
   const [mode, setMode] = useState<Mode>('lane');
@@ -75,6 +76,20 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
     <button className={sort === key ? 'on' : ''} onClick={() => setSort(sort === key ? 'power' : key)} title={title} aria-pressed={sort === key}>{label}</button>
   );
 
+  const tableBox = useRef<HTMLDivElement>(null);
+  useKeys(!busy, (key, e) => {
+    if (key === 'r' && mode === 'lane') setLane(cycle(LANES.map((l) => l.id), lane, e.shiftKey));
+    else if (key === 'v') setMode(mode === 'lane' ? 'board' : 'lane');
+    else if (key === 'f' && any) setSpot(!spot);
+    else if ((key === 'ArrowDown' || key === 'ArrowUp') && tableBox.current) {
+      // O foco anda de linha em linha: Enter abre a ficha, e ao fechá-la ele volta para a mesma linha
+      e.preventDefault();
+      const lines = [...tableBox.current.querySelectorAll<HTMLElement>('.dk-row')];
+      const at = lines.indexOf(document.activeElement as HTMLElement);
+      lines[at < 0 ? 0 : Math.max(0, Math.min(lines.length - 1, at + (key === 'ArrowDown' ? 1 : -1)))]?.focus();
+    }
+  });
+
   const board = useMemo(
     () => LANE_IDS.map((l) => {
       const by = new Map<Tier, Champion[]>();
@@ -94,6 +109,7 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
           <button role="radio" aria-checked={mode === 'lane'} className={mode === 'lane' ? 'on' : ''} onClick={() => setMode('lane')}>Por rota</button>
           <button role="radio" aria-checked={mode === 'board'} className={mode === 'board' ? 'on' : ''} onClick={() => setMode('board')}>Panorama</button>
         </div>
+        <Key>V</Key>
         {mode === 'lane' && (
           <div className="dk-lanetabs" role="radiogroup" aria-label="Rota">
             {LANES.map((l) => (
@@ -108,7 +124,7 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
             className={`dk-spot ${spot ? 'on' : ''}`} onClick={() => setSpot(!spot)} aria-pressed={spot}
             title={spot && !lit ? `Você não tem favoritos em ${laneLabel(lane)}` : 'Traz os seus favoritos para a frente e apaga os outros campeões'}
           >
-            <Icon name="favorito" size={18} accent="var(--gold-hi)" /> Meus favoritos
+            <Icon name="favorito" size={18} accent="var(--gold-hi)" /> Meus favoritos <Key>F</Key>
           </button>
         )}
         <p className="muted">
@@ -130,7 +146,7 @@ export function Observatory({ s, days }: { s: Session; days: Day[] }) {
               {th('pos', 'Oficial', 'Posição no ranking de força publicado pelo jogo')}
               {trend && <span>{days.length} dias</span>}
             </div>
-            <div className="dk-scroll" onMouseLeave={() => setHover(null)}>
+            <div className="dk-scroll" ref={tableBox} onMouseLeave={() => setHover(null)}>
               {table.map((r) => {
                 const fav = isFav(pool, r.champ.id, lane);
                 return (

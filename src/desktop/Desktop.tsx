@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { fmtDate, RANKS } from '../data';
+import type { DraftState } from '../types';
 import { draftScore } from '../engine';
 import { PoolSetup } from '../components/PoolSetup';
 import { Icon } from '../icons/Icon';
@@ -12,8 +13,10 @@ import { DraftTable, type PulseKind } from './DraftTable';
 import { Atmosphere, FX_LABEL, type AtmosphereHandle, type Fx } from './fx/Atmosphere';
 import { useHistory } from '../history';
 import { lean as leanOf } from './insight';
+import { cycle, remember, useKeys } from './keys';
 import { Observatory } from './Observatory';
 import { Key } from './parts';
+import { Shortcuts } from './Shortcuts';
 import './desktop.css';
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
@@ -39,18 +42,35 @@ function storedFx(): Fx {
     return 'cinema';
   }
 }
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
 
 /** O WR Draft em tela grande: um painel de tela cheia, com a atmosfera em WebGL por trás. */
-export default function Desktop({ s }: { s: Session }) {
+export default function Desktop({ s: base }: { s: Session }) {
+  // Todo draft que muda no desktop fica guardado para desfazer, inclusive o que um "Novo draft" apagou
+  const past = useRef<DraftState[]>([]);
+  const s: Session = {
+    ...base,
+    setDraft: (next) => {
+      past.current = remember(past.current, base.draft, next);
+      base.setDraft(next);
+    },
+  };
+  const undo = () => {
+    const prev = past.current.at(-1) ?? null;
+    if (prev) {
+      past.current = past.current.slice(0, -1);
+      base.setDraft(prev);
+    }
+    return prev;
+  };
   const { meta, rank, draft, tab, account } = s;
   const [fx, setFx] = useState<Fx>(storedFx);
   // A cena não roda nesta máquina: o painel segue com o fundo pintado, sem mudar a preferência guardada
   const [failed, setFailed] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [help, setHelp] = useState(false);
   const atmo = useRef<AtmosphereHandle>(null);
   const days = useHistory();
-  const overlay = !!s.open || s.editing || s.strategy || s.first;
+  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help;
 
   const lean = useMemo(() => leanOf(draftScore(meta, rank, draft)), [meta, rank, draft]);
   // A linha entre azul e magenta acompanha o placar do draft; fora dele, fica no meio e a fumaça ganha ouro
@@ -70,14 +90,11 @@ export default function Desktop({ s }: { s: Session }) {
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (overlay || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
-      const hit = TABS[Number(e.key) - 1];
-      if (hit) s.go(hit.id);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  useKeys(!overlay, (key, e) => {
+    const hit = TABS[Number(key) - 1];
+    if (hit) s.go(hit.id);
+    else if (key === 'e') s.setRank(cycle(RANKS.map((r) => r.id), rank, e.shiftKey));
+    else if (key === '?') setHelp(true);
   });
 
   const shown: Fx = failed ? 'off' : fx;
@@ -101,7 +118,7 @@ export default function Desktop({ s }: { s: Session }) {
         </nav>
 
         <div className="dk-tools">
-          <div className="dk-elo" role="radiogroup" aria-label="Elo">
+          <div className="dk-elo" role="radiogroup" aria-label="Elo" title="Trocar o elo (E)">
             {RANKS.map((r) => (
               <button key={r.id} role="radio" aria-checked={rank === r.id} className={rank === r.id ? 'on' : ''} onClick={() => s.setRank(r.id)}>{r.label}</button>
             ))}
@@ -110,6 +127,7 @@ export default function Desktop({ s }: { s: Session }) {
             <Icon name="runa" size={18} />
             <span>{failed ? 'Sem 3D' : FX_LABEL[fx]}</span>
           </button>
+          <button className="dk-help" onClick={() => setHelp(true)} title="Atalhos do teclado" aria-label="Atalhos do teclado" aria-keyshortcuts="?">?</button>
           {account && (
             <div className="account" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
               <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
@@ -131,7 +149,7 @@ export default function Desktop({ s }: { s: Session }) {
       </header>
 
       <main className="dk-main" key={tab}>
-        {tab === 'home' ? <Command s={s} days={days} /> : tab === 'draft' ? <DraftTable s={s} onPulse={pulse} /> : <Observatory s={s} days={days} />}
+        {tab === 'home' ? <Command s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : <Observatory s={s} days={days} busy={overlay} />}
       </main>
 
       <footer className="dk-status">
@@ -146,6 +164,8 @@ export default function Desktop({ s }: { s: Session }) {
           <a href="https://www.wildriftfire.com" target="_blank" rel="noreferrer">WildRiftFire</a>. Projeto de fã, sem vínculo com a Riot Games.
         </p>
       </footer>
+
+      {help && <Shortcuts onClose={() => setHelp(false)} />}
 
       {s.strategy && draft.pick && meta.champions[draft.pick] && (
         <Briefing meta={meta} rank={rank} draft={draft} onClose={() => s.setStrategy(false)} />

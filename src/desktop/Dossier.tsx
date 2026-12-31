@@ -6,6 +6,7 @@ import { Delta } from '../components/Delta';
 import { FavBox, FavNote } from '../components/Fav';
 import { IconClose, LaneIcon } from '../components/Icons';
 import { isFav } from '../pool/favorites';
+import { cycle, useDialog, useKeys } from './keys';
 import type { Champion, Lane, Link, Meta, Pool, Rank } from '../types';
 import { series, type Day } from '../history';
 import { Spark, TierBadge, WinBar } from './parts';
@@ -38,12 +39,11 @@ export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onRank, o
     setLane(wanted && lanes.includes(wanted) ? wanted : lanes[0]);
     body.current?.scrollTo(0, 0);
   }, [champ, wanted, lanes]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    box.current?.focus();
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useDialog(box, body, onClose);
+  useKeys(true, (key, e) => {
+    if (key === 'r') setLane(cycle(lanes, lane, e.shiftKey));
+    else if (key === 'e') onRank(cycle(RANKS.map((r) => r.id), rank, e.shiftKey));
+  });
 
   // Sem guia para a rota, mostra o guia principal do campeão
   const build = champ.builds.find((b) => b.lane === lane) ?? champ.builds[0];

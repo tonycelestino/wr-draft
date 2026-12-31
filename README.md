@@ -55,7 +55,20 @@ A ficha larga mostra a build em etapas (início, botas, núcleo, build completa)
 
 O desktop baixa os últimos 30 dias de `public/data/history` (`src/history.ts`) para desenhar a tendência na ficha; o celular baixa 14, só ao abrir uma ficha. O "Pulso do meta" e o recorte por rota no Observatório usam o mesmo "o que mudou" do celular (`src/shift.ts`): quem subiu, quem caiu e quem passou a ter estatística, desde o dia anterior ou, quando o histórico tem um dia perto de sete dias atrás, desde a semana passada. A coluna de tendência na tabela do Meta aparece quando houver pelo menos 3 dias guardados.
 
-Atalhos: `1` `2` `3` trocam de sala; no draft, `/` foca a busca, `Enter` coloca o primeiro resultado, e `B` `A` `I` `P` escolhem o destino (ban, aliado, inimigo, seu pick). `Esc` fecha a ficha.
+### Teclado
+
+Os atalhos são para quem está com o celular ou o tablet numa mão e registra o draft no computador com a outra. O ciclo é tecla do lado, começo do nome, `Enter`: `I` `yas` `Enter` põe o Yasuo no time inimigo, e a busca já fica pronta para o próximo. `?` abre a lista completa no app (`src/desktop/Shortcuts.tsx`); a lógica fica em `src/desktop/keys.ts`, coberta por `tests/keys.test.ts`.
+
+| Onde | Teclas |
+| --- | --- |
+| Qualquer sala | `1` `2` `3` trocam de sala, `R` a rota, `E` o elo (com Shift, para trás), `?` mostra os atalhos |
+| Draft | `B` `A` `I` `P` marcam ban, aliado, inimigo ou seu pick e abrem a busca; `/` ou Espaço só abre a busca; `Shift+1…9` aceita a sugestão com esse número; `Backspace` ou `Ctrl+Z` desfaz; `G` gera a estratégia; `N` começa outro draft |
+| Na busca | `Enter` coloca o campeão marcado, as setas mudam a marca, `Shift+Enter` abre a ficha; com a busca vazia, Espaço troca o destino e `Backspace` desfaz |
+| Comando | `N` começa o draft na rota marcada |
+| Meta | setas andam pela tabela, `V` alterna rota e panorama, `F` destaca os favoritos |
+| Ficha e plano | setas e Espaço rolam, `Esc` fecha; na ficha, `R` e `E` trocam rota e elo |
+
+Desfazer guarda as últimas 60 mudanças do draft, inclusive um "Novo draft", até a página ser recarregada.
 
 ### Atmosfera
 

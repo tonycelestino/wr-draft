@@ -7,6 +7,7 @@ import { IconClose } from '../components/Icons';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, DraftState, Meta, Rank } from '../types';
+import { useDialog } from './keys';
 
 interface Props {
   meta: Meta;
@@ -81,6 +82,7 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
   const [state, setState] = useState<'loading' | 'done' | Failure>('loading');
   const [attempt, setAttempt] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -97,12 +99,7 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    box.current?.focus();
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useDialog(box, body, onClose);
 
   const failed = state !== 'loading' && state !== 'done';
   const written = useMemo(() => parse(text), [text]);
@@ -175,7 +172,7 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
         </div>
         <button className="icon dk-brief__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
 
-        <div className="dk-brief__body" aria-live="polite" aria-busy={state === 'loading'}>
+        <div className="dk-brief__body" ref={body} aria-live="polite" aria-busy={state === 'loading'}>
           {(enemies.length > 0 || board) && (
             <header className="dk-brief__top">
               {enemies.length > 0 && (
