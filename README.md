@@ -149,6 +149,10 @@ Até três campeões por rota, em ordem de preferência. No primeiro acesso o ca
 
 Fora do pool, o favorito leva uma fita dourada no canto do retrato (`src/components/Fav.tsx`, a silhueta do ícone `favorito`): na tier list e no mapa do meta, no Panorama, nas listas de alta e queda, na grade do draft e nos confrontos da ficha, que também diz "Seu favorito em tal rota". Onde a tela mostra uma rota, vale o pool daquela rota (`isFav` em `src/pool/favorites.ts`): favorito do Meio não é marcado na coluna do Suporte. No Meta, o botão **Meus favoritos** apaga os outros campeões e, na tabela, traz os seus para o topo.
 
+## Perfil
+
+**Conta → Meu perfil** reúne nome, avatar (foto do Google, um campeão ou as iniciais), rota principal, elo das estatísticas, favoritos, o saldo de estratégias, troca de senha (só para quem entra com e-mail) e a saída deste ou de todos os aparelhos. Não há tabela própria: o que a pessoa escolhe fica no `user_metadata` da conta, em chaves nossas (`display_name`, `avatar`, `main_lane`, `rank`), porque o login com Google reescreve `name` e a foto. Mudança feita sem conexão fica no aparelho e sobe quando der (`src/auth/AuthProvider.tsx`).
+
 ## Estratégia por IA
 
 Com o pick confirmado, **Gerar estratégia** chama a função `strategy` do Supabase (`supabase/functions/strategy/`), que devolve em streaming um plano em sete partes: condição de vitória, níveis 1 a 4, meio de jogo, fim de jogo, ameaças, papel nas lutas e ajuste de item.

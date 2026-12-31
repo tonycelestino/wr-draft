@@ -3,7 +3,8 @@ import type { Lane } from '../types';
 import { LaneIcon } from './Icons';
 
 interface Props {
-  value: Lane;
+  /** Sem valor, nenhuma vem marcada. */
+  value?: Lane;
   onChange: (lane: Lane) => void;
   label?: string;
   /** Mostra só estas rotas (as demais ficam de fora, e as que sobram dividem a linha). */

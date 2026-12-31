@@ -99,6 +99,13 @@
 }
 .dk-fx:hover { border-color: var(--gold); }
 .desk .account__btn { width: 36px; height: 36px; font-size: 15px; }
+
+/* ---------- Perfil ---------- */
+.profile--wide .profile__grid { grid-template-columns: minmax(230px, 300px) repeat(2, minmax(0, 1fr)); max-width: 1280px; margin: 0 auto; padding: 0; gap: 16px; }
+.profile--wide .profile__card { padding: 18px 20px; border: 1px solid var(--line); background: rgba(21, 19, 31, 0.82); }
+.profile--wide .profile__head { flex-direction: column; text-align: center; }
+.profile--wide .profile__face { width: 144px; height: 144px; }
+.profile--wide .profile__face .avatar { font-size: 52px; }
 .desk .account__menu { z-index: 40; }
 .desk .account__menu button:hover { background: rgba(201, 164, 92, 0.12); }
 
@@ -659,8 +666,11 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-veil .setup__body { padding: 16px 40px 32px; }
 .dk-veil .sheet__bar { padding: 18px 24px 12px; }
 .dk-veil .setup__lanes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.dk-veil .setup__lanes button { grid-template-columns: none; justify-items: center; gap: 12px; padding: 20px 8px 16px; }
-.dk-veil .setup__lanes button:hover, .dk-veil .slot:hover:not(:disabled) { border-color: var(--gold); }
+.dk-veil .setup__pick { flex-direction: column; }
+.dk-veil .setup__check { width: 100%; grid-template-columns: none; justify-content: center; justify-items: center; gap: 12px; padding: 20px 8px 16px; }
+.dk-veil .setup__main { margin: 0 0 8px; padding: 0 6px; }
+.dk-veil .setup__elos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dk-veil .setup__pick:hover, .dk-veil .slot:hover:not(:disabled) { border-color: var(--gold); }
 .dk-veil .setup__foot { justify-items: center; }
 .dk-veil .setup__body--edit .setup__foot { margin: 0 -40px -32px; padding: 14px 40px 24px; }
 .dk-veil .setup__body--edit .slots--pool { grid-template-columns: repeat(3, 76px); }

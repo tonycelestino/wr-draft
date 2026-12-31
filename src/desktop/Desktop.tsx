@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { initials } from '../auth/initials';
+import { useAuth } from '../auth/AuthProvider';
+import { Avatar } from '../components/Avatar';
+import { AvatarPicker } from '../components/AvatarPicker';
+import { Profile } from '../components/Profile';
 import { fmtDate, RANKS } from '../data';
 import type { DraftState } from '../types';
 import { draftScore } from '../engine';
@@ -66,6 +69,8 @@ export default function Desktop({ s: base }: { s: Session }) {
     return prev;
   };
   const { meta, rank, draft, tab, account } = s;
+  const { updateProfile } = useAuth();
+  const profile = account ? s.profile : null;
   const [fx, setFx] = useState<Fx>(storedFx);
   // A cena não roda nesta máquina: o painel segue com o fundo pintado, sem mudar a preferência guardada
   const [failed, setFailed] = useState(false);
@@ -73,7 +78,7 @@ export default function Desktop({ s: base }: { s: Session }) {
   const [help, setHelp] = useState(false);
   const atmo = useRef<AtmosphereHandle>(null);
   const days = useHistory();
-  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help;
+  const overlay = !!s.open || !!s.editing || s.strategy || s.first || help || profile === 'avatar';
 
   const lean = useMemo(() => leanOf(draftScore(meta, rank, draft)), [meta, rank, draft]);
   // A linha entre azul e magenta acompanha o placar do draft; fora dele, fica no meio e a fumaça ganha ouro
@@ -112,7 +117,7 @@ export default function Desktop({ s: base }: { s: Session }) {
 
         <nav className="dk-nav" aria-label="Salas">
           {TABS.map((t, i) => (
-            <button key={t.id} className={tab === t.id ? 'on' : ''} aria-current={tab === t.id ? 'page' : undefined} onClick={() => s.go(t.id)}>
+            <button key={t.id} className={!profile && tab === t.id ? 'on' : ''} aria-current={!profile && tab === t.id ? 'page' : undefined} onClick={() => s.go(t.id)}>
               <Icon name={t.icon} size={20} />
               <span>{t.label}</span>
               <Key>{i + 1}</Key>
@@ -130,7 +135,7 @@ export default function Desktop({ s: base }: { s: Session }) {
           {account && (
             <div className="account" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMenu(false)}>
               <button className="account__btn" aria-haspopup="true" aria-expanded={menu} aria-label="Sua conta" onClick={() => setMenu(!menu)}>
-                {initials(account.name)}
+                <Avatar account={account} meta={meta} />
               </button>
               {menu && (
                 <div className="account__menu">
@@ -138,6 +143,7 @@ export default function Desktop({ s: base }: { s: Session }) {
                     <strong>{account.name}</strong>
                     <span>{account.email}</span>
                   </div>
+                  <button onClick={() => { setMenu(false); s.setProfile('view'); }}>Meu perfil</button>
                   <button onClick={() => { setMenu(false); s.setEditing(true); }}>Meus favoritos</button>
                   <button onClick={s.signOut}>Sair da conta</button>
                 </div>
@@ -147,8 +153,13 @@ export default function Desktop({ s: base }: { s: Session }) {
         </div>
       </header>
 
-      <main className="dk-main" key={tab}>
-        {tab === 'home' ? <Command s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : <Observatory s={s} days={days} busy={overlay} />}
+      <main className="dk-main" key={profile ? 'profile' : tab}>
+        {profile && account ? (
+          <div className="dk-view">
+            <Profile wide meta={meta} account={account} pool={s.store.pool} rank={rank} setRank={s.setRank} covered={overlay}
+              onAvatar={() => s.setProfile('avatar')} onEditPool={() => s.setEditing(true)} onClose={() => s.setProfile(null)} />
+          </div>
+        ) : tab === 'home' ? <Command key={draft.lane} s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : <Observatory s={s} days={days} busy={overlay} />}
       </main>
 
       <footer className="dk-status">
@@ -170,9 +181,16 @@ export default function Desktop({ s: base }: { s: Session }) {
         <Briefing meta={meta} rank={rank} draft={draft} onClose={() => s.setStrategy(false)} />
       )}
 
+      {profile === 'avatar' && account && (
+        <div className="dk-veil">
+          <AvatarPicker meta={meta} account={account} favorites={Object.values(s.store.pool).flat()} onClose={() => s.setProfile('view')}
+            onSave={(avatar) => { updateProfile({ avatar }); s.setProfile('view'); }} />
+        </div>
+      )}
+
       {(s.first || s.editing) && (
         <div className="dk-veil">
-          <PoolSetup meta={meta} rank={rank} initial={s.store.pool} first={s.first} name={account?.name} focus={typeof s.editing === 'string' ? s.editing : undefined} onSave={s.store.save} onClose={() => s.setEditing(false)} />
+          <PoolSetup meta={meta} rank={rank} onRank={s.setRank} onMain={(main_lane) => updateProfile({ main_lane })} initial={s.store.pool} first={s.first} name={account?.name} focus={typeof s.editing === 'string' ? s.editing : undefined} onSave={s.store.save} onClose={() => s.setEditing(false)} />
         </div>
       )}
 
