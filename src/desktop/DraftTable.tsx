@@ -7,6 +7,7 @@ import { PickName, PickWhy } from '../components/PickCard';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Session } from '../session';
+import { deliver, draftCard } from '../share';
 import type { Champion, DraftState, Lane } from '../types';
 import { defenseHint, duel, LANE_IDS, lean, profile, type Profile } from './insight';
 import { Face, Key, order, Panel, useMedia } from './parts';
@@ -67,6 +68,34 @@ function ProfileLine({ p, side }: { p: Profile; side: Side }) {
       </p>
       {hint && <p className="dk-prof__hint">{hint}</p>}
     </div>
+  );
+}
+
+/** Transforma o draft em imagem (a mesma do celular) e entrega pela folha de compartilhar ou como download. */
+function ShareButton({ s, board }: { s: Session; board: DraftScore | null }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'saved' | 'failed'>('idle');
+  const share = async () => {
+    setState('busy');
+    try {
+      const site = `${location.host}${location.pathname}`.replace(/\/$/, '');
+      const blob = await draftCard({ meta: s.meta, rank: s.rank, draft: s.draft, score: board, site });
+      const how = await deliver(blob, `wr-draft-${s.draft.pick ?? s.draft.lane}.png`.toLowerCase(), 'Meu draft no WR Draft');
+      setState(how === 'downloaded' ? 'saved' : 'idle');
+    } catch {
+      setState('failed');
+    }
+  };
+  // O aviso some sozinho: o botão volta a oferecer a ação
+  useEffect(() => {
+    if (state !== 'saved' && state !== 'failed') return;
+    const t = setTimeout(() => setState('idle'), 4000);
+    return () => clearTimeout(t);
+  }, [state]);
+  const label = { idle: 'Compartilhar', busy: 'Montando a imagem…', saved: 'Imagem salva nos downloads', failed: 'Não deu agora. Tentar de novo' }[state];
+  return (
+    <button className="link dk-share" disabled={!board || state === 'busy'} onClick={share} title={board ? 'Gera uma imagem do draft com o placar' : 'Disponível quando houver um pick de cada lado'}>
+      <span role="status">{label}</span>
+    </button>
   );
 }
 
@@ -294,6 +323,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                 </button>
               ))}
             </div>
+            <ShareButton s={s} board={board} />
             <button className="link" disabled={!dirty} onClick={() => reset()}>Novo draft</button>
           </header>
           <div className="dk-gauge" role="img" aria-label={board ? `Placar do draft: seu time ${board.mine}, inimigos ${board.theirs}` : 'Placar do draft: aguardando picks dos dois lados'}>

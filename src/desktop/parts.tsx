@@ -130,3 +130,13 @@ export function Spark({ points, pick, width = 120, height = 34, label }: { point
 
 /** Tecla de atalho, como aparece ao lado de uma ação. */
 export const Key = ({ children }: { children: ReactNode }) => <kbd className="dk-key">{children}</kbd>;
+
+/** Período do "o que mudou": desde o dia anterior ou desde a semana passada, quando o histórico tem os dois. */
+export function Span({ value, onChange, day, week }: { value: 'day' | 'week'; onChange: (v: 'day' | 'week') => void; day: string; week: string }) {
+  return (
+    <span className="dk-span" role="radiogroup" aria-label="Período da comparação">
+      <button role="radio" aria-checked={value === 'day'} className={value === 'day' ? 'on' : ''} onClick={() => onChange('day')}>desde {day}</button>
+      <button role="radio" aria-checked={value === 'week'} className={value === 'week' ? 'on' : ''} onClick={() => onChange('week')}>desde {week}</button>
+    </span>
+  );
+}

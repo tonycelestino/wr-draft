@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetIcon, champIcon, champSplash, fmtDate, fmtPct, laneLabel, RANKS, standings } from '../data';
+import { labelPt, stylePt } from '../answers';
 import { linksFor, strongAgainst } from '../engine';
 import { Delta } from '../components/Delta';
 import { FavBox, FavNote } from '../components/Fav';
@@ -17,6 +18,8 @@ interface Props {
   /** Favoritos do usuário: a ficha avisa quando o campeão (ou alguém dos confrontos) é um deles. */
   pool: Pool;
   days: Day[];
+  /** Troca o elo do app inteiro, sem sair da ficha. */
+  onRank: (rank: Rank) => void;
   onClose: () => void;
   onOpen: (id: string) => void;
 }
@@ -25,7 +28,7 @@ const CLASS: Record<string, string> = { Fighter: 'Lutador', Tank: 'Tanque', Mage
 const day = (iso: string) => fmtDate(iso).replace(/\.$/, '');
 
 /** A ficha do campeão no desktop: a ilustração de um lado, e do outro tudo o que no celular exige rolar. */
-export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onClose, onOpen }: Props) {
+export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onRank, onClose, onOpen }: Props) {
   const lanes = useMemo(() => [...new Set<Lane>([...champ.builds.map((b) => b.lane), ...(Object.keys(champ.stats) as Lane[])])], [champ]);
   const [lane, setLane] = useState<Lane>(wanted && lanes.includes(wanted) ? wanted : lanes[0]);
   const body = useRef<HTMLDivElement>(null);
@@ -96,6 +99,11 @@ export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onClose, 
                 ))}
               </div>
             )}
+            <div className="seg dk-dos__rank" role="radiogroup" aria-label="Elo">
+              {RANKS.map((r) => (
+                <button key={r.id} role="radio" aria-checked={r.id === rank} className={r.id === rank ? 'on' : ''} onClick={() => onRank(r.id)}>{r.label}</button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -150,9 +158,13 @@ export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onClose, 
               {build.lane !== lane && <p className="muted note dk-dos__wide">Sem guia para {laneLabel(lane)}: mostrando a build de {laneLabel(build.lane)}.</p>}
               <section>
                 <h3>Build</h3>
-                <div className="buildrow buildrow--stack"><span>Início</span>{items([...build.start, ...build.boots])}</div>
-                <div className="buildrow buildrow--stack"><span>Core</span>{items(build.core)}</div>
-                <div className="buildrow buildrow--stack"><span>Final</span>{items(build.final)}</div>
+                {build.tags.length > 0 && <p className="muted dk-dos__style">Estilo: {stylePt(build.tags).join(' · ')}</p>}
+                <ol className="dk-steps">
+                  <li className="buildrow buildrow--stack"><span><b>1</b>Início</span>{items(build.start)}</li>
+                  {build.boots.length > 0 && <li className="buildrow buildrow--stack"><span><b>2</b>Botas</span>{items(build.boots)}</li>}
+                  <li className="buildrow buildrow--stack wide"><span><b>{build.boots.length ? 3 : 2}</b>Núcleo</span>{items(build.core)}</li>
+                  <li className="buildrow buildrow--stack wide"><span><b>{build.boots.length ? 4 : 3}</b>Build completa</span>{items(build.final)}</li>
+                </ol>
               </section>
 
               <section>
@@ -199,10 +211,10 @@ export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onClose, 
 
               {build.situational.length > 0 && (
                 <section className="dk-dos__wide">
-                  <h3>Situacionais</h3>
+                  <h3>Trocas por situação</h3>
                   <div className="dk-swaps">
                     {build.situational.map((sw, i) => (
-                      <div className="buildrow" key={i}><span>{sw.label}</span>
+                      <div className="buildrow" key={i}><span>{labelPt(sw.label)}</span>
                         <div className="items items--swap">
                           {sw.items.map((slug, k) => (
                             <figure key={k}>
@@ -214,7 +226,7 @@ export function Dossier({ meta, rank, champ, lane: wanted, pool, days, onClose, 
                       </div>
                     ))}
                   </div>
-                  <p className="muted hint">Troque o primeiro item pelo segundo nessa situação.</p>
+                  <p className="muted hint">Quando o time inimigo tiver isso, troque o primeiro item pelo segundo.</p>
                 </section>
               )}
             </div>

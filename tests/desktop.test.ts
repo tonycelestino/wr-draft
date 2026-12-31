@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { standings } from '../src/data';
 import { draftScore, emptyDraft } from '../src/engine';
-import { series, type Day } from '../src/desktop/history';
-import { along, defenseHint, duel, lean, LEAN_SPAN, median, mostBanned, MOVER_MIN_PICK, movers, pickAxis, profile, topOf, winAxis } from '../src/desktop/insight';
+import { MIN_PICK } from '../src/shift';
+import { series, weekOf, type Day } from '../src/desktop/history';
+import { along, defenseHint, duel, lean, LEAN_SPAN, laneShift, median, mostBanned, pickAxis, profile, topOf, winAxis } from '../src/desktop/insight';
 import type { Champion, Lane, Meta } from '../src/types';
 
 // O recorte congelado serve para as contas do draft; o meta vivo, para o que depende do dia anterior.
@@ -83,19 +84,32 @@ describe('leituras do meta no desktop', () => {
     expect(list.map((r) => r.standing.stat.br)).toEqual([...list.map((r) => r.standing.stat.br)].sort((a, b) => b - a));
   });
 
-  it('sem dia anterior não há pulso', () => {
-    expect(movers({ ...live, deltaFrom: undefined }, 'diamond')).toEqual({ up: [], down: [] });
+  it('sem dia anterior não há o que mudou na rota', () => {
+    expect(laneShift({ ...live, deltaFrom: undefined }, 'diamond', 'mid')).toEqual({ up: [], down: [] });
   });
 
-  it('o pulso separa quem subiu de quem caiu e deixa de fora quem quase ninguém joga', () => {
-    const { up, down } = movers(live, 'diamond', 4);
+  it('o recorte da rota separa quem subiu de quem caiu, só daquela rota, na ordem da variação', () => {
+    const { up, down } = laneShift(live, 'diamond', 'mid', null, 4);
     expect(up.length).toBeLessThanOrEqual(4);
-    expect(up.every((m) => m.delta > 0)).toBe(true);
-    expect(down.every((m) => m.delta < 0)).toBe(true);
-    expect(up.map((m) => m.delta)).toEqual([...up.map((m) => m.delta)].sort((a, b) => b - a));
-    expect(down.map((m) => m.delta)).toEqual([...down.map((m) => m.delta)].sort((a, b) => a - b));
-    for (const m of [...up, ...down]) expect(m.champ.stats[m.lane]!.diamond!.pr).toBeGreaterThanOrEqual(MOVER_MIN_PICK);
-    expect(movers(live, 'diamond', 9, 'mid').up.every((m) => m.lane === 'mid')).toBe(true);
+    expect([...up, ...down].every((m) => m.lane === 'mid')).toBe(true);
+    expect(up.every((m) => m.dwr > 0)).toBe(true);
+    expect(down.every((m) => m.dwr < 0)).toBe(true);
+    expect(up.map((m) => m.dwr)).toEqual([...up.map((m) => m.dwr)].sort((a, b) => b - a));
+    expect(down.map((m) => m.dwr)).toEqual([...down.map((m) => m.dwr)].sort((a, b) => a - b));
+    for (const m of [...up, ...down]) expect(m.stat.pr).toBeGreaterThanOrEqual(MIN_PICK);
+  });
+
+  it('o recorte da rota compara com o dia do histórico que receber', () => {
+    const ahri = live.champions.Ahri.stats.mid!.diamond!;
+    const base: Day = { date: '2000-01-01', ranks: { diamond: { mid: { Ahri: [ahri.wr - 3, ahri.pr, ahri.br] } } } };
+    const { up } = laneShift(live, 'diamond', 'mid', base, 99);
+    expect(up.find((m) => m.champ.id === 'Ahri')?.dwr).toBeCloseTo(3);
+  });
+
+  it('a semana só existe quando o histórico tem um dia perto de sete dias atrás', () => {
+    const d = (date: string): Day => ({ date, ranks: {} });
+    expect(weekOf([d('2026-12-29'), d('2026-12-30')], '2026-12-31')).toBeNull();
+    expect(weekOf([d('2026-12-20'), d('2026-12-24'), d('2026-12-30')], '2026-12-31')?.date).toBe('2026-12-24');
   });
 
   it('os eixos do mapa cobrem os dados e a posição vai de 0 a 1', () => {

@@ -131,7 +131,7 @@ export default function Desktop({ s }: { s: Session }) {
       </header>
 
       <main className="dk-main" key={tab}>
-        {tab === 'home' ? <Command s={s} /> : tab === 'draft' ? <DraftTable s={s} onPulse={pulse} /> : <Observatory s={s} days={days} />}
+        {tab === 'home' ? <Command s={s} days={days} /> : tab === 'draft' ? <DraftTable s={s} onPulse={pulse} /> : <Observatory s={s} days={days} />}
       </main>
 
       <footer className="dk-status">
@@ -158,7 +158,7 @@ export default function Desktop({ s }: { s: Session }) {
       )}
 
       {s.open && meta.champions[s.open.id] && (
-        <Dossier meta={meta} rank={rank} champ={meta.champions[s.open.id]} lane={s.open.lane} pool={s.store.pool} days={days} onClose={() => s.setOpen(null)} onOpen={(id) => s.setOpen({ id })} />
+        <Dossier meta={meta} rank={rank} champ={meta.champions[s.open.id]} lane={s.open.lane} pool={s.store.pool} days={days} onRank={s.setRank} onClose={() => s.setOpen(null)} onOpen={(id) => s.setOpen({ id })} />
       )}
     </div>
   );
