@@ -422,7 +422,7 @@ export function DraftTable({ s, onPulse }: { s: Session; onPulse: (kind: PulseKi
                 </ol>
               ) : (
                 <p className="muted note">
-                  Você ainda não tem favoritos em {laneLabel(draft.lane)}. <button className="link" onClick={() => s.setEditing(true)}>Escolher favoritos</button>
+                  Você ainda não tem favoritos em {laneLabel(draft.lane)}. <button className="link" onClick={() => s.setEditing(draft.lane)}>Escolher favoritos</button>
                 </p>
               )}
               {pool.length > 0 && fallback && <p className="notice">Nenhum favorito sobrou. As melhores opções fora do seu pool estão logo abaixo.</p>}

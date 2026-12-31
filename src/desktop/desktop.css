@@ -609,6 +609,8 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-veil .setup__lanes button { grid-template-columns: none; justify-items: center; gap: 12px; padding: 20px 8px 16px; }
 .dk-veil .setup__lanes button:hover, .dk-veil .slot:hover:not(:disabled) { border-color: var(--gold); }
 .dk-veil .setup__foot { justify-items: center; }
+.dk-veil .setup__body--edit .setup__foot { margin: 0 -40px -32px; padding: 14px 40px 24px; }
+.dk-veil .setup__body--edit .slots--pool { grid-template-columns: repeat(3, 76px); }
 .dk-veil .setup__foot .paint { width: 340px; }
 .dk-veil .grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); padding: 4px 24px 28px; }
 .dk-veil .grid button:hover:not(:disabled) img { filter: brightness(1.2); }

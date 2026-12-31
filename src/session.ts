@@ -22,8 +22,9 @@ export interface Session {
   first: boolean;
   /** Há um draft em andamento. */
   ongoing: boolean;
-  editing: boolean;
-  setEditing: (on: boolean) => void;
+  /** A edição dos favoritos está aberta; uma rota quando foi pedida a partir dela. */
+  editing: Lane | boolean;
+  setEditing: (on: Lane | boolean) => void;
   strategy: boolean;
   setStrategy: (on: boolean) => void;
   open: { id: string; lane?: Lane } | null;

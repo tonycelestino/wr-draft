@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { champIcon, laneLabel, LANES } from '../data';
 import { MAX_POOL, type Lane, type Meta, type Pool, type Rank } from '../types';
 import { IconBack, IconCheck, IconClose, IconPlus, LaneIcon } from './Icons';
@@ -11,46 +11,80 @@ interface Props {
   /** Primeira vez: não dá para fechar sem salvar. */
   first: boolean;
   name?: string;
+  /** Rota de onde a edição foi pedida: fica à vista e, se ainda não tem favoritos, já abre a busca. */
+  focus?: Lane;
   onSave: (pool: Pool) => Promise<boolean>;
   onClose: () => void;
 }
 
-/** Cadastro do pool: primeiro as rotas que a pessoa joga, depois até três favoritos em cada uma. */
-export function PoolSetup({ meta, rank, initial, first, name, onSave, onClose }: Props) {
-  const started = Object.keys(initial).length > 0;
-  const [step, setStep] = useState<'lanes' | 'champs'>(started ? 'champs' : 'lanes');
-  const [lanes, setLanes] = useState<Lane[]>(() => LANES.map((l) => l.id).filter((l) => initial[l]));
-  const [pool, setPool] = useState<Pool>(initial);
-  const [target, setTarget] = useState<Lane | null>(null);
-  const [busy, setBusy] = useState(false);
+const ALL = LANES.map((l) => l.id);
 
-  const toggle = (lane: Lane) => setLanes(lanes.includes(lane) ? lanes.filter((l) => l !== lane) : LANES.map((l) => l.id).filter((l) => l === lane || lanes.includes(l)));
-  const of = (lane: Lane) => (pool[lane] ?? []).filter((id) => meta.champions[id]);
-  const missing = lanes.filter((l) => !of(l).length);
+/**
+ * Favoritos por rota. Na primeira vez é um cadastro em dois passos (as rotas que a pessoa joga, depois
+ * os campeões de cada uma); depois disso é uma tela só, com as cinco rotas abertas para pôr e tirar campeões.
+ */
+export function PoolSetup({ meta, rank, initial, first, name, focus, onSave, onClose }: Props) {
+  // Salvar o primeiro pool muda `first` com a tela ainda aberta: o modo é o de quando ela abriu
+  const [guided] = useState(first);
+  const [step, setStep] = useState<'lanes' | 'champs'>('lanes');
+  const [lanes, setLanes] = useState<Lane[]>([]);
+  const [pool, setPool] = useState<Pool>(initial);
+  const [target, setTarget] = useState<Lane | null>(!first && focus && !initial[focus]?.length ? focus : null);
+  const [leaving, setLeaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const focused = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    // entre chaves: nos navegadores novos scrollIntoView devolve uma promessa, e um efeito só pode devolver a limpeza
+    focused.current?.scrollIntoView({ block: 'center' });
+  }, []);
+
+  const toggle = (lane: Lane) => setLanes(ALL.filter((l) => (l === lane) !== lanes.includes(l)));
+  const of = (lane: Lane, from = pool) => (from[lane] ?? []).filter((id) => meta.champions[id]);
+  const shown = guided ? lanes : ALL;
+  const missing = guided ? lanes.filter((l) => !of(l).length) : [];
   const thin = lanes.some((l) => of(l).length === 1);
+  const empty = !ALL.some((l) => of(l).length);
+  const dirty = ALL.some((l) => of(l).join() !== of(l, initial).join());
 
   const save = async () => {
     setBusy(true);
-    await onSave(Object.fromEntries(lanes.map((l) => [l, of(l)])));
+    await onSave(Object.fromEntries(shown.map((l) => [l, of(l)])));
     setBusy(false);
     onClose();
   };
 
+  const note = guided
+    ? missing.length
+      ? `Falta escolher pelo menos um campeão em ${missing.map(laneLabel).join(', ')}.`
+      : thin
+        ? 'Com 2 ou 3 favoritos por rota você tem alternativa quando um for banido.'
+        : 'Tudo certo. O draft já vai abrir com eles.'
+    : empty
+      ? 'Deixe pelo menos um favorito em alguma rota.'
+      : leaving
+        ? 'Você tem alterações que ainda não foram salvas.'
+        : dirty
+          ? 'Alterações ainda não salvas.'
+          : '';
+
   return (
-    <div className="sheet setup" role="dialog" aria-modal="true" aria-label="Seus favoritos">
+    <div className="sheet setup" role="dialog" aria-modal="true" aria-label={guided ? 'Seus favoritos' : 'Editar favoritos'}>
       <div className="sheet__bar">
-        {step === 'champs' ? (
+        {guided && step === 'champs' ? (
           <button className="icon" onClick={() => setStep('lanes')} aria-label="Voltar para as rotas"><IconBack /></button>
-        ) : <span />}
-        <span className="eyebrow">Passo {step === 'lanes' ? 1 : 2} de 2</span>
-        {first ? <span className="setup__gap" /> : <button className="icon" onClick={onClose} aria-label="Fechar"><IconClose /></button>}
+        ) : <span className="setup__gap" />}
+        <span className="eyebrow">{guided ? `Passo ${step === 'lanes' ? 1 : 2} de 2` : 'Seu pool'}</span>
+        {guided
+          ? <span className="setup__gap" />
+          : <button className="icon" onClick={() => (dirty ? setLeaving(true) : onClose())} aria-label="Fechar"><IconClose /></button>}
       </div>
 
-      {step === 'lanes' ? (
+      {guided && step === 'lanes' ? (
         <div className="setup__body">
           <header>
             <h1>Quais rotas você joga?</h1>
-            <p className="muted">{first && name ? `Bem-vindo, ${name}. ` : ''}Marque todas as que você costuma pegar. Dá para mudar depois.</p>
+            <p className="muted">{name ? `Bem-vindo, ${name}. ` : ''}Marque todas as que você costuma pegar. Dá para mudar depois.</p>
           </header>
           <div className="setup__lanes">
             {LANES.map((l) => {
@@ -69,44 +103,54 @@ export function PoolSetup({ meta, rank, initial, first, name, onSave, onClose }:
           </div>
         </div>
       ) : (
-        <div className="setup__body">
+        <div className={`setup__body ${guided ? '' : 'setup__body--edit'}`}>
           <header>
-            <h1>Seus favoritos</h1>
-            <p className="muted">Até {MAX_POOL} por rota, em ordem de preferência: o primeiro é o seu principal.</p>
-          </header>
-          {lanes.map((lane) => {
-            const ids = of(lane);
-            return (
-              <section key={lane} className="setup__lane">
-                <h2><LaneIcon lane={lane} size={16} /> {laneLabel(lane)}</h2>
-                <div className="slots slots--pool">
-                  {Array.from({ length: MAX_POOL }, (_, i) => {
-                    const c = ids[i] ? meta.champions[ids[i]] : null;
-                    return c ? (
-                      <button key={i} className="slot slot--full" onClick={() => setPool({ ...pool, [lane]: ids.filter((id) => id !== c.id) })} aria-label={`Remover ${c.name} de ${laneLabel(lane)}`}>
-                        <img src={champIcon(meta, c)} alt="" />
-                        <span className="slot__x"><IconClose /></span>
-                        <span className="slot__name">{c.name}</span>
-                      </button>
-                    ) : (
-                      <button key={i} className="slot" disabled={i > ids.length} onClick={() => setTarget(lane)} aria-label={`Adicionar favorito em ${laneLabel(lane)}`}>
-                        <IconPlus />
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-          <div className="setup__foot">
-            <p className="muted note">
-              {missing.length
-                ? `Falta escolher pelo menos um campeão em ${missing.map(laneLabel).join(', ')}.`
-                : thin
-                  ? 'Com 2 ou 3 favoritos por rota você tem alternativa quando um for banido.'
-                  : 'Tudo certo. O draft já vai abrir com eles.'}
+            <h1>{guided ? 'Seus favoritos' : 'Editar favoritos'}</h1>
+            <p className="muted">
+              {guided
+                ? `Até ${MAX_POOL} por rota, em ordem de preferência: o primeiro é o seu principal.`
+                : `Toque no + para adicionar e no campeão para tirar. Até ${MAX_POOL} por rota; o primeiro é o seu principal.`}
             </p>
-            <button className="paint" disabled={busy || !!missing.length} onClick={save}>{busy ? 'Salvando…' : 'Salvar favoritos'}</button>
+          </header>
+          <div className="setup__list">
+            {shown.map((lane) => {
+              const ids = of(lane);
+              return (
+                <section key={lane} ref={lane === focus ? focused : undefined} className="setup__lane">
+                  <h2>
+                    <LaneIcon lane={lane} size={16} /> {laneLabel(lane)}
+                    {!guided && <small>{ids.length ? `${ids.length} de ${MAX_POOL}` : 'sem favoritos'}</small>}
+                  </h2>
+                  <div className="slots slots--pool">
+                    {Array.from({ length: MAX_POOL }, (_, i) => {
+                      const c = ids[i] ? meta.champions[ids[i]] : null;
+                      return c ? (
+                        <button key={i} className="slot slot--full" onClick={() => setPool({ ...pool, [lane]: ids.filter((id) => id !== c.id) })} aria-label={`Remover ${c.name} de ${laneLabel(lane)}`}>
+                          <img src={champIcon(meta, c)} alt="" />
+                          <span className="slot__x"><IconClose /></span>
+                          <span className="slot__name">{c.name}</span>
+                        </button>
+                      ) : (
+                        <button key={i} className="slot" disabled={i > ids.length} onClick={() => setTarget(lane)} aria-label={`Adicionar favorito em ${laneLabel(lane)}`}>
+                          <IconPlus />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+          <div className="setup__foot">
+            {note && <p className="muted note" role="status">{note}</p>}
+            {guided || dirty ? (
+              <button className="paint" disabled={busy || empty || !!missing.length} onClick={save}>
+                {busy ? 'Salvando…' : guided ? 'Salvar favoritos' : 'Salvar alterações'}
+              </button>
+            ) : (
+              <button className="paint" onClick={onClose}>Concluir</button>
+            )}
+            {leaving && dirty && <button className="link link--center" onClick={onClose}>Sair sem salvar</button>}
           </div>
         </div>
       )}
