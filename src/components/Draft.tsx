@@ -7,6 +7,7 @@ import { Lanes } from './Lanes';
 import { PickCard, PickName, PickWhy } from './PickCard';
 import { Picker } from './Picker';
 import { Scoreboard } from './Scoreboard';
+import { ShareDraft } from './ShareDraft';
 
 type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' };
 
@@ -212,6 +213,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
       </section>
 
       {board && <Scoreboard score={board} />}
+      {board && <ShareDraft meta={meta} rank={rank} draft={draft} score={board} />}
 
       <section className="block">
         <div className="block__head">

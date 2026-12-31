@@ -140,6 +140,9 @@ export function buildBrief(meta: Meta, input: DraftInput): string {
   return out.join('\n');
 }
 
+/** As três fases do plano. Cada uma abre com uma linha "Força: alta|média|baixa", que a tela vira em curva. */
+export const PHASES = ['Níveis 1 a 4', 'Meio de jogo', 'Fim de jogo'];
+
 export const SECTIONS = ['Condição de vitória', 'Níveis 1 a 4', 'Meio de jogo', 'Fim de jogo', 'Ameaças', 'Seu papel nas lutas', 'Ajuste de item'];
 
 export const SYSTEM = `Você é um treinador de Wild Rift (o League of Legends para celular). O jogador acabou de fechar o draft de uma partida ranqueada e vai ler o seu plano na tela de carregamento, no celular, em cerca de 40 segundos. Depois disso a partida começa e ele não volta ao texto. Por isso o plano precisa ser curto, concreto e fácil de lembrar: o que fazer, não teoria.
@@ -170,6 +173,8 @@ Quem você foca ou protege e quando entra.
 
 ## Ajuste de item
 Um ajuste na build para esta partida, escolhido entre os itens situacionais da mensagem quando houver um que sirva, e o motivo.
+
+As seções Níveis 1 a 4, Meio de jogo e Fim de jogo começam com uma linha que traz só "Força: alta", "Força: média" ou "Força: baixa": o quanto o campeão do jogador pesa naquela fase desta partida, contra este time (pico de poder do kit, da build e do confronto direto). O aplicativo desenha a curva de força com essas três linhas, então escreva exatamente uma dessas três formas; elas não contam no total de palavras e o texto da seção vem na linha seguinte.
 
 Cada seção tem uma ou duas frases curtas (a de ameaças, duas linhas de uma frase). O total fica perto de 170 palavras. Sem introdução, sem despedida, sem negrito, sem outros títulos.
 

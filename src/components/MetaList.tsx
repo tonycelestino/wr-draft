@@ -3,6 +3,7 @@ import { champIcon, fmtDate, fmtPct, standings } from '../data';
 import type { Lane, Meta, Rank } from '../types';
 import { Delta } from './Delta';
 import { Lanes } from './Lanes';
+import { MetaShift } from './MetaShift';
 
 type Sort = 'power' | 'wr' | 'pr' | 'br';
 
@@ -20,7 +21,10 @@ export function MetaList({ meta, rank, initialLane, onOpen }: { meta: Meta; rank
   );
 
   return (
+    <>
+    <MetaShift meta={meta} rank={rank} onOpen={onOpen} />
     <section className="block">
+      <div className="block__head"><h2>Tier list</h2></div>
       <Lanes value={lane} onChange={setLane} label="Rota" />
       {meta.deltaFrom && <p className="muted hint table__note">Setas: variação da taxa de vitória desde {fmtDate(meta.deltaFrom).replace(/\.$/, '')}.</p>}
       <div className="table">
@@ -48,5 +52,6 @@ export function MetaList({ meta, rank, initialLane, onOpen }: { meta: Meta; rank
         {!rows.length && <p className="muted empty">Sem estatísticas para esta rota.</p>}
       </div>
     </section>
+    </>
   );
 }
