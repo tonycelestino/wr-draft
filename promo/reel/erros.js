@@ -29,10 +29,11 @@ export const COVER = {
 /**
  * Os cinco erros. `at` é o corte; `title` e `line` são os instantes em que a narração chega ao título e à frase.
  * `tone` escolhe a tinta da arte (inimigo = Cintila, aliado = Hextec) e `x` é onde o rosto fica na faixa.
+ * `note` é o instante em que entra o recado com o número real do campeão: cedo, para dar tempo de ler.
  */
 export const ERRORS = [
   { at: 4, title: 4.82, line: 7.65, id: 'Yasuo', tone: 'enemy', x: 700, head: ['Pegar o main', '*contra o counter*'], text: 'Maestria não apaga confronto ruim.' },
-  { at: 10.5, title: 11.44, line: 13.21, id: 'MasterYi', tone: 'enemy', x: 740, head: ['Banir o campeão', '*da moda*'], text: 'Bana quem ameaça o que você joga.', note: true },
+  { at: 10.5, title: 11.44, line: 13.21, id: 'MasterYi', tone: 'enemy', x: 740, head: ['Banir o campeão', '*da moda*'], text: 'Bana quem ameaça o que você joga.', note: 11.9 },
   { at: 16, title: 16.89, line: 18.93, id: 'Syndra', tone: 'enemy', x: 520, head: ['Um time inteiro', 'de *um dano só*'], text: 'O inimigo fecha armadura e pronto.' },
   { at: 21.5, title: 22.32, line: 23.98, id: 'Braum', tone: 'ally', x: 760, head: ['Ninguém na', '*linha de frente*'], text: 'Alguém precisa começar a luta.' },
   { at: 26.5, title: 27.4, line: 29.56, id: 'Ezreal', tone: 'ally', x: 620, head: ['Revelar o pick', '*cedo demais*'], text: 'Quem escolhe primeiro mostra o jogo.' },
@@ -62,7 +63,7 @@ export const MUSIC = {
 export const CUES = [
   ['impact', 0, 0.6], ['brush', 0.02, 0.6],
   ...ERRORS.flatMap((e) => [['brush', e.at - 0.2, 0.55], ['whoosh', e.at - 0.18, 0.32], ['stamp', e.at + 0.04, 0.42]]),
-  ['tick', ERRORS[1].line + 1.1, 0.35],
+  ['tick', ERRORS[1].note, 0.35],
   ['riser', END.at - 2.22, 0.45],
   ['brush', END.at - 0.2, 0.7], ['impact', END.at, 0.8], ['zap', END.at, 0.45],
   ['stamp', END.swap, 0.5], ['brush', END.swap + 0.48, 0.55],

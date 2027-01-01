@@ -113,7 +113,7 @@ function error(i) {
   let note = null;
   if (e.note) {
     const yi = stats.lanes.jungle.traps.find((x) => x.id === e.id);
-    note = makeNote(`Master Yi: ${pct(yi.br)} de ban, ${pct(yi.wr)} de vitória`, { x: 96, y: 862, color: 'var(--bad)', rot: -3, size: 38 });
+    note = makeNote(`Master Yi: ${pct(yi.br)} de ban, ${pct(yi.wr)} de vitória`, { x: 84, y: 866, color: 'var(--bad)', rot: -3, size: 42 });
     el.append(note.el);
   }
   el.append(rule);
@@ -149,7 +149,7 @@ function error(i) {
       // Um risco de tinta sublinha o que está errado.
       const hu = ease.out3(go(t, e.title + 0.55, 0.3));
       if (hu > 0) fx.strokes.push(stroke(under.x, under.y, -0.035, 'brasa', 70 + i, { len: under.len, width: 17, dry: 0.82, alpha: 0.95, head: hu }));
-      note?.draw(t, e.line + 1.1, 99);
+      note?.draw(t, e.note, 99);
     },
   };
 }
