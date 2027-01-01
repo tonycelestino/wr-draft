@@ -1,6 +1,20 @@
-import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// A abertura vai inteira dentro do index.html, com as imagens: aparece antes de qualquer outro arquivo chegar
+const intro = (): Plugin => {
+  const file = (name: string) => readFileSync(new URL(`./src/intro/${name}`, import.meta.url));
+  const html = () => file('intro.html').toString().replace(/\{\{(.+?)\}\}/g, (_, name) => `data:image/webp;base64,${file(name).toString('base64')}`);
+  return {
+    name: 'intro',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (page) => page.replace(/<!-- abertura.*?-->/, () => `<style>${file('intro.css')}</style>\n${html()}<script>${file('intro.js')}</script>`),
+    },
+  };
+};
 
 // base relativa: funciona no GitHub Pages (subpasta) e dentro do Capacitor
 export default defineConfig({
@@ -9,6 +23,7 @@ export default defineConfig({
   build: { rolldownOptions: { input: { app: 'index.html', privacidade: 'privacidade.html' } } },
   plugins: [
     react(),
+    intro(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.svg'],
