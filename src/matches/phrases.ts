@@ -1,8 +1,8 @@
-import { fmtClock, goldSources, me as mine, rival as rivalOf, type GoldFrom, type Player, type Result, type Timeline } from '../../supabase/functions/matches/core';
+import { fmtClock, goldSources, me as mine, OBJECTIVE_PT, rival as rivalOf, type GoldFrom, type ObjectiveKind, type Player, type Result, type Timeline } from '../../supabase/functions/matches/core';
 import type { Claim, Reading } from '../../supabase/functions/matches/reading';
 import { fmtDate, laneLabel, RANKS, wrTone } from '../data';
 import type { Champion, Lane, Meta, Rank } from '../types';
-import { atLane, BUILD_PT, lanePairs, PHASE_PT, signed, topDamage, type BuildLine, type BuildView, type DraftLink, type DraftView, type Phase, type PhaseMarks } from './insight';
+import { atLane, BUILD_PT, hasKinds, lanePairs, objectives, PHASE_PT, signed, topDamage, type BuildLine, type BuildView, type DraftLink, type DraftView, type Phase, type PhaseMarks } from './insight';
 import { dec, num, RESULT_PT, when } from './parts';
 import type { ChampLine, Match, MatchData } from './stats';
 
@@ -51,11 +51,14 @@ export function phaseText(inside: PhaseMarks, last: boolean, duration: number | 
   const kills = inside.allyKills + inside.enemyKills
     ? `No gráfico, ${marks(inside.allyKills)} de abate do seu time e ${marks(inside.enemyKills).replace(/ marcas?$/, '')} do inimigo. `
     : 'Nenhuma marca de abate neste trecho. ';
+  // Com o tipo guardado: "seu time, dragão aos 6:57 e arauto aos 7:39". Sem ele, só os horários
+  const team = (name: string, at: number[], kinds: (ObjectiveKind | null)[]) => {
+    if (!at.length) return '';
+    if (!kinds.some(Boolean)) return `${name} aos ${list(at.map(fmtClock))}`;
+    return `${name}, ${list(at.map((s, i) => `${kinds[i] ? OBJECTIVE_PT[kinds[i]!] : 'um objetivo sem tipo'} aos ${fmtClock(s)}`))}`;
+  };
   const objectives = inside.allyObjectives.length + inside.enemyObjectives.length
-    ? `Objetivos: ${[
-        inside.allyObjectives.length ? `seu time aos ${list(inside.allyObjectives.map(fmtClock))}` : '',
-        inside.enemyObjectives.length ? `inimigo aos ${list(inside.enemyObjectives.map(fmtClock))}` : '',
-      ].filter(Boolean).join('; ')}.`
+    ? `Objetivos: ${[team('seu time', inside.allyObjectives, inside.allyKinds), team('inimigo', inside.enemyObjectives, inside.enemyKinds)].filter(Boolean).join('; ')}.`
     : 'Nenhum objetivo neste trecho.';
   const end = last && duration ? ` A partida terminou aos ${fmtClock(duration)}, em ${RESULT_PT[result].toLowerCase()}.` : '';
   return `${kills}${objectives}${end}`;
@@ -67,7 +70,13 @@ export function killMarksNote(tl: Timeline, data: MatchData): string {
   return `O gráfico traz ${tl.allyKills.length} e ${tl.enemyKills.length} marcas de abate; o placar, ${data.allyKills} e ${data.enemyKills} abates. As marcas não contam cada abate. `;
 }
 
-export const OBJECTIVES_NOTE = 'Os objetivos vêm do print sem o tipo (dragão, arauto ou barão).';
+/** O que a tela sabe sobre o tipo dos objetivos desta partida. */
+export function objectivesNote(tl: Timeline): string {
+  if (!hasKinds(tl)) return 'Os objetivos desta partida foram guardados sem o tipo (dragão, arauto ou barão).';
+  const unknown = objectives(tl).filter((o) => !o.kind).length;
+  const missed = unknown === 1 ? '; 1 marca ficou sem tipo (ícone coberto ou fora dos três)' : unknown ? `; ${unknown} marcas ficaram sem tipo (ícone coberto ou fora dos três)` : '';
+  return `O tipo de cada objetivo vem do ícone do gráfico${missed}.`;
+}
 
 // ---------- Você ----------
 

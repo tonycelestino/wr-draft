@@ -85,7 +85,35 @@ describe('gráfico de ouro', () => {
     expect(readGraph(await print('item'))).toBeNull();
     expect(readGraph(await print('scoreboard'))).toBeNull();
   });
+  it('diz qual objetivo é cada marca pelo desenho do ícone, e deixa sem tipo o que não reconhece', async () => {
+    // Conferido no print: uma torre e um arauto meio coberto (sem tipo), depois dragão e barão; do inimigo, uma marca coberta
+    const g = readGraph(graph)!;
+    expect(g.allyObjectiveKinds).toEqual([null, null, 'dragon', 'baron']);
+    expect(g.enemyObjectiveKinds).toEqual([null]);
+    const t = toTimeline(g, match())!;
+    expect(t.allyObjectiveKinds).toEqual(g.allyObjectiveKinds);
+    expect(t.allyObjectiveKinds).toHaveLength(t.allyObjectives.length);
+    // A partida longa: arauto, dragão, barão, dragão e um ícone que não é nenhum dos três; do inimigo, dragão e barão
+    for (const width of [1200, 1600, 2388]) {
+      const long = readGraph(await print('graph-long', width))!;
+      expect(long.allyObjectiveKinds, String(width)).toEqual(['herald', 'dragon', 'baron', 'dragon', null]);
+      expect(long.enemyObjectiveKinds, String(width)).toEqual(['dragon', 'baron']);
+    }
+  });
+  it('lê o print inteiro de uma derrota, em que o último trecho da curva passa de um passo', async () => {
+    // 16:44, o seu time atrás do começo ao fim. Na legenda do print: dragão, arauto, barão
+    const g = readGraph(await print('graph-loss'))!;
+    expect(g.points).toHaveLength(18);
+    expect(Math.abs(g.seconds / 1004 - 1)).toBeLessThan(0.02);
+    expect(g.points.at(-1)!.lead).toBeLessThan(-10);
+    expect(g.allyObjectiveKinds).toEqual(['dragon', 'herald', 'dragon']);
+    expect(g.enemyObjectiveKinds).toEqual(['baron', 'dragon']);
+    const at = (x: number) => Math.round((x * 1004) / 60);
+    expect(g.allyObjectives.map(at)).toEqual([7, 8, 12]);
+    expect(g.enemyObjectives.map(at)).toEqual([13, 16]);
+  });
   it('lê a partida longa em qualquer redução, com os pontos já apagados', async () => {
+
     // 24:24 e 26 pontos: antes, um só ponto apagado derrubava a leitura
     const file = 'tests/prints/graph-long.jpg';
     // A altura de cada ponto, medida à mão no print

@@ -1,7 +1,7 @@
 // Leitura dos prints no aparelho, sem IA: os dez retratos e o gráfico de ouro. Só contas sobre pixels, sem DOM,
 // para rodar igual no navegador e nos testes. Cada leitura confere a si mesma e devolve null na dúvida:
 // quem chama manda esse pedaço para a leitura por IA, como era antes.
-import type { MatchData, Timeline } from '../../supabase/functions/matches/core';
+import type { MatchData, ObjectiveKind, Timeline } from '../../supabase/functions/matches/core';
 
 /** Uma imagem em RGBA, como o canvas entrega. */
 export interface Pixels {
@@ -208,6 +208,55 @@ const isRed = (r: number, g: number, b: number) => r > 140 && g < 90 && b < 110;
 /** A linha da curva, que é fina e sai misturada com o fundo num print reduzido. */
 const isLine = (r: number, g: number, b: number) => (b > 120 && g > 90 && b - r > 70) || (r > 95 && r - g > 45 && r - b > 30);
 
+const SHAPE = 12;
+/** O desenho de uma mancha numa grade de 12 por 12, sem esticar: quanto de cada casa passa no teste de cor. */
+function shape(img: Pixels, b: Blob, test: (r: number, g: number, b: number) => boolean): number[] {
+  const side = Math.max(wide(b), tall(b));
+  const left = b.x0 - (side - wide(b)) / 2, top = b.y0 - (side - tall(b)) / 2;
+  const out = new Array(SHAPE * SHAPE).fill(0);
+  for (let y = 0; y < SHAPE; y++) {
+    for (let x = 0; x < SHAPE; x++) {
+      const ax = left + (x * side) / SHAPE, ay = top + (y * side) / SHAPE;
+      let sum = 0, n = 0;
+      for (let py = Math.floor(ay); py < Math.max(Math.floor(ay) + 1, Math.round(ay + side / SHAPE)); py++) {
+        for (let px = Math.floor(ax); px < Math.max(Math.floor(ax) + 1, Math.round(ax + side / SHAPE)); px++) {
+          if (px < b.x0 || px > b.x1 || py < b.y0 || py > b.y1) { n++; continue; }
+          const p = (py * img.width + px) * 4;
+          if (test(img.data[p], img.data[p + 1], img.data[p + 2])) sum++;
+          n++;
+        }
+      }
+      out[y * SHAPE + x] = n ? sum / n : 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * O desenho dos três ícones de objetivo, 12 por 12, de 0 a f, tirados da legenda do próprio gráfico (dragão, arauto, barão).
+ * O barão entra duas vezes: o queixo dele é um pedaço solto, que numa marca pequena pode ficar de fora da mancha.
+ */
+const KINDS: [ObjectiveKind, string][] = [
+  ['dragon', '00300000030000c002200c3010f41bb45f51a2fdcffddf7afffffffffffcbfb5bffe5df927c02dd50da2005a2550a30000094860a00000000aa0200000000fc20000000008500000'],
+  ['herald', '000000000000220007500022c5003ff2005afd20dffa02dfcfd3affa5dfa2dffffffffd2007cffffc7027d00cffa02d70dd83dd3add002dd7237dd200002800a2000000000000000'],
+  ['baron', '008000000a4000e100001d2000f605606f4000fc3ad2cf4005dff97fff830dfff40fffe308faf52faf9001d4aa9b5d300048bffb941003704dd50760007233232500000005700000'],
+  ['baron', '0830000000800a80000005700ad0022008800af30cc23da00afc7dd8cfa0dafff33dffcadffff00afffd8fdff00afdf80ac5d77f57a203d5cddd7d300305affd52330c702aa303a3'],
+];
+/** Nas marcas medidas o ícone certo fica de 0,80 para cima e uma marca meio coberta por outra, ou de outro desenho, até 0,62. */
+const KIND_SURE = 0.72;
+const KIND_MARGIN = 0.15;
+let kindModels: [ObjectiveKind, number[]][] | null = null;
+
+/** Qual objetivo é a marca, pelo desenho. null quando não parece nenhum dos três (marca coberta por outra, ou um ícone que o app não conhece). */
+function objectiveKind(img: Pixels, b: Blob, test: (r: number, g: number, b: number) => boolean): ObjectiveKind | null {
+  kindModels ??= KINDS.map(([kind, hex]) => [kind, center([...hex].map((c) => parseInt(c, 16)))]);
+  const drawn = center(shape(img, b, test));
+  const best: Partial<Record<ObjectiveKind, number>> = {};
+  for (const [kind, model] of kindModels) best[kind] = Math.max(best[kind] ?? -1, model.reduce((s, v, i) => s + v * drawn[i], 0));
+  const [first, second] = (Object.entries(best) as [ObjectiveKind, number][]).sort((x, y) => y[1] - x[1]);
+  return first[1] >= KIND_SURE && first[1] - second[1] >= KIND_MARGIN ? first[0] : null;
+}
+
 /** O desenho de cada algarismo da escala, 12 por 14, de 0 a f. O 0, o 3, o 6 e o 9 vêm de um print; os outros, de uma fonte parecida. */
 const DW = 12, DH = 14;
 const DIGITS = '003999aa610002a83238c70018b10001ad304d7000006f707e5000003fa08e4000002da09d4000002db08d4000002db08e4000002da07e5000003e904e8000005e602ac200019a1003ca5348a4000049aa994000,000006efc0000001afdfc000000cf81fc000000a400fc0000000000fc0000000000fc0000000000fc0000000000fc0000000000fc0000000000fc0000000000fc0000000000fc0000000000fc0000000000fc000,0006bca5000001bfecef900009f70019f6000ed00001fb0003300001fb0000000006f7000000002ee100000003ee200000001df400000000bf500000000af700000001af800000000bfd999999000fffffffff00,00269aa8300003bc979cd4000bd50004fc2009610000bf4000000000cd3000000005d810000178bda2000000568ac81000000001bf60000000005fa0095000005fa00fc30001af600afc656ae810028bddcb6100,0000004ff300000000dff300000005fbf30000002e88f3000000be08f3000006f708f300001ec008f300008f3008f30001e90008f3000af6555af7500dfffffffff000000008f30000000008f30000000008f300,00bcccccc10000fdbbbbb10002f60000000004f40000000005f20100000007f8dfe9100009fd98cfa00000000006f60000000000ea0000000000cb0007600000ea000ae30008f40001dfb9df9000002aefc70000,000489984000005db88cd50003c81003cc202ac1000069205e80000000007e71344200008fb9abbca4008f931113ce408e5000007f807f6000005f804ea000006f7018e61003cc2001ac755ab3000027aaa83000,0ccccccccc000bbbbbbbff0000000004fa000000000be2000000004f7000000000be1000000004f8000000000cf2000000004fa000000000cf3000000005f9000000000ce1000000003f8000000000be10000000,0005aca5000000afb9bfa00004f70007f40007f10001f70006f20002f60001db303cd100002dfffd200000bfb9bfb00008f40004f8000ea00000ae000fa00000af000be10001eb0003ee979ee2000029efd92000,00279aa9400001cd957ee60007d51005dd100c8000005f600d7000001d900da000001ca00ae732237eb0019cdcba9ea0000024202d90000000003e60075000019e2008d51019e80003eeb8be91000038ab941000'.split(',');
@@ -289,6 +338,9 @@ export interface Graph {
   enemyKills: number[];
   allyObjectives: number[];
   enemyObjectives: number[];
+  /** Qual objetivo é cada marca, na mesma ordem; null onde o desenho não foi reconhecido. */
+  allyObjectiveKinds: (ObjectiveKind | null)[];
+  enemyObjectiveKinds: (ObjectiveKind | null)[];
 }
 
 /** O jogo marca um ponto a cada 59,4 segundos, medido contra a régua de tempo do próprio gráfico. */
@@ -355,9 +407,12 @@ function curve(img: Pixels, white: number): { dots: Blob[]; beat: number } | nul
   for (let i = 1; i < seen.length; i++) {
     const from = midX(seen[i - 1]);
     // No último trecho o passo pode sobrar: o fim da partida não cai num ponto certo
-    const n = i === 1 ? 1 : i === seen.length - 1 ? Math.ceil(gaps[i - 1] / beat - 0.1) : steps[i - 2];
+    const last = i === seen.length - 1;
+    const n = i === 1 ? 1 : last ? Math.ceil(gaps[i - 1] / beat - 0.1) : steps[i - 2];
     for (let k = 1; k < n; k++) {
       const dot = faintDot(img, from + beat * k, seen[i - 1]);
+      // Quando a partida acaba pouco depois de um ponto cheio, o jogo não desenha esse ponto: o último trecho passa de um passo
+      if (!dot && last && k === n - 1 && gaps[i - 1] < beat * 1.6) break;
       if (!dot) return null;
       dots.push(dot);
     }
@@ -424,15 +479,18 @@ function graphAt(img: Pixels, white: number): Graph | null {
   const icons = (y0: number, y1: number, test: typeof isBlue) =>
     blobs(img, { x0: left, x1: right + H * 0.01, y0, y1 }, test, Math.max(2, Math.round(H * 0.003)))
       .filter((b) => wide(b) > H * 0.008 && b.area > H * H * 0.00002)
-      .map((b) => at(midX(b)))
-      .sort((a, b) => a - b);
+      .map((b) => ({ at: at(midX(b)), kind: objectiveKind(img, b, test) }))
+      .sort((a, b) => a.at - b.at);
+  const ally = icons(top, half - 2, isBlue), enemy = icons(top, half - 2, isRed);
   return {
     seconds: (span / beat) * BEAT,
     points: dots.map((d, i) => ({ at: i ? at(midX(d)) : 0, lead: (zero - midY(d)) / ruler.perK })),
-    allyKills: icons(half + 2, bottom, isBlue),
-    enemyKills: icons(half + 2, bottom, isRed),
-    allyObjectives: icons(top, half - 2, isBlue),
-    enemyObjectives: icons(top, half - 2, isRed),
+    allyKills: icons(half + 2, bottom, isBlue).map((m) => m.at),
+    enemyKills: icons(half + 2, bottom, isRed).map((m) => m.at),
+    allyObjectives: ally.map((m) => m.at),
+    enemyObjectives: enemy.map((m) => m.at),
+    allyObjectiveKinds: ally.map((m) => m.kind),
+    enemyObjectiveKinds: enemy.map((m) => m.kind),
   };
 }
 
@@ -456,5 +514,9 @@ export function toTimeline(g: Graph, m: MatchData): Timeline | null {
   };
   const lead = Array.from({ length: Math.floor(m.duration / 60) }, (_, i) => Math.round(leadAt(((i + 1) * 60) / m.duration!) * 10) / 10 || 0);
   const clock = (list: number[]) => list.map((at) => Math.round(at * m.duration!));
-  return { allyGold, enemyGold, lead, allyKills: clock(g.allyKills), enemyKills: clock(g.enemyKills), allyObjectives: clock(g.allyObjectives), enemyObjectives: clock(g.enemyObjectives) };
+  return {
+    allyGold, enemyGold, lead, allyKills: clock(g.allyKills), enemyKills: clock(g.enemyKills),
+    allyObjectives: clock(g.allyObjectives), enemyObjectives: clock(g.enemyObjectives),
+    allyObjectiveKinds: g.allyObjectiveKinds, enemyObjectiveKinds: g.enemyObjectiveKinds,
+  };
 }

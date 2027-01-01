@@ -1,6 +1,6 @@
 // As contas de uma partida que a página mostra e que a leitura por IA recebe prontas: os trechos da linha do tempo,
 // as rotas lado a lado e a build contra o guia. Sem dependências: roda igual no Deno (função), no navegador e no Node.
-import { goldSources, type GoldFrom, type Item, type Lane, type MatchData, type Player, type Result, type Timeline } from './core.ts';
+import { goldSources, OBJECTIVE_KINDS, OBJECTIVE_PT, OBJECTIVES_PT, type GoldFrom, type Item, type Lane, type MatchData, type ObjectiveKind, type Player, type Result, type Timeline } from './core.ts';
 
 /** O que estas contas precisam do Meta: o guia de cada campeão por rota. */
 export interface Guide {
@@ -187,16 +187,45 @@ export interface PhaseMarks {
   /** Segundos de jogo de cada objetivo dentro do trecho. */
   allyObjectives: number[];
   enemyObjectives: number[];
+  /** O tipo de cada objetivo do trecho, na mesma ordem; null onde o ícone não foi reconhecido ou a partida não guarda o tipo. */
+  allyKinds: (ObjectiveKind | null)[];
+  enemyKinds: (ObjectiveKind | null)[];
+}
+
+export interface Objective {
+  /** Segundos de jogo. */
+  s: number;
+  side: 'ally' | 'enemy';
+  kind: ObjectiveKind | null;
+}
+
+/** Os objetivos dos dois times em ordem de tempo, cada um com o tipo quando a partida o guarda. */
+export function objectives(tl: Timeline | null): Objective[] {
+  if (!tl) return [];
+  const of = (side: 'ally' | 'enemy', at: number[], kinds?: (ObjectiveKind | null)[]) => at.map((s, i) => ({ s, side, kind: (kinds?.length === at.length && kinds[i]) || null }));
+  return [...of('ally', tl.allyObjectives, tl.allyObjectiveKinds), ...of('enemy', tl.enemyObjectives, tl.enemyObjectiveKinds)].sort((a, b) => a.s - b.s);
+}
+
+/** A partida guarda o tipo de pelo menos um objetivo? Partidas importadas antes disso só têm o horário e o time. */
+export const hasKinds = (tl: Timeline | null): boolean => objectives(tl).some((o) => o.kind);
+
+/** "2 dragões e 1 arauto": quantos objetivos de cada tipo, na ordem dragão, arauto, barão. Vazio sem nenhum tipo. */
+export function kindCount(list: (ObjectiveKind | null)[]): string {
+  const parts = OBJECTIVE_KINDS.map((k) => [k, list.filter((x) => x === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${n === 1 ? OBJECTIVE_PT[k] : OBJECTIVES_PT[k]}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : (parts[0] ?? '');
 }
 
 /** As marcas do gráfico (abates e objetivos) que caem dentro do trecho. O último trecho inclui o instante final. */
 export function phaseMarks(p: Phase, tl: Timeline, lastPhase: boolean): PhaseMarks {
   const inside = (s: number) => s >= p.from * 60 && (lastPhase || s < p.to * 60);
+  const all = objectives(tl).filter((o) => inside(o.s));
   return {
     allyKills: tl.allyKills.filter(inside).length,
     enemyKills: tl.enemyKills.filter(inside).length,
     allyObjectives: tl.allyObjectives.filter(inside),
     enemyObjectives: tl.enemyObjectives.filter(inside),
+    allyKinds: all.filter((o) => o.side === 'ally').map((o) => o.kind),
+    enemyKinds: all.filter((o) => o.side === 'enemy').map((o) => o.kind),
   };
 }
 

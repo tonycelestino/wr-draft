@@ -1,6 +1,6 @@
 // A leitura de uma partida: o que a IA escreve por cima dos números. O formato, a conferência e o pedido ao modelo.
 // Sem dependências: roda igual no Deno (função), no navegador (app) e no Node (testes).
-import { fmtClock, LANE_PT, me, type MatchData } from './core.ts';
+import { fmtClock, LANE_PT, me, OBJECTIVE_PT, type MatchData, type ObjectiveKind } from './core.ts';
 import { EVIDENCE, sheet, type CoachMeta, type Evidence, type Ledger, type Rank, type Sheet } from './sheet.ts';
 import type { Catalog } from './facts.ts';
 
@@ -228,7 +228,7 @@ const RULES = [
   '5. Todo número que você escrever tem de estar nos dados ou nos fatos, copiado como está: sem arredondar e sem fazer conta nova. Vale também para horários.',
   '6. Numa derrota, uma frase diz em que trecho a vantagem se perdeu e o que os números mostram ali; numa vitória, em que trecho ela foi construída. Use os trechos e os minutos dos fatos.',
   '7. Uma frase compara o jogador com o rival de rota. Outra avalia o time: quem carregou cada lado e que rota pesou mais, sem culpar ninguém além do que os números mostram.',
-  '8. Os prints não mostram posição no mapa, visão, nem quem fez cada objetivo ou abate. Isso só pode aparecer como hipótese ou vindo do relato.',
+  '8. Os prints não mostram posição no mapa, visão, nem qual jogador fez cada objetivo ou abate. Isso só pode aparecer como hipótese ou vindo do relato. Quando os fatos trazem o tipo do objetivo (dragão, arauto, barão), chame-o pelo nome; sem o tipo, diga só "objetivo".',
   '9. at: a aba onde está a evidência da frase: "tempo" (linha do tempo), "voce" (jogador contra o rival), "time" (rotas e time), "ouro" (origem do ouro), "draft" ou "build". Use só as abas que aparecem nos fatos. minute: o minuto da linha do tempo a que a frase se refere, ou null.',
   '10. build: de 1 a 3 frases, kind "n" ou "h", sobre os itens do jogador: o que saiu do guia, o que faltou e se a escolha combina com o time inimigo. Não recomende item que já está no inventário; componente não é item completo. Sem o bloco [build] nos fatos, build é [].',
   '11. question: UMA pergunta curta sobre algo que os prints não mostram e que mudaria a leitura, de preferência sobre o campeão e o papel do jogador, com 2 ou 3 respostas curtas (label). note diz, em uma frase, o que muda na leitura ou no plano se a resposta for aquela. Se o relato já responde o que importa, question é null.',
@@ -283,6 +283,11 @@ export function readingRequest(m: MatchData, meta: CoachMeta, cat: Catalog | nul
       ally_kills_at: tl.allyKills.map(fmtClock), enemy_kills_at: tl.enemyKills.map(fmtClock),
       ally_objectives_at: tl.allyObjectives.map(fmtClock), enemy_objectives_at: tl.enemyObjectives.map(fmtClock),
     };
+    // O tipo de cada objetivo, na ordem dos horários, quando a partida o guarda
+    const kinds = (list?: (ObjectiveKind | null)[]) => list?.map((k) => (k ? OBJECTIVE_PT[k] : null));
+    if (tl.allyObjectiveKinds?.some(Boolean) || tl.enemyObjectiveKinds?.some(Boolean)) {
+      Object.assign(data.timeline as object, { ally_objectives_kind: kinds(tl.allyObjectiveKinds) ?? [], enemy_objectives_kind: kinds(tl.enemyObjectiveKinds) ?? [] });
+    }
   }
   const facts = sheet(m, meta, cat, rank);
   facts.ledger.walk(data);

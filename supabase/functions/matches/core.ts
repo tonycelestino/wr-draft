@@ -69,7 +69,16 @@ export interface Timeline {
   enemyKills: number[];
   allyObjectives: number[];
   enemyObjectives: number[];
+  /** Qual objetivo é cada marca, na mesma ordem de `allyObjectives`; null onde o ícone não foi reconhecido. Ausente em partidas antigas. */
+  allyObjectiveKinds?: (ObjectiveKind | null)[];
+  enemyObjectiveKinds?: (ObjectiveKind | null)[];
 }
+
+/** Os objetivos que o gráfico de ouro distingue pelo ícone. */
+export type ObjectiveKind = 'dragon' | 'herald' | 'baron';
+export const OBJECTIVE_KINDS: ObjectiveKind[] = ['dragon', 'herald', 'baron'];
+export const OBJECTIVE_PT: Record<ObjectiveKind, string> = { dragon: 'dragão', herald: 'arauto', baron: 'barão' };
+export const OBJECTIVES_PT: Record<ObjectiveKind, string> = { dragon: 'dragões', herald: 'arautos', baron: 'barões' };
 
 export interface MatchData {
   v: 1;
@@ -174,15 +183,31 @@ function timeline(v: unknown): Timeline | null {
   const lead = list(t.lead)
     .slice(0, 90)
     .map((x) => (typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 200 ? Math.round(x * 10) / 10 : null));
+  const ally = objectives(t.ao ?? t.allyObjectives, t.allyObjectiveKinds);
+  const enemy = objectives(t.eo ?? t.enemyObjectives, t.enemyObjectiveKinds);
   return {
     allyGold,
     enemyGold,
     lead: lead.every((x) => x !== null) ? (lead as number[]) : [],
     allyKills: times(t.ak ?? t.allyKills, 80),
     enemyKills: times(t.ek ?? t.enemyKills, 80),
-    allyObjectives: times(t.ao ?? t.allyObjectives, 30),
-    enemyObjectives: times(t.eo ?? t.enemyObjectives, 30),
+    allyObjectives: ally.at,
+    enemyObjectives: enemy.at,
+    ...(ally.kinds ? { allyObjectiveKinds: ally.kinds } : {}),
+    ...(enemy.kinds ? { enemyObjectiveKinds: enemy.kinds } : {}),
   };
+}
+
+/** Os horários dos objetivos e, quando vieram um para cada horário, os tipos, na mesma ordem. */
+function objectives(at: unknown, kinds: unknown): { at: number[]; kinds: (ObjectiveKind | null)[] | null } {
+  const raw = list(at);
+  const named = list(kinds);
+  const rows = raw
+    .map((v, i) => ({ s: clock(v), kind: OBJECTIVE_KINDS.find((k) => k === named[i]) ?? null }))
+    .filter((r): r is { s: number; kind: ObjectiveKind | null } => r.s !== null)
+    .sort((a, b) => a.s - b.s)
+    .slice(0, 30);
+  return { at: rows.map((r) => r.s), kinds: raw.length > 0 && named.length === raw.length ? rows.map((r) => r.kind) : null };
 }
 
 /**

@@ -1,16 +1,16 @@
 // A análise de uma partida como relatório em PDF: folhas A4 desenhadas em canvas com a identidade do app
 // e empacotadas em um arquivo no próprio aparelho. Os números e as frases são os mesmos da página da partida.
-import { fmtClock, goldSources, me as mine, parseAnalysis, SCREEN_PT, type Player } from '../../supabase/functions/matches/core';
+import { fmtClock, goldSources, me as mine, OBJECTIVE_KINDS, OBJECTIVE_PT, parseAnalysis, SCREEN_PT, type ObjectiveKind, type Player } from '../../supabase/functions/matches/core';
 import { artOffset, FOCUS } from '../art';
 import { assetIcon, champIcon, champSplash, laneLabel } from '../data';
 import { loadImage } from '../share';
 import type { Meta, Rank } from '../types';
-import { buildView, chartFrame, draftView, focusPhase, headlines, lanePairs, phaseMarks, phases, series, signed, teamSum, topSources, type Catalog } from './insight';
+import { buildView, chartFrame, draftView, focusPhase, hasKinds, headlines, lanePairs, objectives, phaseMarks, phases, series, signed, teamSum, topSources, type Catalog } from './insight';
 import { num, RESULT_PT } from './parts';
 import { A4, pdfFromJpegs, type PdfPage } from './pdf';
 import {
   AI_NOTE, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, eloLabel, EVIDENCE_PT, evidenceLabel, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText,
-  matchEyebrow, matchSub, matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, pct, phaseLabel, phaseText, phaseTitle, phaseWhen, readingMode, readingNote, REPORT_LEFT_OUT, rivalName, SOURCES, teamCards,
+  matchEyebrow, matchSub, matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, objectivesNote, pct, phaseLabel, phaseText, phaseTitle, phaseWhen, readingMode, readingNote, REPORT_LEFT_OUT, rivalName, SOURCES, teamCards,
   wrClass, youLead, youRows, type Card, type Run,
 } from './phrases';
 import { KIND_PT, type Claim, type Goal } from '../../supabase/functions/matches/reading';
@@ -555,7 +555,7 @@ const timelinePage: Draw = (pen, kit, counter) => {
 
   // Os trechos primeiro, para saber quanto da folha fica para o gráfico
   const col = 112;
-  const note = `${killMarksNote(tl, data)}${OBJECTIVES_NOTE}`;
+  const note = `${killMarksNote(tl, data)}${objectivesNote(tl)}`;
   const noteLines = pen.wrap(note, INNER, ['b', 8, 400]);
   const floor = FLOOR - noteLines.length * 11.5 - 6;
   const rows = parts.map((p, i) => {
@@ -654,8 +654,34 @@ const timelinePage: Draw = (pen, kit, counter) => {
     ctx.fillRect(-2.3, -2.3, 4.6, 4.6);
     ctx.restore();
   };
-  tl.allyObjectives.forEach((s) => diamond(x(s / 60), laneY + 5.2, C.ally));
-  tl.enemyObjectives.forEach((s) => diamond(x(s / 60), laneY + 11.8, C.enemy));
+  // Com o tipo guardado, cada objetivo tem a sua forma: dragão em losango, arauto em círculo, barão em triângulo
+  const named = hasKinds(tl);
+  const mark = (kind: ObjectiveKind | null, cx: number, cy: number, color: string) => {
+    if (!named || kind === 'dragon') return diamond(cx, cy, color);
+    ctx.beginPath();
+    if (kind === 'herald') ctx.arc(cx, cy, 2.9, 0, Math.PI * 2);
+    else if (kind === 'baron') {
+      ctx.moveTo(cx, cy - 3.2);
+      ctx.lineTo(cx + 3.5, cy + 2.8);
+      ctx.lineTo(cx - 3.5, cy + 2.8);
+      ctx.closePath();
+    } else {
+      // Sem tipo reconhecido: o losango só no contorno
+      ctx.moveTo(cx, cy - 3.2);
+      ctx.lineTo(cx + 3.2, cy);
+      ctx.lineTo(cx, cy + 3.2);
+      ctx.lineTo(cx - 3.2, cy);
+      ctx.closePath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+      return;
+    }
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const marksList = objectives(tl);
+  marksList.forEach((o) => mark(o.kind, x(o.s / 60), o.side === 'ally' ? laneY + 5.2 : laneY + 11.8, o.side === 'ally' ? C.ally : C.enemy));
   const tick = (s: number, at: number, color: string) => pen.box(x(s / 60) - 0.9, at, 1.8, 5.6, null, color);
   tl.allyKills.forEach((s) => tick(s, laneY + lane + 2.4, C.ally));
   tl.enemyKills.forEach((s) => tick(s, laneY + lane + 9, C.enemy));
@@ -692,9 +718,16 @@ const timelinePage: Draw = (pen, kit, counter) => {
   // Legenda
   y += 16;
   let lx = x0;
-  diamond(lx + 3, y - 2.6, C.ally);
-  diamond(lx + 11, y - 2.6, C.enemy);
-  lx += 18 + pen.text('objetivo', lx + 18, y, ['b', 8, 400], C.muted) + 14;
+  if (named) {
+    for (const kind of [...OBJECTIVE_KINDS, ...(marksList.some((o) => !o.kind) ? [null] : [])]) {
+      mark(kind, lx + 3, y - 2.6, C.soft);
+      lx += 10 + pen.text(kind ? OBJECTIVE_PT[kind] : 'sem tipo', lx + 10, y, ['b', 8, 400], C.muted) + 12;
+    }
+  } else {
+    diamond(lx + 3, y - 2.6, C.ally);
+    diamond(lx + 11, y - 2.6, C.enemy);
+    lx += 18 + pen.text('objetivo', lx + 18, y, ['b', 8, 400], C.muted) + 14;
+  }
   pen.box(lx, y - 6, 1.8, 6, null, C.ally);
   pen.box(lx + 5, y - 6, 1.8, 6, null, C.enemy);
   lx += 11 + pen.text('marca de abate', lx + 11, y, ['b', 8, 400], C.muted) + 14;
