@@ -8,3 +8,8 @@ interface ImportMetaEnv {
   /** chave do arquivo da caixa 3D da tela inicial (64 dígitos hexadecimais); fica fora do repositório */
   readonly VITE_RELIC_KEY?: string;
 }
+
+/** Posto pela abertura (src/intro/intro.js) antes do app. */
+interface Window {
+  wrIntro?: { formed: Promise<void>; reload: (go: () => void) => void };
+}

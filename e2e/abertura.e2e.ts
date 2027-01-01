@@ -81,3 +81,34 @@ test('com o som preso até um gesto, o toque libera o som da saída', async ({ p
   await expect.poll(played).toBeGreaterThan(0);
   await expect(page.locator('#intro')).toHaveCount(0);
 });
+
+test('com o app já pronto, a formação do logo toca inteira antes de ele ser montado', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { mountedAt: number | null };
+    w.mountedAt = null;
+    new MutationObserver(() => {
+      if (w.mountedAt !== null || !document.getElementById('root')?.firstElementChild) return;
+      const gone = !document.getElementById('intro');
+      w.mountedAt = gone ? -1 : Number(document.querySelector('.in-frame')!.getAnimations()[0]?.currentTime ?? 9999);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/');
+  await expect(page.locator('.dk-command')).toBeVisible();
+  // O choque é em 800 ms
+  expect(await page.evaluate(() => (window as unknown as { mountedAt: number }).mountedAt)).toBeGreaterThan(1200);
+  await expect(page.locator('#intro')).toHaveCount(0);
+});
+
+test('versão nova no meio da abertura espera a marca ficar pronta e só então recarrega', async ({ page }) => {
+  await page.goto('/');
+  const left = await page.evaluate(() => new Promise<number>((done) => {
+    const from = performance.now();
+    window.wrIntro!.reload(() => done(performance.now() - from));
+  }));
+  expect(left).toBeGreaterThan(1000);
+  // A página recarregada mostra a marca parada e sai pelo corte
+  await page.reload({ waitUntil: 'commit' });
+  await expect(page.locator('#intro')).toHaveClass(/in-still|in-out/);
+  await expect(page.locator('#intro')).toHaveCount(0, { timeout: 6000 });
+  await expect(page.locator('.dk-command')).toBeVisible();
+});
