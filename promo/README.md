@@ -7,8 +7,8 @@ Nada aqui entra no build do app.
 ```
 npx vite promo                       # abre o tocador em http://localhost:4321 (arraste a barra para conferir)
 node promo/tools/mix.mjs             # trilha + efeitos -> promo/out/audio.m4a
-node promo/tools/render.mjs          # 1920×1080, 60 fps -> promo/out/video.mp4 (uns 20 minutos)
-node promo/tools/mix.mjs --mux       # junta os dois em promo/out/wr-draft-promo-16x9.mp4
+node promo/tools/render.mjs          # 1920×1080, 60 fps -> promo/out/video.mp4 (uns 25 minutos, ~550 MB)
+node promo/tools/mix.mjs --mux       # comprime e junta o áudio em promo/out/wr-draft-promo-16x9.mp4 (~95 MB)
 ```
 
 Para conferir sem renderizar tudo: `node promo/tools/render.mjs --at 8.4,12.3,30.9` salva esses instantes

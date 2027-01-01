@@ -46,6 +46,11 @@ console.log(r.stderr.split('\n').filter((l) => /I:|Peak:|LRA:/.test(l)).slice(-3
 
 if (process.argv.includes('--mux')) {
   const out = `${root}out/wr-draft-promo-16x9.mp4`;
-  run(['-i', `${root}out/video.mp4`, '-i', `${root}out/audio.m4a`, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-shortest', '-movflags', '+faststart', out]);
+  // O render sai quase sem compressão (uns 550 MB); aqui ele vira o arquivo de entrega.
+  // Para uma versão mais leve para o site, troque para '-crf', '24', '-maxrate', '8M', '-bufsize', '16M'.
+  run(['-i', `${root}out/video.mp4`, '-i', `${root}out/audio.m4a`, '-map', '0:v', '-map', '1:a',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-maxrate', '14M', '-bufsize', '28M', '-pix_fmt', 'yuv420p',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
+    '-c:a', 'copy', '-shortest', '-movflags', '+faststart', out]);
   console.log(out);
 }
