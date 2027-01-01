@@ -5,6 +5,8 @@ import { Icon } from '../icons/Icon';
 import type { Meta, Rank } from '../types';
 import { Import } from './Import';
 import { MatchPage } from './MatchPage';
+import type { PlayedDraft } from './plan';
+import { linkMatch } from './usePlan';
 import { dec, Face, num, RESULT_PT, when } from './parts';
 import { extremes, MIN_GAMES, retrospect, type ChampLine } from './stats';
 import { useMatches } from './useMatches';
@@ -15,6 +17,10 @@ interface Props {
   meta: Meta;
   rank: Rank;
   uid: string | null;
+  /** O draft de onde veio o pedido de importar: a importação abre sozinha e a partida fica ligada a ele. */
+  played?: PlayedDraft | null;
+  /** A importação pedida pelo draft terminou ou foi fechada. */
+  onPlayed?: () => void;
   /** No painel de tela grande, as folhas viram janelas sobre um véu e a página de uma partida ocupa a sala. */
   veil?: boolean;
   /** Avisa quando uma janela (importar, escolher campeão) abre ou fecha. */
@@ -47,9 +53,9 @@ function ChampRow({ meta, line }: { meta: Meta; line: ChampLine }) {
 }
 
 /** A Central de Partidas: o retrospecto do jogador, o arquivo do que ele importou e, ao abrir uma partida, a página dela. */
-export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
+export function Matches({ meta, rank, uid, played = null, onPlayed, veil = false, onOverlay }: Props) {
   const store = useMatches(uid, meta);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(!!played);
   const [open, setOpen] = useState<{ id: string; fresh: boolean } | null>(null);
   const [all, setAll] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -207,10 +213,12 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
 
       {importing && wrap(
         <Import
-          meta={meta} rank={rank} store={store}
-          onClose={() => setImporting(false)}
-          onSaved={(id) => {
+          meta={meta} rank={rank} store={store} played={played}
+          onClose={() => { setImporting(false); onPlayed?.(); }}
+          onSaved={(id, champion) => {
+            if (uid && id && played && champion === played.pick) linkMatch(uid, id, played);
             setImporting(false);
+            onPlayed?.();
             if (id) openMatch(id, true);
           }}
         />,

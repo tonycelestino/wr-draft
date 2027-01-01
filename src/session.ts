@@ -1,4 +1,5 @@
 import type { Account } from './auth/AuthProvider';
+import type { PlayedDraft } from './matches/plan';
 import type { PoolStore } from './pool/usePool';
 import type { MyRecord } from './engine';
 import type { DraftState, Lane, Meta, Rank } from './types';
@@ -33,6 +34,11 @@ export interface Session {
   setEditing: (on: Lane | boolean) => void;
   strategy: boolean;
   setStrategy: (on: boolean) => void;
+  /** O draft de onde veio o pedido de importar a partida; a Central abre já na escolha dos prints. */
+  played: PlayedDraft | null;
+  setPlayed: (played: PlayedDraft | null) => void;
+  /** Vai para a Central importar a partida deste draft. */
+  importPlayed: (played: PlayedDraft) => void;
   open: { id: string; lane?: Lane } | null;
   setOpen: (open: { id: string; lane?: Lane } | null) => void;
 }

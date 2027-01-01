@@ -164,7 +164,7 @@ export default function Desktop({ s: base }: { s: Session }) {
             <Profile wide meta={meta} account={account} pool={s.store.pool} rank={rank} setRank={s.setRank} covered={overlay}
               onAvatar={() => s.setProfile('avatar')} onDelete={() => s.setProfile('delete')} onEditPool={() => s.setEditing(true)} onClose={() => s.setProfile(null)} />
           </div>
-        ) : tab === 'home' ? <Command key={draft.lane} s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : tab === 'meta' ? <Observatory s={s} days={days} busy={overlay} /> : <Matches meta={meta} rank={rank} uid={account?.id ?? null} veil onOverlay={setWindow} />}
+        ) : tab === 'home' ? <Command key={draft.lane} s={s} days={days} busy={overlay} /> : tab === 'draft' ? <DraftTable s={s} busy={overlay} undo={undo} onPulse={pulse} /> : tab === 'meta' ? <Observatory s={s} days={days} busy={overlay} /> : <Matches meta={meta} rank={rank} uid={account?.id ?? null} played={s.played} onPlayed={() => s.setPlayed(null)} veil onOverlay={setWindow} />}
       </main>
 
       <footer className="dk-status">

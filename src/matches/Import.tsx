@@ -9,6 +9,7 @@ import { FAILURE_TEXT, LIST_BATCH, MatchError, quotaLine, readList, readMatch, r
 import { NAMES_WIDTH, shrink } from './image';
 import { look } from './look';
 import { Face, num, RESULT_PT } from './parts';
+import { missingFrom, type PlayedDraft } from './plan';
 import { fromDetail, fromRow, type Match } from './stats';
 import type { MatchStore } from './useMatches';
 import { toTimeline } from './vision';
@@ -17,9 +18,11 @@ interface Props {
   meta: Meta;
   rank: Rank;
   store: MatchStore;
+  /** O draft desta partida, quando o pedido veio dele. */
+  played?: PlayedDraft | null;
   onClose: () => void;
-  /** Salvou. Com uma partida de detalhe, o id dela, para abrir a análise. */
-  onSaved: (id: string | null) => void;
+  /** Salvou. Com uma partida de detalhe, o id dela, para abrir a análise, e o seu campeão. */
+  onSaved: (id: string | null, champion?: string | null) => void;
 }
 
 type Mode = 'detail' | 'list';
@@ -36,8 +39,8 @@ const today = () => {
 const newId = () => crypto.randomUUID();
 
 /** Importar prints: escolher, ler, conferir e salvar. Nada entra no arquivo sem passar pela conferência. */
-export function Import({ meta, rank, store, onClose, onSaved }: Props) {
-  const [mode, setMode] = useState<Mode | null>(null);
+export function Import({ meta, rank, store, played = null, onClose, onSaved }: Props) {
+  const [mode, setMode] = useState<Mode | null>(played ? 'detail' : null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [step, setStep] = useState<'pick' | 'reading' | 'review' | 'saving'>('pick');
   const [progress, setProgress] = useState('');
@@ -156,6 +159,8 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
   const warnings = useMemo(() => (match ? checks(match).filter((w) => !/campeões não reconhecidos/.test(w)) : []), [match]);
   const you = match?.players.find((p) => p.me) ?? null;
   const unknown = match ? match.players.filter((p) => !p.champion).length : 0;
+  // Veio do draft: quem estava lá e não está na partida lida, para achar retrato mal lido ou os prints de outro jogo
+  const strangers = match && played && !naming ? missingFrom(played, match) : [];
   const ready = !!match && !gaps.length && !!you?.champion && !naming;
 
   // ---- Lista de histórico ----
@@ -180,7 +185,7 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
       const made = match && fromDetail(match, newId(), new Date().toISOString());
       if (!made) throw new Error('sem jogador');
       const done = await store.add([made]);
-      onSaved(done.add[0]?.id ?? done.update[0]?.id ?? store.matches.find((m) => m.fingerprint === made.fingerprint)?.id ?? null);
+      onSaved(done.add[0]?.id ?? done.update[0]?.id ?? store.matches.find((m) => m.fingerprint === made.fingerprint)?.id ?? null, made.champion);
     } catch {
       setFailure('save');
       setStep('review');
@@ -234,6 +239,7 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
           {mode && step === 'pick' && (
             <>
               {failure && failure !== 'save' && <p className="notice">{FAILURE_TEXT[failure]}</p>}
+              {played && mode === 'detail' && <p className="mt-small muted">Partida do seu draft com {meta.champions[played.pick]?.name ?? 'o seu campeão'}. O plano da Estratégia, se você gerou um, aparece na aba Draft dela.</p>}
               {mode === 'detail' ? (
                 <ul className="mt-need">
                   <li><b>Placar</b> a tela final, com os dois times</li>
@@ -329,6 +335,13 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
               </ul>
               {!!gaps.length && (
                 <p className="notice">Faltou ler: {gaps.map((s) => SCREEN_PT[s]).join(', ')}. Sem {gaps.length > 1 ? 'essas telas' : 'essa tela'} a partida não é salva. <button className="link" onClick={back}>Escolher os prints de novo</button></p>
+              )}
+              {strangers.length > 0 && (
+                <p className="notice mt-warn">
+                  {strangers.length > 3 || strangers.some((x) => x.id === played!.pick)
+                    ? 'Estes prints não parecem ser da partida deste draft'
+                    : 'O draft não bate com os retratos'}: {strangers.length === 1 ? 'falta' : 'faltam'} {strangers.map((x) => `${meta.champions[x.id]?.name ?? x.id} (${x.team === 'ally' ? 'seu time' : 'inimigo'})`).join(', ')}. Confira antes de salvar.
+                </p>
               )}
               {warnings.map((w) => <p key={w} className="notice mt-warn">{w}</p>)}
               {guesses.length > 0 && (

@@ -6,6 +6,8 @@ import { Picker } from '../components/Picker';
 import { assetIcon, fmtBar } from '../data';
 import { forecastOf } from '../forecast';
 import { useForecasts } from '../useForecasts';
+import { PlanPart } from './PlanPart';
+import { usePlan, type PlanState } from './usePlan';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, Meta, Rank } from '../types';
@@ -336,7 +338,7 @@ function GoldTab({ meta, data }: { meta: Meta; data: MatchData }) {
 
 // ---------- Draft ----------
 
-function DraftTab({ meta, rank, match, data, uid }: { meta: Meta; rank: Rank; match: Match; data: MatchData; uid: string | null }) {
+function DraftTab({ meta, rank, match, data, uid, plan }: { meta: Meta; rank: Rank; match: Match; data: MatchData; uid: string | null; plan: PlanState }) {
   const forecasts = useForecasts(uid);
   const said = useMemo(() => forecastOf(match, forecasts), [match, forecasts]);
   const view = useMemo(() => draftView(meta, rank, data), [meta, rank, data]);
@@ -349,7 +351,9 @@ function DraftTab({ meta, rank, match, data, uid }: { meta: Meta; rank: Rank; ma
   const wr = (v: number | null) => (v === null ? <span className="mp-dim">sem número</span> : <span className={wrClass(v) ? `mp-${wrClass(v)}` : ''}>{pct(v)}</span>);
   return (
     <>
-      <p className="mp-lead">{draftLead(view, rank)}</p>
+      <PlanPart meta={meta} match={match} data={data} plan={plan} />
+      <h3 className="mp-h3">Os dez campeões no Meta</h3>
+      <p className="mp-fine">{draftLead(view, rank)}</p>
       {said && <p className="mp-fine">Antes da partida, a barra marcava <b className="ally">{fmtBar(said.points)}</b> para o seu time e <b className="enemy">{fmtBar(Math.round((100 - said.points) * 10) / 10)}</b> para os inimigos.</p>}
       <div className="mp-scrollx">
         <table className="mp-t mp-t--two mp-t--draft">
@@ -449,6 +453,7 @@ export function MatchPage({ meta, rank, match, uid: owner, store, auto, wide, wr
   const data = match.data;
   const you = data ? mine(data) : null;
   const champ = match.champion ? meta.champions[match.champion] : null;
+  const plan = usePlan(owner, match);
   const quota = useMatchQuota();
   const [state, setState] = useState<'idle' | 'busy' | Failure>('idle');
   const [picking, setPicking] = useState<number | 'me' | null>(null);
@@ -563,7 +568,7 @@ export function MatchPage({ meta, rank, match, uid: owner, store, auto, wide, wr
     : id === 'voce' ? <YouTab meta={meta} rank={rank} match={match} data={data} store={store} />
     : id === 'time' ? <TeamTab meta={meta} data={data} onFace={setPicking} />
     : id === 'ouro' ? <GoldTab meta={meta} data={data} />
-    : id === 'draft' ? <DraftTab meta={meta} rank={rank} match={match} data={data} uid={owner} />
+    : id === 'draft' ? <DraftTab meta={meta} rank={rank} match={match} data={data} uid={owner} plan={plan} />
     : <BuildTab meta={meta} match={match} data={data} claims={reading?.build ?? NO_CLAIMS} />;
 
   const title = matchTitle(champ, match.lane);

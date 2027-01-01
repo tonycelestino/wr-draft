@@ -628,3 +628,93 @@ test.describe('no celular, com a folha de compartilhar', () => {
     await expect(page.getByRole('heading', { name: 'Master Yi na Selva' })).toBeVisible();
   });
 });
+
+// ---------- Do draft para a partida ----------
+
+const PLAN = `## Condição de vitória
+Segure o jogo até o Master Yi fechar dois itens.
+
+## Níveis 1 a 4
+Força: baixa
+Limpe a selva e evite trocar com o Amumu cedo.
+
+## Meio de jogo
+Força: média
+Entre depois do primeiro controle do Amumu e dispute o Dragão com o time.
+
+## Fim de jogo
+Força: alta
+Espere o engage e termine quem ficar com pouca vida.
+
+## Ameaças
+- Amumu: guarde o Q para sair da ultimate dele.
+- Blitzcrank: fique atrás da wave.
+
+## Seu papel nas lutas
+Entre por último e foque o Vel'Koz.
+
+## Ajuste de item
+Feche Guinsoo's Rageblade antes de Thornmail.`;
+const DRAFT = { lane: 'jungle', allies: ['Vayne', 'Vex', null, null], enemies: ['Teemo', 'Amumu', 'Blitzcrank', null, null], bans: [], pick: 'MasterYi' };
+
+async function fromDraft(page: Page, rows: Row[]) {
+  await server(page, rows, []);
+  await page.route(/\/rest\/v1\/strategies/, (route) =>
+    route.fulfill({
+      status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'content-range': '0-0/1' },
+      body: JSON.stringify([{ draft: { lane: 'jungle', rank: 'diamond', pick: 'MasterYi', allies: ['Vayne'], enemies: ['Teemo'] }, content: PLAN, created_at: new Date(Date.now() - 1_800_000).toISOString() }]),
+    }));
+  await page.addInitScript((d) => localStorage.setItem('wr-draft:draft', JSON.stringify(d)), DRAFT);
+  await page.goto('/');
+}
+
+for (const [name, size] of [['celular', { width: 390, height: 844 }], ['painel', { width: 1194, height: 834 }]] as const) {
+  test(`do draft para a partida, no ${name}: importa, liga e mostra o plano ao lado dos números`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const rows: Row[] = [];
+    await fromDraft(page, rows);
+    await page.getByRole('navigation').getByRole('button', { name: 'Draft' }).click();
+    await page.getByRole('button', { name: 'Importar esta partida' }).click();
+    // A importação já abre na partida detalhada, com o nome do campeão do draft
+    const dialog = page.getByRole('dialog', { name: 'Uma partida' });
+    await expect(dialog.getByText(/Partida do seu draft com Master Yi/)).toBeVisible();
+    await dialog.locator('input[type=file]').setInputFiles(prints(4));
+    await dialog.getByRole('button', { name: 'Ler a partida' }).click();
+    await expect(dialog.getByText('Master Yi')).toBeVisible();
+    await expect(dialog.getByText(/draft não bate|não parecem ser/)).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
+
+    const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
+    if (name === 'painel') await match.getByRole('tab', { name: 'Draft' }).click();
+    // O plano só tinha um inimigo: quem o trouxe foi a ligação com o draft
+    const mid = match.getByRole('region', { name: 'Meio de jogo' });
+    await expect(mid).toContainText('força média');
+    await expect(mid).toContainText('dispute o Dragão com o time');
+    await expect(mid).toContainText('−2,1 → −3,2 mil de vantagem do seu time, de 5:00 a 12:00.');
+    await expect(match.getByRole('region', { name: 'Ameaças' })).toContainText('Amumu (Selva) terminou 4/2/9');
+    await expect(match.getByRole('region', { name: 'Ajuste de item' })).toContainText("Guinsoo's Rageblade estava no seu inventário no fim.");
+    await expect(match.getByRole('region', { name: 'Ajuste de item' })).toContainText('Thornmail não estava');
+    if (process.env.SHOTS) {
+      if (name === 'celular') await match.getByRole('heading', { name: 'O plano e a partida' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: name === 'celular' });
+    }
+
+    // Fechar e voltar à Central não reabre a importação
+    await match.getByRole('button', { name: 'Voltar para a Central de Partidas' }).click();
+    await expect(page.getByRole('heading', { name: 'Seu retrospecto' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
+
+test('prints de outra partida: a revisão avisa que o draft não bate', async ({ page }) => {
+  await fromDraft(page, []);
+  await page.evaluate((d) => localStorage.setItem('wr-draft:draft', JSON.stringify(d)), { ...DRAFT, pick: 'Shen' });
+  await page.addInitScript((d) => localStorage.setItem('wr-draft:draft', JSON.stringify(d)), { ...DRAFT, pick: 'Shen' });
+  await page.reload();
+  await page.getByRole('navigation').getByRole('button', { name: 'Draft' }).click();
+  await page.getByRole('button', { name: 'Importar esta partida' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Uma partida' });
+  await dialog.locator('input[type=file]').setInputFiles(prints(4));
+  await dialog.getByRole('button', { name: 'Ler a partida' }).click();
+  await expect(dialog.getByText(/não parecem ser da partida deste draft: falta Shen \(seu time\)/)).toBeVisible();
+});

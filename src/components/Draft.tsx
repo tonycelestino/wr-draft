@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { champIcon, laneLabel } from '../data';
 import { draftScore, draftSpots, moveLane, prune, rankPool, recommend, setMyLane, suggestPoolBans, type MyRecord, type PoolEntry, type Spot } from '../engine';
 import { useQuota } from '../quota';
+import { playedDraft, type PlayedDraft } from '../matches/plan';
 import { cached, draftKey } from '../strategy';
 import type { DraftState, Lane, Meta, Rank } from '../types';
 import { IconBan, IconClose, IconPlus, LaneIcon } from './Icons';
@@ -30,11 +31,13 @@ interface Props {
   onOpen: (id: string, lane: Lane) => void;
   onEditPool: () => void;
   onStrategy: () => void;
+  /** A partida deste draft acabou: importar os prints dela. */
+  onImport: (played: PlayedDraft) => void;
 }
 
 const STATE: Record<Exclude<PoolEntry['state'], 'open'>, string> = { banned: 'Banido', enemy: 'Pick do inimigo', ally: 'Pick de um aliado' };
 
-export function Draft({ meta, rank, draft, setDraft, record, favorites, onReset, onOpen, onEditPool, onStrategy }: Props) {
+export function Draft({ meta, rank, draft, setDraft, record, favorites, onReset, onOpen, onEditPool, onStrategy, onImport }: Props) {
   const [target, setTarget] = useState<Target | null>(null);
   const [limit, setLimit] = useState(3);
   const [lanes, setLanes] = useState(false);
@@ -47,6 +50,7 @@ export function Draft({ meta, rank, draft, setDraft, record, favorites, onReset,
   const board = useMemo(() => draftScore(meta, rank, draft, record), [meta, rank, draft, record]);
   const spots = useMemo(() => draftSpots(meta, rank, draft), [meta, rank, draft]);
   const quota = useQuota();
+  const played = playedDraft(draft);
 
   const picks = [...draft.allies, ...draft.enemies].filter((x): x is string => !!x);
   const taken = [...picks, ...draft.bans, ...(draft.pick ? [draft.pick] : [])];
@@ -301,6 +305,7 @@ export function Draft({ meta, rank, draft, setDraft, record, favorites, onReset,
         <div className="cta">
           <button className="paint" onClick={onStrategy}>Gerar estratégia</button>
           <QuotaLine quota={quota} saved={!!cached(draftKey(meta, rank, draft))} />
+          {played && <p className="cta__after">Já jogou? <button className="link" onClick={() => onImport(played)}>Importar esta partida</button></p>}
         </div>
       )}
 

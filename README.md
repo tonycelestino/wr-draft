@@ -129,7 +129,13 @@ Popularidade (pick e ban) não conta como força. Cada campeão mostra quantos p
 
 O app guarda a previsão de cada draft a partir do seu pick e de três inimigos (`src/forecast.ts`, `src/useForecasts.ts`): no aparelho e na tabela `draft_forecasts`. O mesmo draft em andamento atualiza a mesma linha; reaberto depois, não reescreve o que foi previsto. Ao importar a partida, a previsão é achada pelos campeões. A Central de Partidas mostra quantas vezes o favorito da barra venceu, e a aba Draft da partida mostra o que a barra marcava.
 
-Mudou alguma régua em `BAR`, aumente `BAR_VERSION`: a conferência só junta previsões da versão atual. Sem a tabela no servidor (migração `20270101180000_draft_forecasts.sql` ainda não aplicada), tudo funciona só naquele aparelho.
+Mudou alguma régua em `BAR`, aumente `BAR_VERSION`: a conferência só junta previsões da versão atual. Num servidor sem a tabela (migração `20270101180000_draft_forecasts.sql`), tudo funciona só naquele aparelho.
+
+### O plano e a partida
+
+A aba Draft de uma partida mostra o plano que a Estratégia deu para aquele draft ao lado do que os prints registraram (`src/matches/plan.ts`, `PlanPart.tsx`), sem chamada de IA: a vantagem de ouro, as marcas de abate e os objetivos de cada fase, como terminou cada ameaça citada e quais itens citados estavam no inventário do fim. O plano fala em momentos, não em minutos; o corte das fases aos 5 e aos 12 minutos é uma convenção da tela (`STAGE_CUTS`). A tela não diz se o jogador seguiu o plano, porque os prints não mostram isso.
+
+O plano vem da tabela `strategies`. Com o botão **Importar esta partida**, na tela do Draft, a partida fica ligada àquele draft (a ligação mora só no aparelho, em `wr-draft:links:<uid>`) e a revisão avisa quando os campeões não batem. Sem a ligação, o plano é achado pelos campeões: o mesmo pick, pelo menos três inimigos no draft e no máximo um campeão diferente, para aceitar um retrato mal lido.
 
 ### Listas de sugestão
 
