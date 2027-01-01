@@ -85,6 +85,25 @@ describe('gráfico de ouro', () => {
     expect(readGraph(await print('item'))).toBeNull();
     expect(readGraph(await print('scoreboard'))).toBeNull();
   });
+  it('lê a partida longa em qualquer redução, com os pontos já apagados', async () => {
+    // 24:24 e 26 pontos: antes, um só ponto apagado derrubava a leitura
+    const file = 'tests/prints/graph-long.jpg';
+    // A altura de cada ponto, medida à mão no print
+    const real = [0, -0.1, 0, 0.7, 0.6, 0.5, 1.1, 1.3, 2.2, 4.2, 3.3, 4.7, 4.6, 6.4, 7.5, 8, 7.9, 6.3, 3.7, 3.9, 4.9, 4.1, 5, 6.2, 7.1, 9.4];
+    const gold = [20852, 13450, 16675, 21566, 16437, 17109, 12951, 16750, 17428, 14358];
+    const long = match({ duration: 1464, players: gold.map((g, i) => ({ team: i < 5 ? 'ally' : 'enemy', gold: g, kills: 0 })) as MatchData['players'] });
+    for (const width of [1400, 1500, 1600]) {
+      for (const quality of [95, 75]) {
+        const g = readGraph(await pixels(await sharp(file).resize(width).jpeg({ quality }).toBuffer()))!;
+        expect(g.points, `${width}/${quality}`).toHaveLength(26);
+        const timeline = toTimeline(g, long)!;
+        expect(timeline.lead).toHaveLength(24);
+        g.points.forEach((p, i) => expect(Math.abs(p.lead - real[i]), `ponto ${i}`).toBeLessThan(0.15));
+        // Contados no print: 19 espadas azuis e 3 vermelhas, 5 objetivos aliados e 2 inimigos
+        expect([timeline.allyKills, timeline.enemyKills, timeline.allyObjectives, timeline.enemyObjectives].map((l) => l.length)).toEqual([19, 3, 5, 2]);
+      }
+    }
+  });
   it('recusa quando falta um ponto da curva ou uma etiqueta da escala', () => {
     const without = (x0: number, y0: number, x1: number, y1: number) => {
       const data = Uint8ClampedArray.from(graph.data);
