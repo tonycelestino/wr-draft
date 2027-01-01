@@ -10,15 +10,27 @@ const C = { bg: '#0b0a14', panel: '#15131f', line: 'rgba(201,164,92,0.35)', text
 const DISPLAY = '"Antonio Variable", "Arial Narrow", sans-serif';
 const BODY = '"Inter Variable", system-ui, sans-serif';
 
+/**
+ * O endereço que o canvas pede. As telas mostram os retratos sem CORS, e o cache do app instalado guarda essa cópia:
+ * entregue a um pedido com CORS no mesmo endereço, ela falha. A marca faz do pedido do canvas um endereço à parte.
+ */
+export function canvasSrc(src: string): string {
+  if (!/^https?:\/\//i.test(src)) return src;
+  const url = new URL(src);
+  if (typeof location !== 'undefined' && url.origin === location.origin) return src;
+  url.searchParams.set('cors', '1');
+  return url.href;
+}
+
 /** Imagem de outro domínio só entra no canvas com CORS; sem isso (ou sem rede) o desenho segue sem ela. */
-function load(src: string | undefined): Promise<HTMLImageElement | null> {
+export function loadImage(src: string | undefined): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = src;
+    img.src = canvasSrc(src);
   });
 }
 
@@ -63,9 +75,9 @@ export async function draftCard({ meta, rank, draft, score, site }: CardInput): 
   ]).catch(() => undefined);
   const hero = me ?? mine[0] ?? null;
   const [splash, logo, ...icons] = await Promise.all([
-    load(hero ? champSplash(hero) : undefined),
-    load('./icons/logo.svg'),
-    ...[...mine, ...theirs].map((c) => load(champIcon(meta, c))),
+    loadImage(hero ? champSplash(hero) : undefined),
+    loadImage('./icons/logo.svg'),
+    ...[...mine, ...theirs].map((c) => loadImage(champIcon(meta, c))),
   ]);
 
   // Fundo e arte do pick, escurecida para o texto ler
@@ -186,12 +198,21 @@ export async function draftCard({ meta, rank, draft, score, site }: CardInput): 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('png'))), 'image/png'));
 }
 
+/** O aparelho abre a folha de compartilhar para um arquivo deste tipo (no computador, em geral não). */
+export function canShareFile(type: string): boolean {
+  try {
+    return !!navigator.canShare?.({ files: [new File([''], `arquivo.${type.split('/')[1] ?? 'bin'}`, { type })] });
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Entrega a imagem: pela folha de compartilhar do aparelho quando ela aceita arquivo, senão como download.
+ * Entrega o arquivo (imagem ou PDF): pela folha de compartilhar do aparelho quando ela aceita arquivo, senão como download.
  * Devolve como foi entregue; 'cancelled' quando a pessoa fechou a folha.
  */
 export async function deliver(blob: Blob, name: string, title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const file = new File([blob], name, { type: 'image/png' });
+  const file = new File([blob], name, { type: blob.type || 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title });

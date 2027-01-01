@@ -25,6 +25,12 @@
 .mp-hero h1 { margin-top: 4px; font: 700 clamp(32px, 10vw, 42px)/1 var(--display); letter-spacing: 0.01em; text-transform: uppercase; text-wrap: balance; }
 .mp-hero__sub { margin-top: 8px; font-size: 13.5px; color: var(--soft); }
 .mp-hero__side { display: grid; gap: 14px; min-width: 0; }
+/* Exportar o relatório: no celular, uma faixa sob os números; no painel, na linha dos retratos (regras lá embaixo) */
+.mp-hero__row { display: contents; }
+.mp-exp { order: 1; position: relative; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line-strong); background: rgba(11, 10, 20, 0.6); color: var(--gold); }
+.mp-exp span { font: 500 12.5px/1.2 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+.mp-exp b { font: 700 14px/1.1 var(--display); letter-spacing: 0.1em; color: var(--gold-hi); }
+.mp-exp:hover, .mp-exp:focus-visible { border-color: var(--gold-hi); color: var(--gold-hi); }
 .mp-lineup { display: flex; align-items: center; gap: 3px; min-width: 0; }
 .mp-lineup span { flex: 0 1 32px; min-width: 0; border: 1px solid var(--ally); }
 .mp-lineup span.enemy { border-color: var(--enemy); }
@@ -194,6 +200,12 @@
 .mp--wide .mp-hero__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mp--wide .mp-hero__text { min-width: 0; }
 .mp--wide .mp-hero__side { justify-items: end; gap: 10px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+/* O botão fica do tamanho da linha dos retratos; a área de toque cresce para cima e para baixo sem mexer na altura do topo */
+.mp--wide .mp-hero__row { justify-self: stretch; display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
+.mp--wide .mp-exp { flex: none; box-sizing: border-box; height: 32px; margin: -1px 0; padding: 0 12px; gap: 7px; border-color: var(--line); text-shadow: none; }
+.mp--wide .mp-exp::after { content: ''; position: absolute; inset: -7px 0; }
+.mp--wide .mp-exp span { font-size: 11.5px; }
+.mp--wide .mp-exp b { font-size: 13px; }
 .mp--wide .mp-lineup { gap: 4px; padding-right: 12px; }
 .mp--wide .mp-lineup span { flex: none; width: 30px; }
 .mp--wide .mp-lineup em { margin: 0 5px; }
@@ -252,3 +264,21 @@
   .mp--wide { animation: none; }
   .mp-tl__band { transition: none; }
 }
+
+/* ---------- Janela de exportar o relatório ---------- */
+.mp-export { display: flex; flex-direction: column; outline: 0; }
+.mp-export__body { flex: 1 1 auto; display: grid; grid-template-columns: minmax(104px, 32%) minmax(0, 1fr); gap: 16px; align-items: start; padding: 6px 16px 18px; }
+.mp-export__thumb { aspect-ratio: 595 / 842; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line-strong); background: var(--panel); }
+.mp-export__thumb img { display: block; width: 100%; height: 100%; }
+.mp-export__thumb span { font: 700 22px/1 var(--display); letter-spacing: 0.16em; color: var(--dim); }
+.mp-export__title { font: 600 20px/1.15 var(--display); letter-spacing: 0.04em; text-transform: uppercase; text-wrap: balance; }
+.mp-export__sub { margin-top: 5px; font-size: 13px; color: var(--soft); }
+.mp-export__pages { list-style: none; margin: 12px 0 10px; padding: 0; border-top: 1px solid var(--line); }
+.mp-export__pages li { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.mp-export__pages b { flex: none; width: 16px; font: 600 15px/1 var(--display); color: var(--gold-hi); }
+.mp-export__foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px calc(16px + var(--safe-b)); border-top: 1px solid var(--line); }
+.mp-export__foot p { flex: 1 1 100%; min-height: 19px; font-size: 13px; line-height: 1.45; color: var(--soft); overflow-wrap: anywhere; }
+.mp-export__foot p.bad { color: var(--bad); }
+.dk-veil .sheet.mp-export { width: min(640px, 92vw); height: fit-content; max-height: 90vh; overflow-y: auto; }
+.dk-veil .mp-export__body { grid-template-columns: 200px minmax(0, 1fr); gap: 22px; padding: 8px 24px 20px; }
+.dk-veil .mp-export__foot { padding: 14px 24px 18px; }

@@ -309,3 +309,121 @@ test('no painel: a partida abre como página, com as evidências em abas, e Esc 
   await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible();
   await expect(page.locator('.mt-row')).toHaveCount(1);
 });
+
+// A partida com os prints de detalhe, como o servidor a guarda
+const detail = (): Row => ({
+  id: 'm1', user_id: 'e2e', fingerprint: 'f1', source: 'detail', played_at: '2026-12-28T21:14:00', result: 'loss', lane: 'jungle', champion: 'MasterYi',
+  kills: 3, deaths: 5, assists: 1, gold: 11000, badge: null, data: { ...READ, players: READ.players.map((p, i) => ({ ...p, champion: IDS[i] })) }, analysis: ANALYSIS, created_at: '2026-12-28T22:00:00Z',
+});
+
+/** Os retratos e a arte vêm de outro domínio: aqui, uma imagem de 1x1 com CORS, e a lista do que o relatório pediu. */
+async function art(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route(/ddragon\.leagueoflegends\.com|game\.gtimg\.cn/, (route) => {
+    asked.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PNG });
+  });
+  return asked;
+}
+
+test('no painel: a partida sai em PDF pela janela de exportar, e Esc devolve o foco ao botão', async ({ page }) => {
+  await server(page, [detail()], []);
+  const asked = await art(page);
+  await page.goto('/');
+  await expect(page.locator('.dk-command')).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('4');
+    await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.locator('.mt-row').click();
+
+  const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
+  const open = match.getByRole('button', { name: 'Exportar a análise como relatório em PDF' });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Exportar relatório' });
+  await expect(dialog.getByRole('listitem')).toHaveText([/Resumo e leitura/, /Linha do tempo/, /Você e o seu time/, /Ouro e draft/, /Build/]);
+  await expect(dialog).toContainText('Sem apelidos');
+  await expect(dialog.getByRole('status')).toHaveText('PDF pronto: wr-draft-master-yi-na-selva-2026-12-28.pdf');
+  await expect(dialog).toContainText(/PDF em A4 · 5 folhas · \d/);
+  await expect(dialog.getByRole('img', { name: /Primeira folha do relatório/ })).toBeVisible();
+  // O canvas pede as imagens de fora com a marca, para não receber a cópia sem CORS do cache do app
+  expect(asked.some((url) => /\/champion\/MasterYi\.png\?cors=1$/.test(url))).toBe(true);
+
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Baixar PDF' }).click()]);
+  expect(download.suggestedFilename()).toBe('wr-draft-master-yi-na-selva-2026-12-28.pdf');
+  const file = readFileSync(await download.path()).toString('latin1');
+  expect(file.startsWith('%PDF-1.4')).toBe(true);
+  expect(file).toContain('/Type /Pages /Count 5 ');
+  expect(file.match(/\/Filter \/DCTDecode/g)).toHaveLength(5);
+  expect(file.trimEnd().endsWith('%%EOF')).toBe(true);
+  await expect(dialog.getByRole('status')).toHaveText('PDF salvo nos downloads: wr-draft-master-yi-na-selva-2026-12-28.pdf');
+
+  // Esc fecha só a janela: a partida continua aberta e o foco volta para o botão que a abriu
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(match).toBeVisible();
+  await expect(open).toBeFocused();
+});
+
+test('no painel: uma leitura longa continua em outra folha do relatório, sem corte', async ({ page }) => {
+  const long = (n: number, text: string) => Array.from({ length: n }, (_, i) => `${i + 1}. ${text} `.repeat(3).trim()).join('\n');
+  const analysis = `Observações:\n${long(6, 'O inimigo fez 11700 de ouro em torres contra 2100 do seu time entre os minutos 12 e 15.')}\n\nAções para a próxima partida:\n${long(5, 'Defenda a torre do meio antes do minuto 12 e volte para a selva só depois da onda.')}`;
+  await server(page, [{ ...detail(), analysis }], []);
+  await art(page);
+  await page.goto('/');
+  await expect(page.locator('.dk-command')).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('4');
+    await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.locator('.mt-row').click();
+  await page.getByRole('button', { name: 'Exportar a análise como relatório em PDF' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Exportar relatório' });
+  await expect(dialog.getByRole('status')).toHaveText(/^PDF pronto/);
+  await expect(dialog.getByRole('listitem')).toHaveText([/Resumo e leitura/, /Leitura \(continuação\)/, /Linha do tempo/, /Você e o seu time/, /Ouro e draft/, /Build/]);
+  await expect(dialog).toContainText('PDF em A4 · 6 folhas');
+  const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Baixar PDF' }).click()]);
+  expect(readFileSync(await download.path()).toString('latin1')).toContain('/Type /Pages /Count 6 ');
+});
+
+test.describe('no celular, com a folha de compartilhar', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('o relatório fica pronto antes do toque e vai como arquivo PDF', async ({ page }) => {
+    await server(page, [detail()], []);
+    await art(page);
+    // Uma folha de compartilhar de mentira, que anota o arquivo que recebeu
+    await page.addInitScript(() => {
+      const shared: { name: string; type: string; size: number; title: string }[] = [];
+      Object.assign(window, { __shared: shared });
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d?: ShareData) => !!d?.files?.length });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (d: ShareData) => {
+          const f = d.files![0];
+          shared.push({ name: f.name, type: f.type, size: f.size, title: d.title ?? '' });
+        },
+      });
+    });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Partidas' }).click();
+    await page.locator('.mt-row').click();
+    await page.getByRole('button', { name: 'Exportar a análise como relatório em PDF' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Exportar relatório' });
+    const send = dialog.getByRole('button', { name: 'Compartilhar ou salvar' });
+    await expect(dialog.getByRole('status')).toHaveText(/^PDF pronto/);
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(dialog.getByRole('status')).toHaveText('PDF entregue.');
+    const shared = await page.evaluate(() => (window as unknown as { __shared: { name: string; type: string; size: number; title: string }[] }).__shared);
+    expect(shared).toHaveLength(1);
+    expect(shared[0]).toMatchObject({ name: 'wr-draft-master-yi-na-selva-2026-12-28.pdf', type: 'application/pdf', title: 'Análise de partida · Master Yi na Selva' });
+    expect(shared[0].size).toBeGreaterThan(10_000);
+
+    await dialog.getByRole('button', { name: 'Fechar' }).last().click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Master Yi na Selva' })).toBeVisible();
+  });
+});
