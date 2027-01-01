@@ -11,7 +11,9 @@
   } catch (e) { /* sem armazenamento: toca sempre */ }
   if (seen) return intro.remove();
 
-  var played = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var played = still;
+  var sound = still ? null : introSound();
   var leaving = false;
   // A tela de carregamento do app (.splash) ainda não é tela; a de erro é
   function ready() {
@@ -24,19 +26,26 @@
     watch.disconnect();
     intro.classList.remove('in-wait');
     intro.classList.add('in-out');
-    setTimeout(function () { intro.remove(); removeEventListener('keydown', skip); }, 760);
+    if (sound) sound.cut();
+    setTimeout(function () {
+      intro.remove();
+      removeEventListener('keydown', tap);
+      if (sound) sound.end();
+    }, 860);
   }
   function skip() { played = true; check(); }
+  // O gesto também destrava o som, quando o navegador o segurou
+  function tap() { if (sound) sound.unlock(); skip(); }
 
   var watch = new MutationObserver(check);
   watch.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   // A última letra do nome encerra a abertura; o relógio é a reserva, se a aba estiver escondida
   intro.addEventListener('animationend', function (e) {
-    if (e.target.id === 'intro-end') setTimeout(skip, 180);
+    if (e.target.id === 'intro-end') setTimeout(skip, 350);
   });
-  setTimeout(skip, 2600);
+  setTimeout(skip, 3600);
   // Toque ou tecla pula, sem roubar a tecla dos atalhos do app
-  intro.addEventListener('pointerdown', skip);
-  addEventListener('keydown', skip);
+  intro.addEventListener('pointerup', tap);
+  addEventListener('keydown', tap);
   check();
 })();

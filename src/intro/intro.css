@@ -7,7 +7,7 @@
 #intro {
   --s: clamp(168px, 30vmin, 248px);
   --y: 45%;
-  --hit: 0.54s;
+  --hit: 0.8s; /* o choque; intro.js e sound.js contam com estes tempos */
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   --part: cubic-bezier(0.7, 0, 0.2, 1);
   position: fixed; inset: 0; z-index: 9999; overflow: hidden; contain: strict;
@@ -30,10 +30,10 @@
 
 /* Marca: mesma grade de 512 do logo.svg; a faísca fica em (256, 226) */
 .in-mark { position: absolute; left: 50%; top: var(--y); width: var(--s); height: var(--s); margin: calc(var(--s) * -0.5) 0 0 calc(var(--s) * -0.5); }
-.in-punch { position: absolute; inset: 0; animation: in-punch 0.6s var(--hit) var(--out) backwards; }
+.in-punch { position: absolute; inset: 0; animation: in-punch 0.8s var(--hit) var(--out) backwards; }
 .in-frame, .in-side { position: absolute; inset: 0; will-change: transform; }
-.in-frame { animation: in-frame 0.6s var(--hit) var(--out) backwards; }
-.in-shock { position: absolute; inset: -130%; opacity: 0; animation: in-shock 0.8s var(--hit) var(--out); }
+.in-frame { animation: in-frame 0.85s var(--hit) var(--out) backwards; }
+.in-shock { position: absolute; inset: -130%; opacity: 0; animation: in-shock 1.05s var(--hit) var(--out); }
 
 .in-stroke { position: absolute; width: 50%; height: 12.5%; transform-origin: 7.8125% 50%; }
 .in-wipe { position: absolute; inset: 0; overflow: hidden; }
@@ -41,23 +41,23 @@
 /* Pincelada: a janela avança e a tinta recua o mesmo tanto, sem precisar de máscara */
 .in-wipe { animation: in-wipe var(--t) var(--d) var(--e) backwards; }
 .in-wipe img { animation: in-ink var(--t) var(--d) var(--e) backwards; }
-.in-long { --t: 0.24s; --d: 0.2s; --e: cubic-bezier(0.3, 0.3, 0.5, 1); }
-.in-short { --t: 0.2s; --d: 0.38s; --e: cubic-bezier(0.2, 0.6, 0.3, 1); }
+.in-long { --t: 0.36s; --d: 0.25s; --e: cubic-bezier(0.3, 0.3, 0.5, 1); }
+.in-short { --t: 0.3s; --d: 0.54s; --e: cubic-bezier(0.2, 0.6, 0.3, 1); }
 /* O risco de luz que atravessa a tela antes da tinta */
-.in-comet { position: absolute; right: 88%; top: 50%; width: 80vmax; height: 3px; margin-top: -1.5px; opacity: 0; transform-origin: 100% 50%; animation: in-comet 0.5s linear; }
+.in-comet { position: absolute; right: 88%; top: 50%; width: 80vmax; height: 3px; margin-top: -1.5px; opacity: 0; transform-origin: 100% 50%; animation: in-comet 0.62s linear; }
 .in-side--l .in-comet { background: linear-gradient(90deg, transparent, #2bb6e8 70%, #d8f7ff); }
 .in-side--r .in-comet { background: linear-gradient(90deg, transparent, #e0257f 70%, #ffe0ef); }
 
 .in-flash, .in-glow, .in-spark { position: absolute; left: 50%; top: 44.14%; }
-.in-flash { width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; opacity: 0; background: radial-gradient(closest-side, rgba(255, 241, 201, 0.6), rgba(242, 221, 164, 0.14) 32%, transparent 70%); animation: in-flash 0.6s calc(var(--hit) - 0.03s) ease-out; }
+.in-flash { width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; opacity: 0; background: radial-gradient(closest-side, rgba(255, 241, 201, 0.6), rgba(242, 221, 164, 0.14) 32%, transparent 70%); animation: in-flash 0.8s calc(var(--hit) - 0.03s) ease-out; }
 .in-glow { width: 44%; height: 44%; margin: -22% 0 0 -22%; background: radial-gradient(closest-side, rgba(255, 241, 201, 0.62), transparent); animation: in-fade 0.3s var(--hit) backwards; }
-.in-spark { width: 15.625%; height: 15.625%; margin: -7.8125% 0 0 -7.8125%; animation: in-spark 0.55s calc(var(--hit) - 0.04s) var(--out) backwards; }
+.in-spark { width: 15.625%; height: 15.625%; margin: -7.8125% 0 0 -7.8125%; animation: in-spark 0.75s calc(var(--hit) - 0.04s) var(--out) backwards; }
 
 /* Nome: letras em vetor, porque a fonte ainda não chegou */
 .in-word { position: absolute; left: 0; right: 0; top: calc(var(--y) + var(--s) * 0.62); display: flex; justify-content: center; --h: calc(var(--s) * 0.125); }
 .in-word span { overflow: hidden; margin: 0 calc(var(--h) * 0.13); }
 .in-word .in-gap { margin-right: calc(var(--h) * 0.56); }
-.in-word svg { height: var(--h); width: auto; fill: #efe6d2; animation: in-rise 0.5s calc(var(--hit) + 0.12s + var(--i) * 0.035s) var(--out) backwards; }
+.in-word svg { height: var(--h); width: auto; fill: #efe6d2; animation: in-rise 0.55s calc(var(--hit) + 0.16s + var(--i) * 0.045s) var(--out) backwards; }
 .in-word .in-gold { fill: #f2dda4; }
 
 /* Se a rede demorar, um brilho corre pelo fio e a faísca respira */
@@ -69,12 +69,12 @@
 
 /* Saída */
 .in-out { pointer-events: none; }
-.in-out .in-half--l, .in-out .in-side--l { animation: in-left 0.56s 0.12s var(--part) both; }
-.in-out .in-half--r, .in-out .in-side--r { animation: in-right 0.56s 0.12s var(--part) both; }
+.in-out .in-half--l, .in-out .in-side--l { animation: in-left 0.66s 0.14s var(--part) both; }
+.in-out .in-half--r, .in-out .in-side--r { animation: in-right 0.66s 0.14s var(--part) both; }
 .in-out .in-half i::after { opacity: 1; transition: opacity 0.12s; }
 .in-out .in-frame { animation: in-gone 0.2s ease-in both; }
 .in-out .in-word, .in-out .in-line, .in-out .in-glow { animation: in-vanish 0.16s ease-in both; }
-.in-out .in-spark { animation: in-blade 0.3s ease-in both; }
+.in-out .in-spark { animation: in-blade 0.34s ease-in both; }
 
 @keyframes in-fade { from { opacity: 0; } }
 @keyframes in-vanish { to { opacity: 0; } }
