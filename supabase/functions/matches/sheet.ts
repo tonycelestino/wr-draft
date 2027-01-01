@@ -1,9 +1,9 @@
 // A folha de fatos de uma partida: as contas que o modelo recebe prontas, em frases curtas, e o registro de todo número
 // que ela e os dados trazem. A leitura só pode citar número que esteja nesse registro (`reading.ts` confere).
 // Sem dependências: roda igual no Deno (função), no navegador e no Node (testes).
-import { fmtClock, goldSources, LANE_PT, me, rival, type GoldFrom, type Lane, type MatchData, type Player } from './core.ts';
+import { fmtClock, goldSources, LANE_PT, me, OBJECTIVE_PT, rival, type GoldFrom, type Lane, type MatchData, type ObjectiveKind, type Player } from './core.ts';
 import {
-  BUILD_PT, buildView, findItem, focusPhase, lanePairs, lastObjectives, leadEnds, PHASE_PT, phaseMarks, phases, topDamage, topSources,
+  BUILD_PT, buildView, findItem, focusPhase, hasKinds, kindCount, lanePairs, lastObjectives, leadEnds, objectives, PHASE_PT, phaseMarks, phases, topDamage, topSources,
   type Catalog, type CatalogItem, type Guide,
 } from './facts.ts';
 
@@ -219,10 +219,10 @@ export function sheet(m: MatchData, meta: CoachMeta, cat: Catalog | null, rank: 
     const parts = phases(tl, m.duration, m.result);
     parts.forEach((p, i) => {
       const marks = phaseMarks(p, tl, i === parts.length - 1);
-      const at = (list: number[]) => (list.length ? list.map((s) => L.clock(s)).join(', ') : 'nenhum');
+      const at = (list: number[], kinds: (ObjectiveKind | null)[]) => (list.length ? list.map((s, k) => `${kinds[k] ? `${OBJECTIVE_PT[kinds[k]!]} ` : ''}${L.clock(s)}`).join(', ') : 'nenhum');
       out.push(
         `- Trecho "${PHASE_PT[p.kind]}", de ${L.clock(p.from * 60)} a ${L.clock(p.to * 60)}: vantagem de ${L.lead(p.start)} para ${L.lead(p.end)} mil; ` +
-          `marcas de abate ${marks.allyKills} do seu time e ${marks.enemyKills} do inimigo; objetivos do seu time: ${at(marks.allyObjectives)}; objetivos do inimigo: ${at(marks.enemyObjectives)}.`,
+          `marcas de abate ${marks.allyKills} do seu time e ${marks.enemyKills} do inimigo; objetivos do seu time: ${at(marks.allyObjectives, marks.allyKinds)}; objetivos do inimigo: ${at(marks.enemyObjectives, marks.enemyKinds)}.`,
       );
     });
     const focus = parts[focusPhase(parts, m.result)];
@@ -233,15 +233,30 @@ export function sheet(m: MatchData, meta: CoachMeta, cat: Catalog | null, rank: 
     const turn = m.result === 'loss' && ends.best >= 2 ? { at: ends.bestAt, label: 'pico' } : m.result === 'win' && ends.worst <= -2 ? { at: ends.worstAt, label: 'ponto mais baixo' } : null;
     if (turn) {
       const after = (list: number[]) => L.int(list.filter((s) => s >= turn.at * 60).length);
-      out.push(`- Depois do ${turn.label} (minuto ${turn.at}), objetivos: ${after(tl.allyObjectives)} do seu time e ${after(tl.enemyObjectives)} do inimigo; marcas de abate: ${after(tl.allyKills)} do seu time e ${after(tl.enemyKills)} do inimigo.`);
+      // Com o tipo guardado, o que cada time fez depois da virada vai pelo nome
+      const named = (team: 'ally' | 'enemy') => {
+        const text = kindCount(objectives(tl).filter((o) => o.side === team && o.s >= turn.at * 60).map((o) => o.kind));
+        return text ? ` (${text})` : '';
+      };
+      out.push(`- Depois do ${turn.label} (minuto ${turn.at}), objetivos: ${after(tl.allyObjectives)} do seu time${named('ally')} e ${after(tl.enemyObjectives)} do inimigo${named('enemy')}; marcas de abate: ${after(tl.allyKills)} do seu time e ${after(tl.enemyKills)} do inimigo.`);
     }
     const run = lastObjectives(tl);
     if (tl.allyObjectives.length + tl.enemyObjectives.length > 0) {
       out.push(
         `- Objetivos no total: ${tl.allyObjectives.length} do seu time e ${tl.enemyObjectives.length} do inimigo.` +
           (run ? ` ${run.count === 1 ? 'O último foi' : `Os ${run.count} últimos foram`} do ${side(run.side)}.` : '') +
-          ' O gráfico não diz qual objetivo é cada marca nem quem o fez.',
+          (hasKinds(tl) ? '' : ' O gráfico não diz qual objetivo é cada marca nem quem o fez.'),
       );
+      if (hasKinds(tl)) {
+        const all = objectives(tl);
+        const count = (team: 'ally' | 'enemy') => kindCount(all.filter((o) => o.side === team).map((o) => o.kind)) || 'nenhum com tipo reconhecido';
+        const unknown = all.filter((o) => !o.kind).length;
+        out.push(
+          `- Objetivos por tipo, pelo ícone do gráfico: seu time, ${count('ally')}; inimigo, ${count('enemy')}.` +
+            (unknown ? ` ${unknown === 1 ? 'Uma marca ficou' : `${unknown} marcas ficaram`} sem tipo reconhecido.` : '') +
+            ' O gráfico não diz o elemento do dragão nem qual jogador fez cada objetivo.',
+        );
+      }
     }
     L.add(tl.allyKills.length);
     L.add(tl.enemyKills.length);

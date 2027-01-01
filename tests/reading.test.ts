@@ -5,7 +5,8 @@ import {
   answerLabel, audit, inputKey, isStale, LIMITS, readingRequest, readingText, storedReading, tidyReport, toReading, type Reading,
 } from '../supabase/functions/matches/reading';
 import { Ledger, numbersIn, sheet, swings, type CoachMeta, type Evidence } from '../supabase/functions/matches/sheet';
-import { evidenceLabel, EVIDENCE_PT, readingMode, readingNote } from '../src/matches/phrases';
+import { evidenceLabel, EVIDENCE_PT, objectivesNote, phaseText, readingMode, readingNote } from '../src/matches/phrases';
+import { phaseMarks, phases } from '../supabase/functions/matches/facts';
 
 const meta = JSON.parse(readFileSync(new URL('./meta.fixture.json', import.meta.url), 'utf8')) as CoachMeta;
 
@@ -131,7 +132,46 @@ describe('ficha de fatos', () => {
   });
 });
 
+describe('objetivos com nome na ficha e no pedido', () => {
+  const tl = { ag: 58983, eg: 60600, lead: LEAD, ak: ['0:53', '6:30'], ek: ['2:53'], ao: ['6:30', '8:15'], eo: ['12:55', '16:40', '20:40'] };
+  const named = match({ tl: { ...tl, allyObjectiveKinds: ['dragon', 'herald'], enemyObjectiveKinds: ['dragon', null, 'baron'] } });
+  it('a ficha chama cada objetivo pelo tipo e conta por tipo', () => {
+    const s = sheet(named, meta, null, 'diamond');
+    expect(s.text).toContain('objetivos do seu time: dragão 6:30, arauto 8:15');
+    expect(s.text).toContain('Objetivos por tipo, pelo ícone do gráfico: seu time, 1 dragão e 1 arauto; inimigo, 1 dragão e 1 barão. Uma marca ficou sem tipo reconhecido.');
+    expect(s.text).toContain('não diz o elemento do dragão nem qual jogador fez cada objetivo');
+    expect(s.text).not.toContain('não diz qual objetivo é cada marca');
+    // Depois do pico (minuto 10), só o inimigo fez objetivos
+    expect(s.text).toMatch(/Depois do pico \(minuto 10\), objetivos: 0 do seu time e 3 do inimigo \(1 dragão e 1 barão\)/);
+  });
+  it('partida sem o tipo guardado continua com a ficha de antes', () => {
+    const s = sheet(match(), meta, null, 'diamond');
+    expect(s.text).toContain('objetivos do seu time: 6:30, 8:15');
+    expect(s.text).toContain('O gráfico não diz qual objetivo é cada marca nem quem o fez.');
+    expect(s.text).not.toContain('Objetivos por tipo');
+  });
+  it('o pedido leva o tipo ao lado dos horários, só quando existe', () => {
+    const told = { report: null, answered: null };
+    const data = (m: MatchData) => JSON.parse(readingRequest(m, meta, null, 'diamond', told).prompt.split('\n')[1]).timeline;
+    expect(data(named)).toMatchObject({ ally_objectives_at: ['6:30', '8:15'], ally_objectives_kind: ['dragão', 'arauto'], enemy_objectives_kind: ['dragão', null, 'barão'] });
+    expect(data(match())).not.toHaveProperty('ally_objectives_kind');
+  });
+  it('as frases da página dizem o tipo, e o aviso muda conforme o que a partida guarda', () => {
+    const t = named.timeline!;
+    const list = phases(t, named.duration, 'loss');
+    expect(phaseText(phaseMarks(list[1], t, false), false, named.duration, 'loss')).toContain('Objetivos: seu time, dragão aos 6:30 e arauto aos 8:15.');
+    // Trecho em que nenhuma marca tem tipo: só o horário
+    expect(phaseText(phaseMarks(list[3], t, false), false, named.duration, 'loss')).toContain('Objetivos: inimigo aos 16:40.');
+    // Trecho com uma marca reconhecida e outra não
+    const mixed = { allyKills: 0, enemyKills: 0, allyObjectives: [], enemyObjectives: [775, 1000], allyKinds: [], enemyKinds: ['dragon' as const, null] };
+    expect(phaseText(mixed, false, named.duration, 'loss')).toContain('Objetivos: inimigo, dragão aos 12:55 e um objetivo sem tipo aos 16:40.');
+    expect(objectivesNote(t)).toBe('O tipo de cada objetivo vem do ícone do gráfico; 1 marca ficou sem tipo (ícone coberto ou fora dos três).');
+    expect(objectivesNote(match().timeline!)).toBe('Os objetivos desta partida foram guardados sem o tipo (dragão, arauto ou barão).');
+  });
+});
+
 describe('leitura a partir da resposta do modelo', () => {
+
   it('aceita a resposta inteira e arruma cada campo', () => {
     const r = read();
     expect(r.v).toBe(2);

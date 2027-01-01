@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { fmtClock, goldSources, me as mine, parseAnalysis, type Player, type Timeline } from '../../supabase/functions/matches/core';
+import { fmtClock, goldSources, me as mine, OBJECTIVE_PT, parseAnalysis, type Player, type Timeline } from '../../supabase/functions/matches/core';
 import { ChampArt } from '../components/ChampArt';
 import { IconBack, LaneIcon } from '../components/Icons';
 import { Picker } from '../components/Picker';
@@ -12,12 +12,12 @@ import type { Champion, Meta, Rank } from '../types';
 import type { Claim } from '../../supabase/functions/matches/reading';
 import { analyze, MatchError, quotaLine, useMatchQuota, type Failure, type Redo } from './api';
 import { ExportReport } from './ExportReport';
-import { buildView, chartFrame, draftView, fetchCatalog, focusPhase, headlines, lanePairs, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topSources, type Catalog, type Phase } from './insight';
+import { buildView, chartFrame, draftView, fetchCatalog, focusPhase, hasKinds, headlines, lanePairs, objectives, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topSources, type Catalog, type Phase } from './insight';
 import { Face, num, RESULT_PT } from './parts';
 import { Claims, ReadingTabs, ReadingView, readingFailure, type Part } from './Reading';
 import {
   AI_NOTE, ASK_LEAD, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, EVIDENCE_PT, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText, matchEyebrow, matchSub,
-  matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, OLD_NOTE, pct, phaseText, phaseTitle, phaseWhen, READING_WAIT, rivalName, SOURCES, teamCards, wrClass, youLead, youRows,
+  matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, objectivesNote, OLD_NOTE, pct, phaseText, phaseTitle, phaseWhen, READING_WAIT, rivalName, SOURCES, teamCards, wrClass, youLead, youRows,
 } from './phrases';
 import { retrospect, type Match, type MatchData } from './stats';
 import type { MatchStore } from './useMatches';
@@ -63,6 +63,8 @@ function Diff({ value, unit = '', tone = 'more' }: { value: number; unit?: strin
 function TimelineTab({ data, tl, result, at }: { data: MatchData; tl: Timeline; result: Match['result']; at: { minute: number; n: number } | null }) {
   const clip = useId();
   const curve = useMemo(() => series(tl, data.duration), [tl, data.duration]);
+  const marks = useMemo(() => objectives(tl), [tl]);
+  const named = hasKinds(tl);
   const parts = useMemo(() => phases(tl, data.duration, result), [tl, data.duration, result]);
   const phaseAt = useCallback((m: number) => parts.findIndex((p, i) => m >= p.from && (m < p.to || i === parts.length - 1)), [parts]);
   const [picked, setPicked] = useState(() => {
@@ -121,8 +123,10 @@ function TimelineTab({ data, tl, result, at }: { data: MatchData; tl: Timeline; 
               ))}
             </div>
             <div className="mp-tl__lane">
-              {tl.allyObjectives.map((s, i) => <i key={`a${i}`} className="mp-mk mp-mk--o ally" style={{ left: `${x(s / 60)}%` }} />)}
-              {tl.enemyObjectives.map((s, i) => <i key={`e${i}`} className="mp-mk mp-mk--o enemy" style={{ left: `${x(s / 60)}%` }} />)}
+              {marks.map((o, i) => (
+                <i key={i} className={`mp-mk mp-mk--o ${named ? `mp-mk--${o.kind ?? 'none'}` : ''} ${o.side}`} style={{ left: `${x(o.s / 60)}%` }}
+                  title={`${o.kind ? OBJECTIVE_PT[o.kind] : 'objetivo'} aos ${fmtClock(o.s)}`} />
+              ))}
             </div>
             <div className="mp-tl__lane">
               {tl.allyKills.map((s, i) => <i key={`a${i}`} className="mp-mk mp-mk--k ally" style={{ left: `${x(s / 60)}%` }} />)}
@@ -158,13 +162,22 @@ function TimelineTab({ data, tl, result, at }: { data: MatchData; tl: Timeline; 
 
       <p className="mp-fine">
         <span className="mp-legend">
-          <span><i className="mp-mk mp-mk--o ally" /><i className="mp-mk mp-mk--o enemy" /> objetivo</span>
+          {named ? (
+            <>
+              <span><i className="mp-mk mp-mk--o mp-mk--dragon" /> dragão</span>
+              <span><i className="mp-mk mp-mk--o mp-mk--herald" /> arauto</span>
+              <span><i className="mp-mk mp-mk--o mp-mk--baron" /> barão</span>
+              {marks.some((o) => !o.kind) && <span><i className="mp-mk mp-mk--o mp-mk--none" /> sem tipo</span>}
+            </>
+          ) : (
+            <span><i className="mp-mk mp-mk--o ally" /><i className="mp-mk mp-mk--o enemy" /> objetivo</span>
+          )}
           <span><i className="mp-mk mp-mk--k ally" /><i className="mp-mk mp-mk--k enemy" /> marca de abate</span>
           <span className="ally">seu time</span>
           <span className="enemy">inimigo</span>
         </span>
         {killMarksNote(tl, data)}
-        {OBJECTIVES_NOTE}
+        {objectivesNote(tl)}
       </p>
     </div>
   );

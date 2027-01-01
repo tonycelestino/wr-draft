@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { toMatch, type MatchData, type MetaLite, type Timeline } from '../supabase/functions/matches/core';
 import {
-  atLane, buildView, draftView, findItem, focusPhase, headlines, lanePairs, lastObjectives, leadEnds, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topDamage, topSources,
+  atLane, buildView, draftView, findItem, focusPhase, hasKinds, headlines, kindCount, lanePairs, lastObjectives, leadEnds, objectives, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topDamage, topSources,
   type Catalog,
 } from '../src/matches/insight';
 import type { Meta } from '../src/types';
@@ -21,6 +21,35 @@ const tl = (over: Partial<Timeline> = {}): Timeline => ({
 });
 const names = (lead: number[], duration: number | null, result: 'win' | 'loss') =>
   phases(tl({ lead }), duration, result).map((p) => `${PHASE_PT[p.kind]} ${p.from}-${Number(p.to.toFixed(2))}`);
+
+describe('objetivos com tipo', () => {
+  const named = tl({ allyObjectiveKinds: ['dragon', 'herald', null, 'dragon'], enemyObjectiveKinds: ['baron', 'dragon', 'dragon', 'baron', null] });
+  it('junta os dois times em ordem de tempo, cada marca com o seu tipo', () => {
+    expect(objectives(named).slice(0, 5)).toEqual([
+      { s: 390, side: 'ally', kind: 'dragon' }, { s: 495, side: 'ally', kind: 'herald' }, { s: 585, side: 'ally', kind: null },
+      { s: 700, side: 'ally', kind: 'dragon' }, { s: 775, side: 'enemy', kind: 'baron' },
+    ]);
+    expect(hasKinds(named)).toBe(true);
+  });
+  it('partida antiga, sem o tipo guardado, segue só com horário e time', () => {
+    expect(objectives(tl()).every((o) => o.kind === null)).toBe(true);
+    expect(hasKinds(tl())).toBe(false);
+    expect(hasKinds(null)).toBe(false);
+    // Lista de tipos que não bate com a dos horários é ignorada
+    expect(hasKinds(tl({ allyObjectiveKinds: ['dragon'] }))).toBe(false);
+  });
+  it('conta por tipo, na ordem dragão, arauto, barão', () => {
+    expect(kindCount(['dragon', 'baron', 'dragon', null, 'herald'])).toBe('2 dragões, 1 arauto e 1 barão');
+    expect(kindCount(['baron', 'baron'])).toBe('2 barões');
+    expect(kindCount([null])).toBe('');
+  });
+  it('cada trecho leva o tipo dos objetivos que caem nele', () => {
+    const list = phases(named, 1255, 'loss');
+    const marks = list.map((p, i) => phaseMarks(p, named, i === list.length - 1));
+    expect(marks[2]).toMatchObject({ allyObjectives: [700], allyKinds: ['dragon'], enemyObjectives: [775], enemyKinds: ['baron'] });
+    expect(marks[4]).toMatchObject({ enemyObjectives: [1190, 1240], enemyKinds: ['baron', null] });
+  });
+});
 
 describe('linha do tempo em trechos', () => {
   it('corta a partida onde a vantagem muda de rumo e dá nome a cada trecho', () => {
@@ -97,7 +126,7 @@ describe('linha do tempo em trechos', () => {
   it('conta as marcas do gráfico dentro de cada trecho, sem perder nem repetir nenhuma', () => {
     const list = phases(tl(), 1255, 'loss');
     const marks = list.map((p, i) => phaseMarks(p, tl(), i === list.length - 1));
-    expect(marks[2]).toEqual({ allyKills: 1, enemyKills: 3, allyObjectives: [700], enemyObjectives: [775] });
+    expect(marks[2]).toMatchObject({ allyKills: 1, enemyKills: 3, allyObjectives: [700], enemyObjectives: [775], allyKinds: [null], enemyKinds: [null] });
     expect(marks[4]).toMatchObject({ allyKills: 0, enemyKills: 2, enemyObjectives: [1190, 1240] });
     expect(marks.reduce((s, m) => s + m.allyKills, 0)).toBe(15);
     expect(marks.reduce((s, m) => s + m.enemyKills, 0)).toBe(10);
