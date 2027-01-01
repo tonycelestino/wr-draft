@@ -655,38 +655,35 @@ Entre por último e foque o Vel'Koz.
 
 ## Ajuste de item
 Feche Guinsoo's Rageblade antes de Thornmail.`;
-const DRAFT = { lane: 'jungle', allies: ['Vayne', 'Vex', null, null], enemies: ['Teemo', 'Amumu', 'Blitzcrank', null, null], bans: [], pick: 'MasterYi' };
+const placed = (ids: string[]) => ids.map((id) => ({ id, lane: 'mid', sure: false }));
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
-async function fromDraft(page: Page, rows: Row[]) {
-  await server(page, rows, []);
-  await page.route(/\/rest\/v1\/strategies/, (route) =>
-    route.fulfill({
-      status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'content-range': '0-0/1' },
-      body: JSON.stringify([{ draft: { lane: 'jungle', rank: 'diamond', pick: 'MasterYi', allies: ['Vayne'], enemies: ['Teemo'] }, content: PLAN, created_at: new Date(Date.now() - 1_800_000).toISOString() }]),
-    }));
-  await page.addInitScript((d) => localStorage.setItem('wr-draft:draft', JSON.stringify(d)), DRAFT);
+/** A conta com um draft guardado e a Estratégia gerada para ele, antes da partida. */
+async function withDraft(page: Page, enemies: string[]) {
+  await server(page, [], []);
+  const list = (body: unknown) => (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  await page.route(/\/rest\/v1\/strategies/, list([{ draft: { lane: 'jungle', rank: 'diamond', pick: 'MasterYi', allies: ['Vayne', 'Vex'], enemies }, content: PLAN, created_at: ago(30) }]));
+  await page.route(/\/rest\/v1\/draft_forecasts/, list([{ id: 'd1', patch: null, rank: 'diamond', version: 1, points: 50, lane: 'jungle', pick: 'MasterYi', draft: { allies: placed(['Vayne', 'Vex']), enemies: placed(enemies) }, created_at: ago(30) }]));
   await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Partidas' }).click();
+  await page.getByRole('button', { name: 'Importar prints' }).click();
+  await page.getByRole('button', { name: /Uma partida, com análise/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Uma partida' });
+  await dialog.locator('input[type=file]').setInputFiles(prints(4));
+  await dialog.getByRole('button', { name: 'Ler a partida' }).click();
+  await expect(dialog.getByText('Master Yi')).toBeVisible();
+  return dialog;
 }
 
 for (const [name, size] of [['celular', { width: 390, height: 844 }], ['painel', { width: 1194, height: 834 }]] as const) {
-  test(`do draft para a partida, no ${name}: importa, liga e mostra o plano ao lado dos números`, async ({ page }) => {
+  test(`o plano do draft ao lado da partida, no ${name}`, async ({ page }) => {
     await page.setViewportSize(size);
-    const rows: Row[] = [];
-    await fromDraft(page, rows);
-    await page.getByRole('navigation').getByRole('button', { name: 'Draft' }).click();
-    await page.getByRole('button', { name: 'Importar esta partida' }).click();
-    // A importação já abre na partida detalhada, com o nome do campeão do draft
-    const dialog = page.getByRole('dialog', { name: 'Uma partida' });
-    await expect(dialog.getByText(/Partida do seu draft com Master Yi/)).toBeVisible();
-    await dialog.locator('input[type=file]').setInputFiles(prints(4));
-    await dialog.getByRole('button', { name: 'Ler a partida' }).click();
-    await expect(dialog.getByText('Master Yi')).toBeVisible();
-    await expect(dialog.getByText(/draft não bate|não parecem ser/)).toHaveCount(0);
+    const dialog = await withDraft(page, ['Teemo', 'Amumu', 'Blitzcrank']);
+    await expect(dialog.getByText(/draft seu/)).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
 
     const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
     if (name === 'painel') await match.getByRole('tab', { name: 'Draft' }).click();
-    // O plano só tinha um inimigo: quem o trouxe foi a ligação com o draft
     const mid = match.getByRole('region', { name: 'Meio de jogo' });
     await expect(mid).toContainText('força média');
     await expect(mid).toContainText('dispute o Dragão com o time');
@@ -694,27 +691,19 @@ for (const [name, size] of [['celular', { width: 390, height: 844 }], ['painel',
     await expect(match.getByRole('region', { name: 'Ameaças' })).toContainText('Amumu (Selva) terminou 4/2/9');
     await expect(match.getByRole('region', { name: 'Ajuste de item' })).toContainText("Guinsoo's Rageblade estava no seu inventário no fim.");
     await expect(match.getByRole('region', { name: 'Ajuste de item' })).toContainText('Thornmail não estava');
-    if (process.env.SHOTS) {
-      if (name === 'celular') await match.getByRole('heading', { name: 'O plano e a partida' }).scrollIntoViewIfNeeded();
-      await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: name === 'celular' });
-    }
-
-    // Fechar e voltar à Central não reabre a importação
-    await match.getByRole('button', { name: 'Voltar para a Central de Partidas' }).click();
-    await expect(page.getByRole('heading', { name: 'Seu retrospecto' })).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 }
 
-test('prints de outra partida: a revisão avisa que o draft não bate', async ({ page }) => {
-  await fromDraft(page, []);
-  await page.evaluate((d) => localStorage.setItem('wr-draft:draft', JSON.stringify(d)), { ...DRAFT, pick: 'Shen' });
-  await page.addInitScript((d) => localStorage.setItem('wr-draft:draft', JSON.stringify(d)), { ...DRAFT, pick: 'Shen' });
-  await page.reload();
-  await page.getByRole('navigation').getByRole('button', { name: 'Draft' }).click();
-  await page.getByRole('button', { name: 'Importar esta partida' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Uma partida' });
-  await dialog.locator('input[type=file]').setInputFiles(prints(4));
-  await dialog.getByRole('button', { name: 'Ler a partida' }).click();
-  await expect(dialog.getByText(/não parecem ser da partida deste draft: falta Shen \(seu time\)/)).toBeVisible();
+test('na revisão, o draft guardado aponta o retrato lido errado, e a troca tira o aviso', async ({ page }) => {
+  const dialog = await withDraft(page, ['Teemo', 'Amumu', 'Irelia', 'Blitzcrank']);
+  const warning = dialog.getByText(/mas lá havia Irelia \(inimigo\), que não aparece aqui/);
+  await expect(warning).toBeVisible();
+  if (process.env.SHOTS) {
+    await warning.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOTS}/aviso.png` });
+  }
+  await dialog.getByRole('button', { name: /Meio: Vel'Koz/ }).click();
+  await page.getByPlaceholder('Buscar campeão').fill('irelia');
+  await page.keyboard.press('Enter');
+  await expect(warning).toHaveCount(0);
 });

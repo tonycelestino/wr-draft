@@ -11,7 +11,6 @@ import { Icon } from '../icons/Icon';
 import { useQuota } from '../quota';
 import type { Session } from '../session';
 import { deliver, draftCard } from '../share';
-import { playedDraft } from '../matches/plan';
 import { cached, draftKey } from '../strategy';
 import type { Champion, DraftState, Lane } from '../types';
 import { defenseHint, duel, profile, type Profile } from './insight';
@@ -123,7 +122,6 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
   const move = useMove(board);
   const started = board.seats.length > 0;
   const quota = useQuota();
-  const played = playedDraft(draft);
   // Quantos pares aparecem na faixa da barra antes do "+N": em tela baixa, só o que cabe numa linha
   const maxEdges = useMedia('(max-height: 760px)') ? 4 : 7;
   // Em janela estreita só cabem duas sugestões de ban
@@ -618,7 +616,6 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
               <div className="dk-recs__cta">
                 <button className="paint" onClick={() => s.setStrategy(true)}>Gerar estratégia <Key>G</Key></button>
                 <QuotaLine quota={quota} saved={!!cached(draftKey(meta, rank, draft))} />
-                {played && <p className="cta__after">Já jogou? <button className="link" onClick={() => s.importPlayed(played)}>Importar esta partida</button></p>}
               </div>
             )}
           </Panel>

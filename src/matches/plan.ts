@@ -1,11 +1,12 @@
 // O plano da Estratégia ao lado do que a partida registrou. Só contas, sem rede nem tela (coberto por tests/plan.test.ts).
 import { isLevelLine, parse, powerCurve, type Level, type Phase as Stage } from '../strategy';
-import type { DraftState, Lane, Meta } from '../types';
+import type { Lane, Meta } from '../types';
 import type { Player } from '../../supabase/functions/matches/core';
 import { findItem, phaseMarks, series, type Catalog, type Phase, type PhaseMarks } from '../../supabase/functions/matches/facts';
+import type { Forecast } from '../forecast';
 import type { Match, MatchData } from './stats';
 
-/** Um draft como ele foi jogado: o que liga a partida importada ao plano que saiu dele. */
+/** Um draft com o pick do jogador: o que liga a partida importada ao plano que saiu dele. */
 export interface PlayedDraft {
   lane: Lane;
   pick: string;
@@ -19,17 +20,10 @@ export interface SavedPlan {
   content: string;
 }
 
-/** Sem a ligação direta, o draft precisa de pelo menos tantos inimigos para a partida ser reconhecida por eles. */
+/** O draft precisa de pelo menos tantos inimigos para a partida ser reconhecida por eles. */
 export const MIN_ENEMIES = 3;
 /** Até quanto tempo depois do plano uma partida importada ainda pode ser a dele. */
 const WINDOW = 14 * 24 * 60 * 60_000;
-
-/** O draft que dá para importar como partida: com o seu pick e gente bastante do outro lado para ser o jogado. */
-export function playedDraft(d: DraftState): PlayedDraft | null {
-  const allies = ids(d.allies);
-  const enemies = ids(d.enemies);
-  return d.pick && enemies.length >= MIN_ENEMIES ? { lane: d.lane, pick: d.pick, allies, enemies } : null;
-}
 
 const LANE_IDS = ['top', 'jungle', 'mid', 'adc', 'support'];
 const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -55,23 +49,37 @@ export function missingFrom(draft: PlayedDraft, data: MatchData): { id: string; 
   ];
 }
 
-/**
- * O plano desta partida. Com a ligação feita pelo jogador (o botão do draft), o último plano tirado daquele draft,
- * mesmo que ele ainda estivesse incompleto. Sem ela, o último em que os campeões batem, com folga para um retrato mal lido.
- */
-export function planOf(match: Match, plans: SavedPlan[], link: PlayedDraft | null): SavedPlan | null {
+/** O plano desta partida: o último antes da importação em que os campeões batem, com folga para um retrato mal lido. */
+export function planOf(match: Match, plans: SavedPlan[]): SavedPlan | null {
   if (!match.data || match.result === 'remake') return null;
   const data = match.data;
   const imported = Date.parse(match.createdAt);
-  const open = plans
+  return plans
     .filter((p) => {
       const age = imported - Date.parse(p.at);
-      return p.draft.pick === match.champion && age > 0 && age < WINDOW;
+      return p.draft.pick === match.champion && age > 0 && age < WINDOW && p.draft.enemies.length >= MIN_ENEMIES && missingFrom(p.draft, data).length <= 1;
     })
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  const within = (a: string[], b: string[]) => a.every((id) => b.includes(id));
-  const linked = link && link.pick === match.champion ? open.find((p) => within(p.draft.allies, link.allies) && within(p.draft.enemies, link.enemies)) : null;
-  return linked ?? open.find((p) => p.draft.enemies.length >= MIN_ENEMIES && missingFrom(p.draft, data).length <= 1) ?? null;
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0] ?? null;
+}
+
+/** Até quantos campeões diferentes ainda é o mesmo jogo com retratos mal lidos, e quantos precisam bater. */
+const MAX_MISREAD = 2;
+const MIN_MATCHED = 3;
+
+/**
+ * Na revisão dos prints: os campeões que estavam no draft desta partida e a leitura não trouxe. Procura, entre os drafts
+ * recentes, o que mais bate. Vazio quando um bate por inteiro ou quando nenhum parece ser deste jogo.
+ */
+export function misread(data: MatchData, drafts: Forecast[], now: number): ReturnType<typeof missingFrom> {
+  let best: ReturnType<typeof missingFrom> | null = null;
+  for (const f of drafts) {
+    const age = now - Date.parse(f.at);
+    if (!(age > 0 && age < WINDOW)) continue;
+    const gone = missingFrom({ lane: f.lane, pick: f.pick, allies: f.allies.map((p) => p.id), enemies: f.enemies.map((p) => p.id) }, data);
+    if (gone.length > MAX_MISREAD || 1 + f.allies.length + f.enemies.length - gone.length < MIN_MATCHED) continue;
+    if (!best || gone.length < best.length) best = gone;
+  }
+  return best ?? [];
 }
 
 // ---------- O plano contra a partida ----------

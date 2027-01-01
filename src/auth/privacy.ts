@@ -12,7 +12,6 @@ export const deviceKeys = (uid: string) => [
   `wr-draft:pool:${uid}`,
   `wr-draft:matches:${uid}`,
   `wr-draft:forecasts:${uid}`,
-  `wr-draft:links:${uid}`,
   // Estas não são separadas por conta
   'wr-draft:strategies',
   'wr-draft:draft',

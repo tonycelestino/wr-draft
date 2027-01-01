@@ -12,7 +12,6 @@ import { ChampionSheet } from './components/ChampionSheet';
 import { Home } from './components/Home';
 import { IconDraft, IconHome, IconMatches, IconMeta } from './components/Icons';
 import { Matches } from './matches/Matches';
-import type { PlayedDraft } from './matches/plan';
 import { useAuth } from './auth/AuthProvider';
 import { Avatar } from './components/Avatar';
 import { AvatarPicker } from './components/AvatarPicker';
@@ -72,7 +71,6 @@ export function App() {
   const store = usePool(account?.id ?? null);
   const [editing, setEditing] = useState<Lane | boolean>(false);
   const [strategy, setStrategy] = useState(false);
-  const [played, setPlayed] = useState<PlayedDraft | null>(null);
   const [open, setOpen] = useState<{ id: string; lane?: DraftState['lane'] } | null>(null);
   const [profile, setProfile] = useState<Session['profile']>(null);
   const ongoing = [...draft.allies, ...draft.enemies, ...draft.bans, draft.pick].some(Boolean);
@@ -107,13 +105,8 @@ export function App() {
 
   const go = (next: Tab) => {
     setProfile(null);
-    setPlayed(null);
     setTab(next);
     window.scrollTo(0, 0);
-  };
-  const importPlayed = (from: PlayedDraft) => {
-    go('matches');
-    setPlayed(from);
   };
   const lanes = Object.keys(store.pool);
   // Quem acabou de criar a conta monta o pool antes de qualquer coisa
@@ -122,7 +115,7 @@ export function App() {
   if (wide) {
     const session: Session = {
       meta, stale: error, rank, setRank, profile, setProfile, draft, setDraft, record, tab, go, account, signOut, store, first, ongoing,
-      editing, setEditing, strategy, setStrategy, played, setPlayed, importPlayed, open, setOpen,
+      editing, setEditing, strategy, setStrategy, open, setOpen,
     };
     return (
       <Suspense fallback={<div className="splash"><img src="./icons/logo.svg" alt="" /></div>}>
@@ -184,12 +177,11 @@ export function App() {
             onOpen={(id, lane) => setOpen({ id, lane })}
             onEditPool={() => setEditing(draft.lane)}
             onStrategy={() => setStrategy(true)}
-            onImport={importPlayed}
           />
         ) : tab === 'meta' ? (
           <MetaList meta={meta} rank={rank} pool={store.pool} initialLane={draft.lane} onOpen={(id, lane) => setOpen({ id, lane })} />
         ) : (
-          <Matches meta={meta} rank={rank} uid={account?.id ?? null} played={played} onPlayed={() => setPlayed(null)} />
+          <Matches meta={meta} rank={rank} uid={account?.id ?? null} />
         )}
         <footer className="foot">
           <p>

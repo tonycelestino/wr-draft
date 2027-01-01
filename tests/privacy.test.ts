@@ -10,7 +10,7 @@ describe('confirmação da exclusão', () => {
 
 describe('dados no aparelho', () => {
   it('apaga o que é da conta e deixa o de outra conta e o que não é pessoal', () => {
-    const left = new Set(['wr-draft:account', 'wr-draft:pool:u1', 'wr-draft:pool:u2', 'wr-draft:matches:u1', 'wr-draft:links:u1', 'wr-draft:strategies', 'wr-draft:draft', 'wr-draft:fx', 'wr-draft:meta']);
+    const left = new Set(['wr-draft:account', 'wr-draft:pool:u1', 'wr-draft:pool:u2', 'wr-draft:matches:u1', 'wr-draft:strategies', 'wr-draft:draft', 'wr-draft:fx', 'wr-draft:meta']);
     forgetDevice('u1', { removeItem: (k) => void left.delete(k) });
     expect([...left]).toEqual(['wr-draft:pool:u2', 'wr-draft:fx', 'wr-draft:meta']);
     expect(deviceKeys('u1')).toContain('wr-draft:profile:u1');

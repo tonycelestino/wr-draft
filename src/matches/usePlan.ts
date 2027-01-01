@@ -1,28 +1,7 @@
-// De onde vem o plano de uma partida: as Estratégias que o servidor já guarda e, neste aparelho, a ligação que o jogador
-// fez ao importar a partida a partir do draft.
+// O plano de uma partida sai das Estratégias que o servidor já guarda.
 import { useEffect, useState } from 'react';
-import { planOf, tidyDraft, tidyPlan, type PlayedDraft, type SavedPlan } from './plan';
+import { planOf, tidyPlan, type SavedPlan } from './plan';
 import type { Match } from './stats';
-
-const key = (uid: string) => `wr-draft:links:${uid}`;
-const KEEP = 100;
-
-function links(uid: string): [string, unknown][] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(key(uid)) ?? '[]');
-    return Array.isArray(raw) ? raw.filter((r) => Array.isArray(r) && typeof r[0] === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-/** A partida saiu deste draft. Fica só neste aparelho; nos outros, o app acha o plano pelos campeões. */
-export function linkMatch(uid: string, match: string, draft: PlayedDraft) {
-  try {
-    localStorage.setItem(key(uid), JSON.stringify([[match, draft], ...links(uid).filter(([id]) => id !== match)].slice(0, KEEP)));
-  } catch {
-    /* sem persistência */
-  }
-}
 
 /** undefined enquanto busca; null quando nenhum plano é desta partida; 'offline' quando não deu para buscar. */
 export type PlanState = SavedPlan | null | undefined | 'offline';
@@ -41,8 +20,7 @@ export function usePlan(uid: string | null, match: Match): PlanState {
         .eq('user_id', uid).eq('draft->>pick', champion).lt('created_at', createdAt).order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
       const plans = (rows as unknown[]).map(tidyPlan).filter((p): p is SavedPlan => !!p);
-      const link = tidyDraft(links(uid).find(([m]) => m === id)?.[1]);
-      if (!gone) setState(planOf(match, plans, link));
+      if (!gone) setState(planOf(match, plans));
     })().catch(() => !gone && setState('offline'));
     return () => {
       gone = true;

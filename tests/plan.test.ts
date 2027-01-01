@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { mentions, planOf, planView, playedDraft, tidyPlan, type SavedPlan } from '../src/matches/plan';
+import type { Forecast } from '../src/forecast';
+import { mentions, misread, planOf, planView, tidyPlan, type SavedPlan } from '../src/matches/plan';
 import type { Match, MatchData } from '../src/matches/stats';
 import type { Meta } from '../src/types';
 import type { Catalog } from '../supabase/functions/matches/facts';
@@ -48,26 +49,35 @@ const match = (d = data(), min = 40): Match => ({ champion: 'Shen', result: 'win
 
 describe('achar o plano da partida', () => {
   it('pelos campeões, com folga para um, sempre o mais novo antes da importação', () => {
-    expect(planOf(match(), [plan(0), plan(10), plan(50)], null)?.at).toBe(at(10));
-    expect(planOf(match(data(['Poppy', 'Amumu', 'Sivir', 'Jinx', 'Rell'])), [plan(0)], null)).not.toBeNull();
-    expect(planOf(match(data(['Poppy', 'Amumu', 'Sivir', 'Jinx', 'Lux'])), [plan(0)], null)).toBeNull();
-    expect(planOf({ ...match(), champion: 'Garen' }, [plan(0)], null)).toBeNull();
+    expect(planOf(match(), [plan(0), plan(10), plan(50)])?.at).toBe(at(10));
+    expect(planOf(match(data(['Poppy', 'Amumu', 'Sivir', 'Jinx', 'Rell'])), [plan(0)])).not.toBeNull();
+    expect(planOf(match(data(['Poppy', 'Amumu', 'Sivir', 'Jinx', 'Lux'])), [plan(0)])).toBeNull();
+    expect(planOf({ ...match(), champion: 'Garen' }, [plan(0)])).toBeNull();
   });
 
-  it('plano com poucos inimigos só vale quando a partida veio do draft', () => {
-    const early = plan(0, { enemies: ['Poppy'], allies: [] });
-    expect(planOf(match(), [early], null)).toBeNull();
-    expect(planOf(match(), [early], plan(0).draft)).toBe(early);
-    // O plano de outro draft não entra pela ligação
-    expect(planOf(match(), [plan(0, { enemies: ['Teemo'], allies: [] })], plan(0).draft)).toBeNull();
-  });
-
-  it('o draft só vira partida com o pick e três inimigos, e linha estranha do servidor é descartada', () => {
-    const d = { lane: 'jungle' as const, pick: 'Shen', allies: [null, 'Lulu'], enemies: ['Poppy', 'Amumu', 'Jinx', null, null], bans: [] };
-    expect(playedDraft(d)).toEqual({ lane: 'jungle', pick: 'Shen', allies: ['Lulu'], enemies: ['Poppy', 'Amumu', 'Jinx'] });
-    expect(playedDraft({ ...d, pick: null })).toBeNull();
-    expect(playedDraft({ ...d, enemies: ['Poppy', null] })).toBeNull();
+  it('plano com poucos inimigos não basta para reconhecer a partida, e linha estranha do servidor é descartada', () => {
+    expect(planOf(match(), [plan(0, { enemies: ['Poppy'], allies: [] })])).toBeNull();
     expect(tidyPlan({ draft: {}, content: 'x', created_at: at(0) })).toBeNull();
+  });
+});
+
+describe('conferir os retratos com o draft', () => {
+  const placed = (ids: string[]) => ids.map((id) => ({ id, lane: 'mid' as const, sure: false }));
+  const draft = (min: number, enemies = ENEMIES, allies = ALLIES) => ({ id: String(min), at: at(min), patch: null, rank: 'diamond', version: 1, points: 50, lane: 'jungle', pick: 'Shen', allies: placed(allies), enemies: placed(enemies) }) as Forecast;
+  const now = Date.parse(at(40));
+  const wrong = data(['Poppy', 'Amumu', 'Sivir', 'Jinx', 'Rell']);
+
+  it('aponta quem faltou no draft que mais bate', () => {
+    expect(misread(wrong, [draft(0)], now)).toEqual([{ id: 'Irelia', team: 'enemy' }]);
+    expect(misread(wrong, [draft(0, ['Teemo', 'Amumu', 'Irelia', 'Jinx', 'Rell']), draft(5)], now)).toHaveLength(1);
+    expect(misread(data(), [draft(0)], now)).toEqual([]);
+  });
+
+  it('cala-se com o draft de outro jogo, antigo demais ou curto demais', () => {
+    expect(misread(wrong, [draft(0, ['Teemo', 'Lux', 'Irelia', 'Jinx', 'Rell'])], now)).toEqual([]);
+    expect(misread(wrong, [draft(0)], now + 15 * 86_400_000)).toEqual([]);
+    expect(misread(wrong, [draft(0, ['Irelia', 'Teemo', 'Jinx'], [])], now)).toEqual([]);
+    expect(misread(wrong, [draft(50)], now)).toEqual([]);
   });
 });
 

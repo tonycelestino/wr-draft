@@ -135,7 +135,9 @@ Mudou alguma régua em `BAR`, aumente `BAR_VERSION`: a conferência só junta pr
 
 A aba Draft de uma partida mostra o plano que a Estratégia deu para aquele draft ao lado do que os prints registraram (`src/matches/plan.ts`, `PlanPart.tsx`), sem chamada de IA: a vantagem de ouro, as marcas de abate e os objetivos de cada fase, como terminou cada ameaça citada e quais itens citados estavam no inventário do fim. O plano fala em momentos, não em minutos; o corte das fases aos 5 e aos 12 minutos é uma convenção da tela (`STAGE_CUTS`). A tela não diz se o jogador seguiu o plano, porque os prints não mostram isso.
 
-O plano vem da tabela `strategies`. Com o botão **Importar esta partida**, na tela do Draft, a partida fica ligada àquele draft (a ligação mora só no aparelho, em `wr-draft:links:<uid>`) e a revisão avisa quando os campeões não batem. Sem a ligação, o plano é achado pelos campeões: o mesmo pick, pelo menos três inimigos no draft e no máximo um campeão diferente, para aceitar um retrato mal lido.
+O plano vem da tabela `strategies` e é achado pelos campeões: o mesmo pick, pelo menos três inimigos no draft e no máximo um campeão diferente, para aceitar um retrato mal lido.
+
+Na revisão dos prints, o app compara os campeões lidos com os drafts guardados para a previsão (`misread`). Quando um draft recente bate quase todo, com até dois campeões diferentes, a revisão diz quem falta. Quando nenhum se parece com a partida, não diz nada.
 
 ### Listas de sugestão
 
