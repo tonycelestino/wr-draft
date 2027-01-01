@@ -156,7 +156,7 @@ export function Strategy({ meta, rank, draft, onClose }: Props) {
 
   const sections = useMemo(() => parse(text), [text]);
   const curve = useMemo(() => powerCurve(sections), [sections]);
-  const facts = useMemo(() => summary(meta, draft), [meta, draft]);
+  const facts = useMemo(() => summary(meta, rank, draft), [meta, rank, draft]);
   const failed = state !== 'loading' && state !== 'done';
   const enemies = draft.enemies.filter((id): id is string => !!id && !!meta.champions[id]);
 

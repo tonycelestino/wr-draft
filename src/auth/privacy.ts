@@ -11,6 +11,7 @@ export const deviceKeys = (uid: string) => [
   `wr-draft:profile:${uid}`,
   `wr-draft:pool:${uid}`,
   `wr-draft:matches:${uid}`,
+  `wr-draft:forecasts:${uid}`,
   // Estas não são separadas por conta
   'wr-draft:strategies',
   'wr-draft:draft',
@@ -31,9 +32,12 @@ const TABLES = [
   { table: 'lane_pools', as: 'favoritos', columns: 'lane, champions, updated_at', order: ['lane'] },
   { table: 'strategies', as: 'estrategias', columns: 'created_at, draft, content, model', order: ['created_at', 'id'] },
   { table: 'matches', as: 'partidas', columns: '*', order: ['created_at', 'id'] },
+  { table: 'draft_forecasts', as: 'previsoes', columns: 'created_at, patch, rank, version, points, lane, pick, draft', order: ['created_at', 'id'] },
   { table: 'match_calls', as: 'usoDaIA', columns: 'created_at, kind, model, tokens_in, tokens_out', order: ['created_at', 'id'] },
 ] as const;
 const PAGE = 1000;
+/** A tabela não existe neste servidor (a migração ainda não foi aplicada). */
+export const missingTable = (error: unknown) => ['PGRST205', '42P01'].includes((error as { code?: string } | null)?.code ?? '');
 
 export type Page = (table: string, columns: string, order: readonly string[], from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>;
 
@@ -45,6 +49,8 @@ export async function readAll(page: Page): Promise<Record<string, unknown[]>> {
     // Até vir uma página vazia: o servidor pode devolver menos linhas do que o pedido
     for (;;) {
       const { data, error } = await page(table, columns, order, rows.length, rows.length + PAGE - 1);
+      // O servidor ainda não tem a tabela das previsões: não há nada dela para levar
+      if (table === 'draft_forecasts' && missingTable(error)) break;
       if (error || !data) throw error ?? new Error(table);
       if (!data.length) break;
       rows.push(...data);

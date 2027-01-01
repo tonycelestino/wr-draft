@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as KeyPress } from 'react';
-import { champIcon, laneLabel, LANES } from '../data';
-import { assignLanes, draftScore, emptyDraft, rankPool, recommend, suggestPoolBans, SYNERGY_LABEL, THREAT_LABEL, type DraftScore, type PoolEntry, type Suggestion } from '../engine';
+import { champIcon, fmtBar, fmtMove, laneLabel, LANES } from '../data';
+import { draftScore, draftSpots, emptyDraft, moveLane, prune, rankPool, recommend, setMyLane, suggestPoolBans, SYNERGY_LABEL, THREAT_LABEL, verdict, type DraftScore, type PoolEntry, type Spot, type Suggestion } from '../engine';
 import { IconBan, IconClose, IconPlus, IconSearch, LaneIcon } from '../components/Icons';
+import { LaneChips } from '../components/LaneChips';
+import { along, factorSide, TICKS, useMove } from '../components/Scoreboard';
 import { FavBox } from '../components/Fav';
 import { PickName, PickWhy } from '../components/PickCard';
 import { QuotaLine } from '../components/QuotaLine';
 import { Icon } from '../icons/Icon';
-import type { IconName } from '../icons/library';
 import { useQuota } from '../quota';
 import type { Session } from '../session';
 import { deliver, draftCard } from '../share';
 import { cached, draftKey } from '../strategy';
 import type { Champion, DraftState, Lane } from '../types';
-import { defenseHint, duel, LANE_IDS, lean, profile, type Profile } from './insight';
+import { defenseHint, duel, profile, type Profile } from './insight';
 import { cycle, keyOf, shiftDigit, step, useKeys, vacated, type Place } from './keys';
 import { Face, Key, order, Panel, useMedia } from './parts';
 import { ChampArt } from '../components/ChampArt';
@@ -23,13 +24,8 @@ type Side = 'allies' | 'enemies';
 type Target = Place;
 
 const MAX_BANS = 10;
-const LEAD: Record<DraftScore['lead'], string> = { mine: 'Seu time sai na frente', theirs: 'Os inimigos saem na frente', even: 'Draft equilibrado' };
 const DRAG = 'text/x-wr-champion';
 const STATE: Record<Exclude<PoolEntry['state'], 'open'>, string> = { banned: 'Banido', enemy: 'Pick do inimigo', ally: 'Pick de um aliado' };
-const CLASS: Record<string, [string, IconName]> = {
-  Fighter: ['Lutador', 'lutador'], Tank: ['Tanque', 'tanque'], Mage: ['Mago', 'mago'],
-  Assassin: ['Assassino', 'assassino'], Marksman: ['Atirador', 'atirador'], Support: ['Suporte', 'suporte'],
-};
 const MODES: { side: Target['side']; label: string; key: string }[] = [
   { side: 'bans', label: 'Ban', key: 'B' },
   { side: 'allies', label: 'Aliado', key: 'A' },
@@ -76,7 +72,7 @@ function ProfileLine({ p, side }: { p: Profile; side: Side }) {
 }
 
 /** Transforma o draft em imagem (a mesma do celular) e entrega pela folha de compartilhar ou como download. */
-function ShareButton({ s, board }: { s: Session; board: DraftScore | null }) {
+function ShareButton({ s, board }: { s: Session; board: DraftScore }) {
   const [state, setState] = useState<'idle' | 'busy' | 'saved' | 'failed'>('idle');
   const share = async () => {
     setState('busy');
@@ -97,15 +93,15 @@ function ShareButton({ s, board }: { s: Session; board: DraftScore | null }) {
   }, [state]);
   const label = { idle: 'Compartilhar', busy: 'Montando a imagem…', saved: 'Imagem salva nos downloads', failed: 'Não deu agora. Tentar de novo' }[state];
   return (
-    <button className="link dk-share" disabled={!board || state === 'busy'} onClick={share} title={board ? 'Gera uma imagem do draft com o placar' : 'Disponível quando houver um pick de cada lado'}>
+    <button className="link dk-share" disabled={!board.seats.length || state === 'busy'} onClick={share} title={board.seats.length ? 'Gera uma imagem do draft com a previsão' : 'Disponível depois do primeiro pick'}>
       <span role="status">{label}</span>
     </button>
   );
 }
 
-/** Mesa de draft: seu time à esquerda, inimigos à direita, e no meio o placar, os bans, a recomendação e a grade. */
+/** Mesa de draft: seu time à esquerda, inimigos à direita, e no meio a barra, os bans, a recomendação e a grade. */
 export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boolean; undo: () => DraftState | null; onPulse: (kind: PulseKind) => void }) {
-  const { meta, rank, draft, setDraft } = s;
+  const { meta, rank, draft, setDraft, record } = s;
   const favorites = s.store.pool[draft.lane] ?? NONE;
   const [target, setTarget] = useState<Target>(() => follow(draft, draft.allies.some(Boolean) || draft.enemies.some(Boolean) ? 'enemies' : 'bans'));
   const [q, setQ] = useState('');
@@ -122,9 +118,11 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
   const pool = useMemo(() => rankPool(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const banHints = useMemo(() => suggestPoolBans(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
-  const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
+  const board = useMemo(() => draftScore(meta, rank, draft, record), [meta, rank, draft, record]);
+  const move = useMove(board);
+  const started = board.seats.length > 0;
   const quota = useQuota();
-  // Quantos pares aparecem na faixa do placar antes do "+N": em tela baixa, só o que cabe numa linha
+  // Quantos pares aparecem na faixa da barra antes do "+N": em tela baixa, só o que cabe numa linha
   const maxEdges = useMedia('(max-height: 760px)') ? 4 : 7;
   // Em janela estreita só cabem duas sugestões de ban
   const maxHints = useMedia('(max-width: 1360px)') ? 2 : 3;
@@ -143,9 +141,8 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
   const shown = fallback ? Math.max(limit, 8) : limit;
   const allyProfile = useMemo(() => profile(mine ? [mine, ...allies] : allies), [mine, draft.allies, meta]); // eslint-disable-line react-hooks/exhaustive-deps
   const enemyProfile = useMemo(() => profile(enemies), [draft.enemies, meta]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A rota provável de cada campeão, como o placar as distribui: a sua rota é sua, os aliados ficam com as outras quatro
-  const enemyLanes = useMemo(() => assignLanes(enemies, rank), [draft.enemies, meta, rank]); // eslint-disable-line react-hooks/exhaustive-deps
-  const allyLanes = useMemo(() => assignLanes(allies.filter((c) => c.id !== draft.pick), rank, LANE_IDS.filter((l) => l !== draft.lane)), [draft.allies, draft.pick, draft.lane, meta, rank]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A rota de cada campeão, a mesma da barra e da Estratégia: a sua é sua, os aliados ficam com as outras quatro
+  const spots = useMemo(() => draftSpots(meta, rank, draft), [meta, rank, draft]);
 
   const where = (id: string): 'ally' | 'enemy' | 'ban' | 'mine' | null =>
     draft.pick === id ? 'mine' : draft.bans.includes(id) ? 'ban' : draft.allies.includes(id) ? 'ally' : draft.enemies.includes(id) ? 'enemy' : null;
@@ -159,13 +156,14 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
   };
   /** Põe o campeão num lugar; se ele já estava em outro, sai de lá. */
   const put = (id: string, to: Target) => {
-    const clean: DraftState = {
+    // prune: quem troca de lugar perde a rota confirmada do lugar antigo
+    const clean: DraftState = prune({
       ...draft,
       allies: draft.allies.map((v) => (v === id ? null : v)),
       enemies: draft.enemies.map((v) => (v === id ? null : v)),
       bans: draft.bans.filter((b) => b !== id),
       pick: draft.pick === id ? null : draft.pick,
-    };
+    });
     if (to.side === 'bans') {
       if (clean.bans.length >= MAX_BANS) return;
       setSaid(`${meta.champions[id].name} banido`);
@@ -183,7 +181,7 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
     put(id, target);
   };
   const clear = (side: Side, index: number) => {
-    const next = { ...draft, [side]: draft[side].map((v, i) => (i === index ? null : v)) };
+    const next = prune({ ...draft, [side]: draft[side].map((v, i) => (i === index ? null : v)) });
     setDraft(next);
     setTarget({ side, index });
   };
@@ -215,7 +213,17 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
     if (prev) setTarget(vacated(draft, prev) ?? follow(prev, target.side));
   };
   const setLane = (lane: Lane) => {
-    if (lane !== draft.lane) setDraft({ ...draft, lane, pick: null });
+    if (lane !== draft.lane) setDraft(setMyLane({ ...draft, pick: null }, lane));
+  };
+  const relane = (id: string) => (lane: Lane) => setDraft(moveLane(meta, rank, draft, id, lane));
+  /** Quantos pontos o campeão move, com a conta na dica. O sinal é sempre do ponto de vista do seu time. */
+  const points = (id: string) => {
+    const seat = board.seats.find((x) => x.champ.id === id);
+    if (!seat) return null;
+    const v = Math.round(seat.points * 10) / 10;
+    return (
+      <small className={`dk-slot__pts ${v > 0 ? 'ally' : v < 0 ? 'enemy' : ''}`} title={seat.why.map((w) => `${w.text}: ${fmtMove(w.points)}`).join('\n')}>{fmtMove(v)}</small>
+    );
   };
 
   // O alvo guardado pode ter deixado de existir (draft trocado em outra tela, vaga preenchida)
@@ -361,14 +369,15 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
         </button>
       );
     }
-    const [label, icon] = CLASS[c.tags[0]] ?? [c.tags[0] ?? '', 'lutador' as IconName];
+    const spot: Spot = spots[side].get(c.id) ?? { lane: c.lanes[0] ?? draft.lane, locked: false, odds: {} };
     return (
       <div key={key} className={`dk-slot dk-slot--full ${over === key ? 'over' : ''}`} {...dropProps(key, { side, index })}>
         <ChampArt className="dk-slot__art" champ={c} atX={side === 'enemies' ? 0.32 : 0.68} atY={0.4} />
-        <button className="dk-slot__main" onClick={() => s.setOpen({ id: c.id, lane: (side === 'enemies' ? enemyLanes : allyLanes).get(c.id) })} aria-label={`${word} ${index + 1}: ${c.name}. Abrir ficha`}>
+        <button className="dk-slot__main" onClick={() => s.setOpen({ id: c.id, lane: spot.lane })} aria-label={`${word} ${index + 1}: ${c.name}. Abrir ficha`}>
           <strong>{c.name}</strong>
-          {label && <em><Icon name={icon} size={14} /> {label}</em>}
+          {points(c.id)}
         </button>
+        <LaneChips champ={c} rank={rank} spot={spot} blocked={side === 'allies' ? draft.lane : undefined} onPick={relane(c.id)} />
         <button className="dk-slot__x" onClick={() => clear(side, index)} aria-label={`Remover ${c.name}`}><IconClose /></button>
       </div>
     );
@@ -378,7 +387,7 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
     enemies.length > 0 && (
       <span className="dk-vs" aria-hidden="true">
         {enemies.map((e) => {
-          const v = duel(p.champ, draft.lane, e, enemyLanes.get(e.id) ?? e.lanes[0] ?? draft.lane);
+          const v = duel(p.champ, draft.lane, e, spots.enemies.get(e.id)?.lane ?? e.lanes[0] ?? draft.lane);
           return <img key={e.id} className={v} src={champIcon(meta, e)} alt="" title={v === 'wins' ? `Leva vantagem sobre ${e.name}` : v === 'loses' ? `Sofre contra ${e.name}` : `Sem vantagem registrada contra ${e.name}`} />;
         })}
       </span>
@@ -398,8 +407,9 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
               <ChampArt className="dk-slot__art" champ={mine} atX={0.68} atY={0.4} />
               <button className="dk-slot__main" onClick={() => s.setOpen({ id: mine.id, lane: draft.lane })} aria-label={`Você: ${mine.name}. Abrir ficha`}>
                 <strong>{mine.name}</strong>
-                <em><LaneIcon lane={draft.lane} size={14} /> Você · {laneLabel(draft.lane)}</em>
+                <em>Você {points(mine.id)}</em>
               </button>
+              <LaneChips champ={mine} rank={rank} spot={{ lane: draft.lane, locked: true, odds: {} }} onPick={relane(mine.id)} />
               <button className="dk-slot__x" onClick={() => choose(null)} aria-label="Trocar o seu pick"><IconClose /></button>
             </div>
           ) : (
@@ -428,43 +438,46 @@ export function DraftTable({ s, busy, undo, onPulse }: { s: Session; busy: boole
             <ShareButton s={s} board={board} />
             <button className="link" disabled={!dirty} onClick={() => reset()}>Novo draft <Key>N</Key></button>
           </header>
-          <div className="dk-gauge" role="img" aria-label={board ? `Placar do draft: seu time ${board.mine}, inimigos ${board.theirs}` : 'Placar do draft: aguardando picks dos dois lados'}>
-            <b className="ally">{board ? board.mine : '–'}</b>
+          <div className="dk-gauge" role="img" aria-label={`Previsão do draft: seu time ${fmtBar(board.mine)}, inimigos ${fmtBar(board.theirs)}`}>
+            <b className="ally">{fmtBar(board.mine)}</b>
             <div className="dk-gauge__mid">
-              <div className="dk-gauge__bar" style={{ '--split': `${50 + lean(board) * 38}%` } as CSSProperties}>
+              <div className="dk-gauge__bar" style={{ '--split': `${along(board.mine)}%` } as CSSProperties}>
                 <i className="dk-gauge__spark" />
               </div>
-              <p className="dk-scale__read" aria-hidden="true">
-                {board ? (
-                  <><b className={board.lead === 'mine' ? 'ally' : board.lead === 'theirs' ? 'enemy' : ''}>{LEAD[board.lead]}</b>{board.partial && ' · parcial, faltam picks'} · força modelada, não chance de vitória</>
-                ) : picks ? (
-                  'O placar aparece quando houver um pick de cada lado.'
-                ) : (
-                  'Registre os bans e os picks: o placar compara os dois times fator por fator.'
-                )}
-              </p>
+              <div className="dk-gauge__ticks" aria-hidden="true">{TICKS.map((t) => <span key={t} style={{ left: `${along(t)}%` }}>{t}</span>)}</div>
             </div>
-            <b className="enemy">{board ? board.theirs : '–'}</b>
+            <b className="enemy">{fmtBar(board.theirs)}</b>
           </div>
-          {board && (
-            <ul className="dk-factors" aria-label="Placar por fator">
+          <p className="dk-scale__read" role="status">
+            {started ? (
+              <>
+                <b className={board.lead === 'mine' ? 'ally' : board.lead === 'theirs' ? 'enemy' : ''}>{verdict(board)}</b>
+                {move && <> · {move.text}: <b className={move.points > 0 ? 'ally' : move.points < 0 ? 'enemy' : ''}>{fmtMove(move.points)}</b></>}
+                {board.partial && ' · parcial, faltam picks'} · estimativa só pelo draft
+              </>
+            ) : (
+              'Começa meio a meio. Cada pick, dos dois lados, empurra a barra.'
+            )}
+          </p>
+          {started && (
+            <ul className="dk-factors" aria-label="De onde vêm os pontos">
               {board.factors.map((f) => {
-                const [a, b] = [Math.round(f.mine), Math.round(f.theirs)];
+                const { side, size, text } = factorSide(f);
                 return (
-                  <li key={f.key} className={a > b ? 'mine' : b > a ? 'theirs' : ''} aria-label={`${f.label}: seu time ${a}, inimigos ${b}, de ${f.max}`} title={`${f.label}: ${a} a ${b}, de ${f.max} pontos`}>
+                  <li key={f.key} className={side ?? ''} aria-label={`${f.label}: ${fmtMove(f.points)} para o seu time`} title={f.key === 'you' ? `Suas partidas com o seu pick, comparadas ao que se espera dele: ${fmtMove(f.points)}` : `${f.label}: ${fmtMove(f.points)} para o seu time`}>
                     <span className="dk-factor__label">{f.label}</span>
                     <span className="dk-factor__row" aria-hidden="true">
-                      <b className="ally">{a}</b>
-                      <span className="dk-factor__bar"><i className="mine" style={{ width: `${(f.mine / f.max) * 100}%` }} /></span>
-                      <span className="dk-factor__bar"><i className="theirs" style={{ width: `${(f.theirs / f.max) * 100}%` }} /></span>
-                      <b className="enemy">{b}</b>
+                      <b className="ally">{side === 'mine' && text}</b>
+                      <span className="dk-factor__bar">{side === 'mine' && <i className="mine" style={{ width: `${size}%` }} />}</span>
+                      <span className="dk-factor__bar">{side === 'theirs' && <i className="theirs" style={{ width: `${size}%` }} />}</span>
+                      <b className="enemy">{side === 'theirs' && text}</b>
                     </span>
                   </li>
                 );
               })}
             </ul>
           )}
-          {board && board.edges.length > 0 && (
+          {board.edges.length > 0 && (
             <ul className="dk-edges" aria-label="De onde vêm os pontos de confronto e de sinergia">
               {board.edges.slice(0, maxEdges).map((e) => {
                 const side = e.side === 'mine' ? 'ally' : 'enemy';
