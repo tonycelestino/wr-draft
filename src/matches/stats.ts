@@ -1,8 +1,9 @@
 // O arquivo de partidas do usuário: como uma leitura vira uma partida guardada, como importações repetidas
 // se juntam e o que o retrospecto conta. Só contas, sem rede nem tela (coberto por tests/matches.test.ts).
 import { fingerprint, me, quickKey, toMatch, type Badge, type Lane, type ListRow, type MatchData, type MetaLite, type Result } from '../../supabase/functions/matches/core';
+import { storedReading, tidyReport, type Reading } from '../../supabase/functions/matches/reading';
 
-export type { Badge, GoldFrom, Item, Lane, ListRow, MatchData, MetaLite, Player, Result, Screen, Swing, Timeline } from '../../supabase/functions/matches/core';
+export type { Badge, GoldFrom, Item, Lane, ListRow, MatchData, MetaLite, Player, Result, Screen, Timeline } from '../../supabase/functions/matches/core';
 
 /** Uma partida no arquivo. Só `detail` tem a partida inteira em `data`; `list` é uma linha do histórico do jogo. */
 export interface Match {
@@ -20,7 +21,12 @@ export interface Match {
   gold: number;
   badge: Badge | null;
   data: MatchData | null;
+  /** A leitura em texto (duas listas). É o que as análises antigas têm, e o que a leitura nova também deixa. */
   analysis: string | null;
+  /** A leitura rica: título, frases com origem e evidência, crítica do build, pergunta e plano. null nas análises antigas. */
+  reading: Reading | null;
+  /** O que o jogador contou sobre a partida e entrou na leitura. */
+  report: string | null;
   createdAt: string;
 }
 
@@ -30,7 +36,7 @@ export function fromDetail(data: MatchData, id: string, now: string): Match | nu
   if (!mine) return null;
   return {
     id, fingerprint: fingerprint(data), source: 'detail', playedAt: null, result: data.result, lane: mine.lane, champion: mine.champion,
-    kills: mine.kills, deaths: mine.deaths, assists: mine.assists, gold: mine.gold, badge: mine.badge, data, analysis: null, createdAt: now,
+    kills: mine.kills, deaths: mine.deaths, assists: mine.assists, gold: mine.gold, badge: mine.badge, data, analysis: null, reading: null, report: null, createdAt: now,
   };
 }
 
@@ -38,7 +44,7 @@ export function fromDetail(data: MatchData, id: string, now: string): Match | nu
 export function fromRow(row: ListRow, playedAt: string | null, id: string, now: string): Match {
   return {
     id, fingerprint: `l1-${playedAt ?? 'sem-data'}-${quickKey(row)}`, source: 'list', playedAt, result: row.result, lane: null, champion: row.champion,
-    kills: row.kills, deaths: row.deaths, assists: row.assists, gold: row.gold, badge: row.badge, data: null, analysis: null, createdAt: now,
+    kills: row.kills, deaths: row.deaths, assists: row.assists, gold: row.gold, badge: row.badge, data: null, analysis: null, reading: null, report: null, createdAt: now,
   };
 }
 
@@ -219,6 +225,8 @@ export function tidyMatch(raw: unknown, meta: MetaLite): Match | null {
     badge: r.badge === 'mvp' || r.badge === 'svp' ? r.badge : null,
     data,
     analysis: typeof r.analysis === 'string' && r.analysis.trim() ? r.analysis : null,
+    reading: data ? storedReading(r.reading) : null,
+    report: tidyReport(r.report),
     createdAt: typeof r.created_at === 'string' ? r.created_at : new Date(0).toISOString(),
   };
 }

@@ -9,10 +9,11 @@ import { buildView, chartFrame, draftView, focusPhase, headlines, lanePairs, pha
 import { num, RESULT_PT } from './parts';
 import { A4, pdfFromJpegs, type PdfPage } from './pdf';
 import {
-  AI_NOTE, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, eloLabel, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText,
-  matchEyebrow, matchSub, matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, pct, phaseLabel, phaseText, phaseTitle, phaseWhen, rivalName, SOURCES, teamCards,
+  AI_NOTE, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, eloLabel, EVIDENCE_PT, evidenceLabel, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText,
+  matchEyebrow, matchSub, matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, pct, phaseLabel, phaseText, phaseTitle, phaseWhen, readingMode, readingNote, REPORT_LEFT_OUT, rivalName, SOURCES, teamCards,
   wrClass, youLead, youRows, type Card, type Run,
 } from './phrases';
+import { KIND_PT, type Claim, type Goal } from '../../supabase/functions/matches/reading';
 import { retrospect, type Match, type MatchData } from './stats';
 
 export interface ReportInput {
@@ -23,6 +24,8 @@ export interface ReportInput {
   matches: Match[];
   /** O catálogo de itens; null quando não abriu (a build sai sem ícones e sem comparação). */
   catalog: Catalog | null;
+  /** false deixa o relato do jogador e as frases que partem dele fora do PDF. Sem o campo, entram. */
+  withReport?: boolean;
 }
 
 export interface Report {
@@ -323,7 +326,14 @@ const listTitle = (text: string, divided: boolean): Block => ({
   },
 });
 
-function readingBlocks(pen: Pen, match: Match): Block[] {
+const KIND_COLOR = { n: C.gold, r: C.ally, h: C.muted } as const;
+const GOAL_FONT: Font = ['b', 9.5, 400];
+const GOAL_LEAD = 14;
+
+/** As frases que entram no PDF: sem o relato, as que partem dele ficam de fora. */
+const shown = (claims: Claim[], withReport: boolean) => claims.filter((c) => withReport || c.kind !== 'r');
+
+function readingBlocks(pen: Pen, match: Match, withReport: boolean): Block[] {
   const item = (group: string) => (text: string, i: number): Block => {
     const lines = pen.wrap(text, INNER - 34, READ_FONT);
     return {
@@ -346,7 +356,71 @@ function readingBlocks(pen: Pen, match: Match): Block[] {
     };
   };
 
-  if (!match.analysis) return [para('Esta partida ainda não tem a análise. Peça a análise na página da partida e exporte de novo: ela entra nesta folha.', C.soft)];
+  const reading = match.reading;
+  if (reading) {
+    const headline = pen.wrap(reading.headline.charAt(0).toUpperCase() + reading.headline.slice(1), INNER, ['d', 17, 600]);
+    const claim = (c: Claim, i: number): Block => {
+      const lines = pen.wrap(c.text, INNER, READ_FONT);
+      return {
+        group: 'O que a leitura diz',
+        advance: () => 20 + lines.length * READ_LEAD + 15,
+        tail: 20 + (lines.length - 1) * READ_LEAD + 5,
+        draw: (p, y, first) => {
+          if (i && !first) p.rule(M, y - 17, INNER);
+          p.tag(KIND_PT[c.kind], M, y - 9, KIND_COLOR[c.kind], 58);
+          if (c.at) p.text(evidenceLabel(c, EVIDENCE_PT[c.at]), M + INNER, y, ['b', 8, 400], C.muted, { align: 'right' });
+          p.lines(lines, M, y + 20, READ_FONT, C.text, READ_LEAD);
+        },
+      };
+    };
+    const goal = (g: Goal, i: number): Block => {
+      const title = pen.wrap(g.title, INNER - 34, ['b', 11.5, 600]);
+      const why = pen.wrap(`Evidência: ${g.evidence}`, INNER - 34, GOAL_FONT);
+      const check = pen.wrap(`Como conferir: ${g.check}`, INNER - 34, GOAL_FONT);
+      const tall = title.length * READ_LEAD + (why.length + check.length) * GOAL_LEAD;
+      return {
+        group: 'Na próxima partida',
+        advance: () => tall + 15,
+        tail: tall - GOAL_LEAD + 5,
+        draw: (p, y, first) => {
+          if (i && !first) p.rule(M, y - 17, INNER);
+          p.text(String(i + 1), M + 2, y + 2.5, ['d', 18, 600], C.goldHi);
+          let at = p.lines(title, M + 34, y, ['b', 11.5, 600], C.text, READ_LEAD);
+          at = p.lines(why, M + 34, at - 1, GOAL_FONT, C.soft, GOAL_LEAD);
+          p.lines(check, M + 34, at, GOAL_FONT, C.soft, GOAL_LEAD);
+        },
+      };
+    };
+    const mode = para(reading.used.report && !withReport ? REPORT_LEFT_OUT : readingMode(reading), C.muted);
+    const told = withReport && match.report ? pen.wrap(match.report.replace(/\s*\n+\s*/g, ' '), INNER - 14, RAW_FONT) : null;
+    const claims = shown(reading.claims, withReport);
+    return [
+      {
+        advance: () => headline.length * 22 + 8,
+        tail: (headline.length - 1) * 22 + 4,
+        draw: (p, y) => void p.lines(headline, M, y + 6, ['d', 17, 600], C.goldHi, 22),
+      },
+      { ...mode, advance: () => mode.advance(false) + 10 },
+      listTitle('O que a leitura diz', false),
+      ...claims.map(claim),
+      ...(told
+        ? [
+            listTitle('Seu relato', true),
+            {
+              advance: () => told.length * RAW_LEAD + 12,
+              tail: (told.length - 1) * RAW_LEAD + 6,
+              draw: (p: Pen, y: number) => {
+                p.box(M, y - 6, 1.2, told.length * RAW_LEAD + 2, null, C.ally);
+                p.lines(told, M + 14, y + 4, RAW_FONT, C.soft, RAW_LEAD);
+              },
+            },
+          ]
+        : []),
+      listTitle('Na próxima partida', true),
+      ...reading.plan.map(goal),
+    ];
+  }
+  if (!match.analysis) return [para('Esta partida ainda não tem a leitura. Peça a leitura na página da partida e exporte de novo: ela entra nesta folha.', C.soft)];
   const analysis = parseAnalysis(match.analysis);
   // Texto fora do formato de observações e ações entra como veio, parágrafo a parágrafo
   if (!analysis) return match.analysis.split('\n').map((l) => l.replace(/\*\*/g, '').trim()).filter(Boolean).map((l) => para(l, C.text));
@@ -462,7 +536,8 @@ function coverTop(pen: Pen, kit: Kit, counter: { n: number }): number {
     y = tall + 18;
   }
 
-  return heading(pen, counter, 'Leitura', match.analysis ? AI_NOTE : '', y + 4) + 10;
+  const lead = match.reading ? readingNote(match.reading, kit.withReport !== false && (match.reading.used.report || !!match.reading.used.answer)) : match.analysis ? AI_NOTE : '';
+  return heading(pen, counter, 'Leitura', lead, y + 4) + 10;
 }
 
 // ---------- 2. Linha do tempo ----------
@@ -867,13 +942,28 @@ const buildPage: Draw = (pen, kit, counter) => {
   }
   pen.rule(M, y, INNER);
   y = fine(pen, buildFine(view, catalog === null), y + 16);
+
+  // A crítica do build que a leitura escreveu, frase por frase
+  const claims = match.reading?.build ?? [];
+  if (claims.length) {
+    pen.rule(M, y + 8, INNER, C.lineStrong);
+    label(pen, 'O que a leitura diz do build', M, y + 29);
+    y += 50;
+    claims.forEach((c, i) => {
+      if (i) pen.rule(M, y - 17, INNER);
+      pen.tag(KIND_PT[c.kind], M, y - 9, KIND_COLOR[c.kind], 58);
+      y = pen.para(c.text, M, y + 20, INNER, READ_FONT, C.text, READ_LEAD) + 15;
+    });
+  }
 };
 
 /** O que o relatório é e de onde saiu, no pé da última folha. */
 function closing(pen: Pen, kit: Kit) {
   const screens = kit.data.screens.map((s) => SCREEN_PT[s]);
   const from = screens.length ? `Este relatório saiu de ${screens.length} ${screens.length === 1 ? 'print' : 'prints'} da partida (${screens.join(', ')}). ` : '';
-  const text = `${from}Os números e os gráficos são contas do app sobre esses prints${kit.match.analysis ? '; as observações e as ações da leitura foram escritas por IA, que não viu o jogo' : ''}. O relatório mostra só campeões e rotas, sem apelidos.`;
+  const told = kit.withReport !== false && !!kit.match.reading && !!kit.match.report;
+  const written = kit.match.reading ? '; a leitura, o plano e a crítica do build foram escritos por IA, que não viu o jogo' : kit.match.analysis ? '; as observações e as ações da leitura foram escritas por IA, que não viu o jogo' : '';
+  const text = `${from}Os números e os gráficos são contas do app sobre esses prints${written}. ${told ? 'O app mostra só campeões e rotas, sem apelidos; o relato é o texto que você escreveu.' : 'O relatório mostra só campeões e rotas, sem apelidos.'}`;
   const lines = pen.wrap(text, INNER, ['b', 8, 400]);
   const y = FLOOR - lines.length * 11.5;
   pen.rule(M, y - 6, INNER);
@@ -973,7 +1063,7 @@ export async function matchReport(input: ReportInput, onPage?: (done: number, to
   try {
     // O topo da capa é desenhado uma vez só para medir onde a leitura começa; cada folha é limpa antes do desenho de verdade
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-    const flow = paginate(readingBlocks(pen, match), coverTop(pen, kit, { n: 0 }));
+    const flow = paginate(readingBlocks(pen, match, kit.withReport !== false), coverTop(pen, kit, { n: 0 }));
     sheets = [
       { name: COVER, plain: false, draw: (p, k, c) => { coverTop(p, k, c); place(p, flow[0]); } },
       ...flow.slice(1).map((placed): Sheet => ({ name: MORE, plain: true, draw: (p, _k, c) => { heading(p, c, 'Leitura · continuação', '', 84, true); place(p, placed); } })),

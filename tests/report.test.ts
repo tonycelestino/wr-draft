@@ -29,7 +29,7 @@ const read = (): MatchData =>
   }, lite)!;
 const entry = (data: MatchData | null, over: Partial<Match> = {}): Match => ({
   id: 'm1', fingerprint: 'f1', source: 'detail', playedAt: '2026-12-30T21:14:00', result: 'loss', lane: 'top', champion: 'Shen',
-  kills: 4, deaths: 3, assists: 11, gold: 11800, badge: null, data, analysis: null, createdAt: '2026-12-31T00:00:00Z', ...over,
+  kills: 4, deaths: 3, assists: 11, gold: 11800, badge: null, data, analysis: null, reading: null, report: null, createdAt: '2026-12-31T00:00:00Z', ...over,
 });
 
 const text = (bytes: Uint8Array) => Array.from(bytes, (b) => String.fromCharCode(b)).join('');

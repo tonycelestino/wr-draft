@@ -36,6 +36,9 @@ export function ExportReport({ meta, rank, match, matches, onClose }: Props) {
   const contents = state.step === 'ready' ? state.report.contents : planned;
   const [sent, setSent] = useState<'' | 'shared' | 'downloaded' | 'failed'>('');
   const [attempt, setAttempt] = useState(0);
+  // A leitura escrita com o relato pode sair sem ele: o relato é texto livre do jogador e o PDF costuma ir para outras pessoas
+  const told = !!input.current.match.reading && !!input.current.match.report;
+  const [withReport, setWithReport] = useState(true);
   const sharing = useMemo(() => canShareFile('application/pdf'), []);
   const champ = match.champion ? meta.champions[match.champion] : null;
 
@@ -44,7 +47,7 @@ export function ExportReport({ meta, rank, match, matches, onClose }: Props) {
     let thumb = '';
     setState({ step: 'building', done: 0, total: planned.length });
     fetchCatalog()
-      .then((catalog) => matchReport({ ...input.current, catalog }, (done, total) => alive && setState({ step: 'building', done, total })))
+      .then((catalog) => matchReport({ ...input.current, catalog, withReport }, (done, total) => alive && setState({ step: 'building', done, total })))
       .then(
         (report) => {
           if (!alive) return;
@@ -57,7 +60,7 @@ export function ExportReport({ meta, rank, match, matches, onClose }: Props) {
       alive = false;
       if (thumb) URL.revokeObjectURL(thumb);
     };
-  }, [attempt, planned.length]);
+  }, [attempt, planned.length, withReport]);
 
   useEffect(() => {
     box.current?.focus();
@@ -105,7 +108,17 @@ export function ExportReport({ meta, rank, match, matches, onClose }: Props) {
           <ol className="mp-export__pages">
             {contents.map((c, i) => <li key={i}><b>{i + 1}</b>{c}</li>)}
           </ol>
-          <p className="mp-fine">Sem apelidos: o relatório mostra só campeões e rotas.</p>
+          {told && (
+            <div className="mp-export__pick">
+              <p className="mp-export__label" id={`${uid}-pick`}>O que entra na leitura</p>
+              <div className="seg" role="radiogroup" aria-labelledby={`${uid}-pick`}>
+                <button type="button" role="radio" aria-checked={withReport} className={withReport ? 'on' : ''} onClick={() => { setSent(''); setWithReport(true); }}>Com o seu relato</button>
+                <button type="button" role="radio" aria-checked={!withReport} className={withReport ? '' : 'on'} onClick={() => { setSent(''); setWithReport(false); }}>Só os prints</button>
+              </div>
+              <p className="mp-fine">{withReport ? 'O PDF leva o texto que você escreveu e as frases marcadas como seu relato.' : 'O seu relato e as frases que partem dele ficam fora do PDF.'}</p>
+            </div>
+          )}
+          <p className="mp-fine">Sem apelidos: o relatório mostra só campeões e rotas.{told && withReport ? ' O relato vai como você escreveu: confira antes de enviar.' : ''}</p>
         </div>
       </div>
       <div className="mp-export__foot">

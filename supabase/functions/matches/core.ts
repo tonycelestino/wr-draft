@@ -19,7 +19,7 @@ export const SCREEN_PT: Record<Screen, string> = {
   graph: 'Graph · Gold',
   gold: 'Data · Gold',
 };
-const LANE_PT: Record<Lane, string> = { top: 'Barão', jungle: 'Selva', mid: 'Meio', adc: 'Dragão', support: 'Suporte' };
+export const LANE_PT: Record<Lane, string> = { top: 'Barão', jungle: 'Selva', mid: 'Meio', adc: 'Dragão', support: 'Suporte' };
 
 /** De onde veio o ouro de um jogador (página Data · Gold). */
 export interface GoldFrom {
@@ -349,29 +349,6 @@ export function goldSources(m: MatchData): Record<keyof GoldFrom, { ally: number
   return out;
 }
 
-export interface Swing {
-  /** Minutos de jogo em que a janela começa e termina. */
-  from: number;
-  to: number;
-  /** Vantagem em milhares nas duas pontas. */
-  before: number;
-  after: number;
-}
-
-/** A janela de até três minutos em que a vantagem de ouro mais mudou. null sem gráfico ou com mudança menor que 2 mil. */
-export function swing(m: MatchData): Swing | null {
-  const lead = m.timeline?.lead ?? [];
-  let best: Swing | null = null;
-  for (let i = 0; i < lead.length; i++) {
-    for (let j = i + 1; j <= Math.min(i + 3, lead.length - 1); j++) {
-      const size = Math.abs(lead[j] - lead[i]);
-      // Na dúvida entre duas janelas de mesmo tamanho, vale a mais curta e a que veio antes
-      if (size >= 2 && (!best || size > Math.abs(best.after - best.before))) best = { from: i + 1, to: j + 1, before: lead[i], after: lead[j] };
-    }
-  }
-  return best;
-}
-
 /** Identifica a partida pelos números do placar: o mesmo jogo importado duas vezes dá a mesma chave. */
 export function fingerprint(m: MatchData): string {
   const text = [m.result, m.allyKills, m.enemyKills, ...m.players.map((p) => `${p.kills}/${p.deaths}/${p.assists}/${p.gold}`)].join('|');
@@ -483,74 +460,8 @@ export function listPrompt(meta: MetaLite): string {
   ].join('\n');
 }
 
-export const ANALYSIS_SYSTEM = 'Você é um treinador de League of Legends: Wild Rift. Responda em português do Brasil, direto e sem floreio.';
-
-/** As regras do texto. Foram medidas com partidas reais: mudar aqui muda o que a análise entrega. */
-const RULES =
-  'em português do Brasil, para o jogador marcado como "me", com no máximo 180 palavras, neste formato: "Observações:" com 3 itens numerados e "Ações para a próxima partida:" com 2 itens numerados. Regras: ' +
-  '(1) cada observação cita pelo menos um número que está nos dados, copiado sem alterar; ' +
-  '(2) chame os outros jogadores pelo campeão ou pela rota; ' +
-  '(3) se houver linha do tempo, uma observação diz em que minuto a vantagem de ouro mais mudou e o que aconteceu ali; ' +
-  '(4) compare o jogador com o adversário da mesma rota; ' +
-  '(5) não recomende comprar item que já está em items; item com custo abaixo de 2000 que não é bota é componente, não item completo; ' +
-  '(6) não tire conclusão que os números não sustentam; ' +
-  '(7) cada ação é concreta e dá para conferir na próxima partida; ' +
-  '(8) não escreva nomes de campos dos dados, como lead_k: diga o que eles significam.';
-
-/**
- * O pedido de análise, montado no servidor só com dados já conferidos (`toMatch`): números, ids do meta e rótulos curtos.
- * Leva junto as contas que o modelo nem sempre faz sozinho, como o ouro de cada time por origem.
- */
-export function analysisPrompt(m: MatchData, meta: MetaLite): string {
-  const name = (id: string | null) => (id && meta.champions[id]?.name) || null;
-  const players = m.players.map((p) => {
-    const row: Record<string, unknown> = {
-      team: p.team, lane: LANE_PT[p.lane], champion: name(p.champion) ?? `${LANE_PT[p.lane]} ${p.team === 'ally' ? 'aliado' : 'inimigo'}`,
-      kills: p.kills, deaths: p.deaths, assists: p.assists, gold: p.gold,
-    };
-    if (p.me) row.me = true;
-    if (p.score !== null) row.score = p.score;
-    if (p.badge) row.badge = p.badge;
-    if (p.damage !== null) Object.assign(row, { damage: p.damage, damage_pct: p.damagePct, damage_taken: p.taken, healing_and_shielding: p.heal, healing_and_shielding_pct_of_team: p.healPct, teamfight_participation_pct: p.fight, gold_pct: p.goldPct });
-    if (p.from) Object.assign(row, { gold_from_champion_kills: p.from.kills, gold_from_minion_kills: p.from.minions, gold_from_monster_kills: p.from.monsters, gold_from_turrets_destroyed: p.from.turrets });
-    return row;
-  });
-  const data: Record<string, unknown> = {
-    match: { result: m.result, ally_kills: m.allyKills, enemy_kills: m.enemyKills, duration: m.duration === null ? null : fmtClock(m.duration), mode: m.mode },
-    players,
-  };
-  if (m.items.length) data.items = m.items.map((i) => ({ name: i.name, cost: i.cost }));
-  const tl = m.timeline;
-  if (tl) {
-    data.timeline = {
-      ally_gold: tl.allyGold, enemy_gold: tl.enemyGold, lead_k: tl.lead,
-      ally_kills_at: tl.allyKills.map(fmtClock), enemy_kills_at: tl.enemyKills.map(fmtClock),
-      ally_objectives_at: tl.allyObjectives.map(fmtClock), enemy_objectives_at: tl.enemyObjectives.map(fmtClock),
-    };
-  }
-  const parts = [
-    'Dados de uma partida de Wild Rift, lidos das telas do jogo' + (tl ? ' (lead_k é a vantagem de ouro do time aliado em milhares, minuto a minuto; negativo = atrás)' : '') + ':',
-    JSON.stringify(data),
-  ];
-  const gold = goldSources(m);
-  if (gold) {
-    const total = sum(team(m, 'enemy').map((p) => p.gold)) - sum(team(m, 'ally').map((p) => p.gold));
-    parts.push(
-      '',
-      `Soma do ouro de cada time por origem (diferença total de ouro, inimigo menos aliado: ${total}):`,
-      JSON.stringify({
-        champion_kills: { ally: gold.kills.ally, enemy: gold.kills.enemy },
-        minion_kills: { ally: gold.minions.ally, enemy: gold.minions.enemy },
-        monster_kills: { ally: gold.monsters.ally, enemy: gold.monsters.enemy },
-        turrets_destroyed: { ally: gold.turrets.ally, enemy: gold.turrets.enemy },
-      }),
-    );
-  }
-  const sw = swing(m);
-  if (sw) parts.push('', `Maior mudança da vantagem de ouro em até três minutos: de ${sw.before} para ${sw.after} mil, entre os minutos ${sw.from} e ${sw.to}.`);
-  parts.push('', `Escreva a análise ${RULES} Responda só com a análise.`);
-  return parts.join('\n');
-}
+// ---------- A análise antiga ----------
+// A leitura nova mora em `reading.ts`. Aqui fica só como ler o texto das análises já salvas.
 
 export interface Analysis {
   notes: string[];

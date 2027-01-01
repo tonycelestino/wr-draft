@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { toMatch, type MetaLite } from '../supabase/functions/matches/core';
+import { toMatch, type MatchData, type MetaLite } from '../supabase/functions/matches/core';
+import { inputKey, type Reading } from '../supabase/functions/matches/reading';
 
 // A área Partidas de ponta a ponta, com o servidor simulado: importar, conferir, salvar, analisar e ver o retrospecto.
 // As respostas da função são as de uma partida inventada; nenhum print de verdade e nenhuma chamada de IA.
@@ -22,6 +23,29 @@ const READ = toMatch({
 }, meta)!;
 const IDS = NAMES.map((n) => Object.values(meta.champions).find((c) => c.name === n)?.id ?? null);
 const ANALYSIS = 'Observações:\n1. Você morreu 5 vezes e Amumu terminou com 9 assistências.\n2. A vantagem caiu de -3,2 para -10,9 mil entre os minutos 12 e 15.\n3. O inimigo fez 11700 de ouro em torres contra 2100 do seu time.\n\nAções para a próxima partida:\n1. Defenda a torre do meio antes do minuto 12.\n2. Termine o terceiro item antes de lutar.';
+/** A leitura rica que a função devolve para a partida inventada: muda com o relato e com a resposta ao treinador. */
+const QUESTION = { text: 'Onde você estava no objetivo do minuto 13?', options: [{ label: 'Na selva inimiga', note: 'Vale trocar o acampamento pelo objetivo.' }, { label: 'Com o time', note: 'A luta foi perdida de outro jeito.' }] };
+const reading = (data: unknown, report: string | null = null, answer: string | null = null): Reading => ({
+  v: 2,
+  headline: 'o inimigo abriu a partida entre os minutos 12 e 15',
+  claims: [
+    { kind: 'n', text: 'Você morreu 5 vezes e Amumu terminou com 9 assistências.', at: 'voce', minute: null },
+    { kind: 'n', text: 'A vantagem caiu de −3,2 para −10,9 mil entre os minutos 12 e 15.', at: 'tempo', minute: 13 },
+    { kind: 'n', text: 'O inimigo fez 11.700 de ouro de torres contra 2.100 do seu time.', at: 'ouro', minute: null },
+    report
+      ? { kind: 'r', text: 'Pelo seu relato, o time lutou sem você no segundo objetivo.', at: 'tempo', minute: 14 }
+      : { kind: 'h', text: 'As lutas do minuto 13 podem ter sido sem o time inteiro.', at: 'tempo', minute: 13 },
+  ],
+  build: [{ kind: 'n', text: "Kraken Slayer e Guinsoo's Rageblade fecharam dois itens de dano.", at: 'build', minute: null }],
+  question: answer ? null : QUESTION,
+  plan: [
+    { title: 'Defenda a torre do meio antes do minuto 12', evidence: 'O inimigo fez 11.700 de ouro de torres.', check: 'Menos de 11.700 de ouro de torres para o inimigo.' },
+    { title: 'Morra menos antes dos objetivos', evidence: 'Você morreu 5 vezes.', check: 'Menos de 5 mortes.' },
+    { title: 'Chegue antes ao objetivo', evidence: 'O inimigo fez os objetivos de 12:58 e 14:20.', check: 'Um objetivo do seu time depois do minuto 12.' },
+  ],
+  used: { report: !!report, answer },
+  key: inputKey(data as MatchData, report, answer ? { question: QUESTION.text, label: answer } : null),
+});
 const LIST = [
   { champion: 'MasterYi', result: 'loss', kills: 3, deaths: 5, assists: 1, gold: 11000, badge: null, date: '12/28/2026', time: '21:14' },
   { champion: 'MasterYi', unsure: true, result: 'win', kills: 9, deaths: 2, assists: 4, gold: 12800, badge: 'mvp', date: '12/28/2026', time: '20:40' },
@@ -60,8 +84,13 @@ async function server(page: Page, rows: Row[], calls: string[], read: (images: n
       if (body.action === 'list') return json(route, { rows: LIST });
       const row = rows.find((r) => r.id === body.id);
       if (!row) return json(route, { error: 'not_found' }, 404);
-      row.analysis = ANALYSIS;
-      return json(route, { analysis: ANALYSIS, cached: false });
+      // Como a função: sem pedir de novo, volta o que está salvo; a análise antiga só vira leitura a pedido
+      if (row.analysis && !body.redo) return json(route, { analysis: row.analysis, reading: row.reading ?? null, report: row.report ?? null, cached: true });
+      const report = body.redo && body.report !== undefined ? String(body.report).trim() || null : ((row.report as string | undefined) ?? null);
+      const answer = body.redo && typeof body.answer === 'number' ? ((row.reading as Reading | undefined)?.question?.options[body.answer]?.label ?? null) : null;
+      const next = reading(row.data, report, answer);
+      Object.assign(row, { analysis: ANALYSIS, reading: next, report });
+      return json(route, { analysis: ANALYSIS, reading: next, report, cached: false });
     }
     if (url.pathname.includes('/rest/v1/')) return json(route, []);
     return route.abort();
@@ -102,10 +131,23 @@ test.describe('no celular', () => {
     await expect(dialog.getByText('Master Yi')).toBeVisible();
     await expect(dialog.getByText('3/5/1 · 11.000 de ouro')).toBeVisible();
     await expect(dialog.getByText('Um campeão não foi reconhecido')).toBeVisible();
+    // Os nomes que vieram da IA, e não dos retratos, são palpites: ficam marcados até a pessoa conferir
+    await expect(dialog.getByText('9 campeões são palpites da leitura')).toBeVisible();
+    await expect(dialog.locator('.mt-review__face--guess')).toHaveCount(9);
+    await expect(dialog.getByRole('button', { name: 'Selva: Master Yi (palpite da leitura). Trocar' })).toBeVisible();
     await dialog.getByRole('button', { name: /Dragão: campeão não reconhecido/ }).click();
     await page.getByPlaceholder('Buscar campeão').fill('kog');
     await page.keyboard.press('Enter');
     await expect(dialog.getByText("Kog'Maw")).toBeVisible();
+    // O campeão escolhido à mão não é palpite; trocar um palpite tira a marca dele
+    await expect(dialog.locator('.mt-review__face--guess')).toHaveCount(9);
+    await dialog.getByRole('button', { name: 'Suporte: Lux (palpite da leitura). Trocar' }).click();
+    await page.getByPlaceholder('Buscar campeão').fill('thresh');
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByText('8 campeões são palpites da leitura')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Estão certos' }).click();
+    await expect(dialog.locator('.mt-review__face--guess')).toHaveCount(0);
+    await expect(dialog.getByText(/palpites da leitura/)).toHaveCount(0);
 
     await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
 
@@ -113,8 +155,15 @@ test.describe('no celular', () => {
     const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(match.getByRole('heading', { name: 'Master Yi na Selva' })).toBeVisible();
-    await expect(match.getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
-    await expect(match.getByText('Defenda a torre do meio antes do minuto 12.')).toBeVisible();
+    // A leitura: o título, as frases com a etiqueta de onde vieram, o relato, a pergunta do treinador e o plano
+    await expect(match.getByText('o inimigo abriu a partida entre os minutos 12 e 15')).toBeVisible();
+    await expect(match.getByText('Escrita só com os prints.')).toBeVisible();
+    await expect(match.getByRole('button', { name: /Números.*Você morreu 5 vezes e Amumu terminou com 9 assistências\./ })).toBeVisible();
+    await expect(match.getByRole('button', { name: /Hipótese.*As lutas do minuto 13/ })).toBeVisible();
+    await expect(match.getByRole('heading', { name: 'O que você viu' })).toBeVisible();
+    await expect(match.getByRole('heading', { name: 'O treinador pergunta' })).toBeVisible();
+    await expect(match.getByText('Defenda a torre do meio antes do minuto 12')).toBeVisible();
+    await expect(match.getByText('Menos de 11.700 de ouro de torres para o inimigo.')).toBeVisible();
     await expect(match.locator('.mp-stats')).toContainText('Abates7 a 19');
     await expect(match.getByRole('img', { name: /Vantagem de ouro/ })).toBeVisible();
     // O trecho aberto é o da maior queda, e trocar de trecho troca o texto
@@ -125,8 +174,12 @@ test.describe('no celular', () => {
     await expect(match.getByRole('region', { name: 'Ouro', exact: true })).toContainText('A maior diferença está em torres: 9.600 a mais para o inimigo.');
     await expect(match.getByRole('region', { name: 'Ouro', exact: true }).getByText('11.700')).toBeVisible();
     await expect(match.getByRole('region', { name: 'Build' })).toContainText('Kraken Slayer');
-    // Nesta tela estreita não há abas: tudo fica na mesma coluna
+    // A crítica do build fica junto dos itens
+    await expect(match.getByRole('region', { name: 'Build' })).toContainText("Kraken Slayer e Guinsoo's Rageblade fecharam dois itens de dano.");
+    // Nesta tela estreita não há abas: tudo fica na mesma coluna, e tocar numa frase leva até a evidência dela
     await expect(match.getByRole('tab')).toHaveCount(0);
+    await match.getByRole('button', { name: /O inimigo fez 11\.700 de ouro de torres/ }).click();
+    await expect(match.getByRole('region', { name: 'Ouro', exact: true })).toBeInViewport();
     expect(calls).toEqual(['read', 'names', 'analyze']);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ source: 'detail', result: 'loss', lane: 'jungle', champion: 'MasterYi', kills: 3, deaths: 5, assists: 1, gold: 11000 });
@@ -273,6 +326,9 @@ test('no painel: a partida abre como página, com as evidências em abas, e Esc 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Suas partidas' })).toHaveCount(0);
   await expect(match.getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
+  // A análise do formato anterior continua aparecendo, com o convite para a leitura nova
+  await expect(match.getByText(/Esta análise é do formato anterior/)).toBeVisible();
+  await expect(match.getByRole('button', { name: 'Atualizar leitura' })).toBeVisible();
   await expect(match.getByRole('tab')).toHaveText(['Linha do tempo', 'Você', 'Time', 'Ouro', 'Draft', 'Build']);
   await expect(match.getByRole('tab', { name: 'Linha do tempo' })).toHaveAttribute('aria-selected', 'true');
   await expect(match.getByRole('img', { name: /Vantagem de ouro/ })).toBeVisible();
@@ -343,6 +399,8 @@ test('no painel: a partida sai em PDF pela janela de exportar, e Esc devolve o f
   const dialog = page.getByRole('dialog', { name: 'Exportar relatório' });
   await expect(dialog.getByRole('listitem')).toHaveText([/Resumo e leitura/, /Linha do tempo/, /Você e o seu time/, /Ouro e draft/, /Build/]);
   await expect(dialog).toContainText('Sem apelidos');
+  // Sem relato nesta partida, não há o que escolher
+  await expect(dialog.getByRole('radiogroup')).toHaveCount(0);
   await expect(dialog.getByRole('status')).toHaveText('PDF pronto: wr-draft-master-yi-na-selva-2026-12-28.pdf');
   await expect(dialog).toContainText(/PDF em A4 · 5 folhas · \d/);
   await expect(dialog.getByRole('img', { name: /Primeira folha do relatório/ })).toBeVisible();
@@ -385,6 +443,149 @@ test('no painel: uma leitura longa continua em outra folha do relatório, sem co
   await expect(dialog).toContainText('PDF em A4 · 6 folhas');
   const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Baixar PDF' }).click()]);
   expect(readFileSync(await download.path()).toString('latin1')).toContain('/Type /Pages /Count 6 ');
+});
+
+/** Abre a partida no painel. */
+async function openMatch(page: Page) {
+  await page.goto('/');
+  await expect(page.locator('.dk-command')).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('4');
+    await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.locator('.mt-row').click();
+  return page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
+}
+/** O pedido de leitura que o clique dispara. */
+const redo = (page: Page, click: () => Promise<void>) =>
+  Promise.all([page.waitForRequest((r) => r.url().includes('/functions/v1/matches') && r.postDataJSON()?.redo === true), click()]).then(([r]) => r.postDataJSON() as Row);
+
+test('no painel: a leitura aponta a evidência de cada frase e se divide em Leitura, Plano e Seu relato', async ({ page }) => {
+  const row = detail();
+  await server(page, [{ ...row, reading: reading(row.data) }], []);
+  const match = await openMatch(page);
+  const parts = match.getByRole('tablist', { name: 'Leitura da partida' });
+  const proof = match.getByRole('tablist', { name: 'Evidências' });
+  await expect(parts.getByRole('tab')).toHaveText(['Leitura', 'Plano', 'Seu relato']);
+  await expect(match.getByText('o inimigo abriu a partida entre os minutos 12 e 15')).toBeVisible();
+
+  // Tocar numa frase abre a aba da evidência; na linha do tempo, o trecho do minuto citado
+  const drop = match.getByRole('button', { name: /A vantagem caiu de −3,2 para −10,9 mil/ });
+  await expect(drop).toContainText('Linha do tempo · minuto 13');
+  await match.getByRole('button', { name: /O inimigo fez 11\.700 de ouro de torres/ }).click();
+  await expect(proof.getByRole('tab', { name: 'Ouro' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.getByRole('button', { name: /O inimigo fez 11\.700 de ouro de torres/ })).toHaveAttribute('aria-pressed', 'true');
+  await drop.click();
+  await expect(proof.getByRole('tab', { name: 'Linha do tempo' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.getByRole('button', { name: /Desvantagem/, pressed: true })).toBeVisible();
+  await expect(drop).toHaveAttribute('aria-pressed', 'true');
+
+  // A crítica do build fica na aba Build
+  await match.getByRole('button', { name: 'A crítica dos seus itens está em Build' }).click();
+  await expect(proof.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.locator('.mp-proof').getByRole('tabpanel')).toContainText("Kraken Slayer e Guinsoo's Rageblade fecharam dois itens de dano.");
+
+  // As setas andam pelas partes da leitura; o plano tem a evidência e como conferir cada meta
+  await parts.getByRole('tab', { name: 'Leitura' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(parts.getByRole('tab', { name: 'Plano' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.locator('.mp-goals > li')).toHaveCount(3);
+  await expect(match.locator('.mp-goals > li').first()).toContainText('Defenda a torre do meio antes do minuto 12');
+  await expect(match.locator('.mp-goals > li').first()).toContainText('Como conferir Menos de 11.700 de ouro de torres para o inimigo.');
+  await expect(match.getByText('o inimigo abriu a partida entre os minutos 12 e 15')).toHaveCount(0);
+  // A página continua cabendo na tela
+  expect(await page.locator('.dk-main').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test('no painel: o relato e a resposta ao treinador entram na leitura, e trocar um campeão pede atualização', async ({ page }) => {
+  const row = detail();
+  const rows: Row[] = [{ ...row, reading: reading(row.data) }];
+  await server(page, rows, []);
+  const match = await openMatch(page);
+  const parts = match.getByRole('tablist', { name: 'Leitura da partida' });
+
+  // O convite na Leitura leva para a aba do relato, já com o campo aberto
+  await match.getByRole('button', { name: /Conte o que você viu/ }).click();
+  await expect(parts.getByRole('tab', { name: 'Seu relato' })).toHaveAttribute('aria-selected', 'true');
+  const field = match.getByRole('textbox', { name: 'O que você viu' });
+  await expect(match.getByText(/Chame os jogadores pelo campeão ou pela rota, sem apelidos/)).toBeVisible();
+  const send = match.getByRole('button', { name: 'Reanalisar com o relato' });
+  await expect(send).toBeDisabled();
+  const typed = '  O time lutou o segundo objetivo sem mim, eu estava na selva inimiga.  ';
+  await field.fill(typed);
+  await expect(match.getByText(`${typed.length}/1200`)).toBeVisible();
+  expect(await redo(page, () => send.click())).toEqual({ action: 'analyze', id: 'm1', rank: 'diamond', redo: true, report: 'O time lutou o segundo objetivo sem mim, eu estava na selva inimiga.' });
+
+  // A leitura nova volta na aba Leitura, com a frase do relato marcada
+  await expect(parts.getByRole('tab', { name: 'Leitura' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.getByText('Escrita com os prints e o seu relato.')).toBeVisible();
+  await expect(match.getByRole('button', { name: /Seu relato.*Pelo seu relato, o time lutou sem você no segundo objetivo\./ })).toBeVisible();
+  expect(rows[0].report).toBe('O time lutou o segundo objetivo sem mim, eu estava na selva inimiga.');
+  await parts.getByRole('tab', { name: 'Seu relato' }).click();
+  await expect(match.locator('.mp-report')).toHaveText('O time lutou o segundo objetivo sem mim, eu estava na selva inimiga.');
+  await expect(match.getByRole('button', { name: 'Editar relato' })).toBeVisible();
+
+  // O treinador pergunta: a resposta mostra o que ela muda e pode entrar na leitura
+  await expect(match.getByText('Onde você estava no objetivo do minuto 13?')).toBeVisible();
+  await match.getByRole('button', { name: 'Na selva inimiga' }).click();
+  await expect(match.getByText('Vale trocar o acampamento pelo objetivo.')).toBeVisible();
+  expect(await redo(page, () => match.getByRole('button', { name: 'Reanalisar com a resposta' }).click())).toMatchObject({ redo: true, answer: 0 });
+  await expect(match.getByText('Escrita com os prints, o seu relato e a sua resposta ao treinador.')).toBeVisible();
+
+  // Corrigir um campeão deixa a leitura para trás, até ela ser atualizada
+  await match.getByRole('tablist', { name: 'Evidências' }).getByRole('tab', { name: 'Time' }).click();
+  await match.getByRole('button', { name: 'Trocar o campeão: Teemo' }).click();
+  await page.getByPlaceholder('Buscar campeão').fill('garen');
+  await page.keyboard.press('Enter');
+  await expect(match.getByText('Os campeões desta partida foram corrigidos depois desta leitura.')).toBeVisible();
+  await expect.poll(() => (rows[0].data as { players: Row[] }).players[5].champion).toBe('Garen');
+  expect(await redo(page, () => match.getByRole('button', { name: 'Atualizar leitura' }).click())).toEqual({ action: 'analyze', id: 'm1', rank: 'diamond', redo: true });
+  await expect(match.getByText('Os campeões desta partida foram corrigidos depois desta leitura.')).toHaveCount(0);
+});
+
+test('no painel: a análise do formato anterior vira leitura nova a pedido', async ({ page }) => {
+  const rows: Row[] = [detail()];
+  const calls: string[] = [];
+  await server(page, rows, calls);
+  const match = await openMatch(page);
+  await expect(match.getByText(/Esta análise é do formato anterior/)).toBeVisible();
+  // Abrir a partida não gasta leitura: só o pedido faz a chamada
+  expect(calls).toEqual([]);
+  expect(await redo(page, () => match.getByRole('button', { name: 'Atualizar leitura' }).click())).toEqual({ action: 'analyze', id: 'm1', rank: 'diamond', redo: true });
+  await expect(match.getByText('o inimigo abriu a partida entre os minutos 12 e 15')).toBeVisible();
+  await expect(match.getByText(/Esta análise é do formato anterior/)).toHaveCount(0);
+  await expect(match.getByRole('tablist', { name: 'Leitura da partida' })).toBeVisible();
+});
+
+test('no painel: o PDF da leitura escrita com relato sai com ou sem ele', async ({ page }) => {
+  const row = detail();
+  const report = 'O time lutou o segundo objetivo sem mim.';
+  await server(page, [{ ...row, reading: reading(row.data, report), report }], []);
+  await art(page);
+  const match = await openMatch(page);
+  await match.getByRole('button', { name: 'Exportar a análise como relatório em PDF' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exportar relatório' });
+  await expect(dialog.getByRole('status')).toHaveText(/^PDF pronto/);
+  const choice = dialog.getByRole('radiogroup', { name: 'O que entra na leitura' });
+  await expect(choice.getByRole('radio', { name: 'Com o seu relato' })).toBeChecked();
+  await expect(dialog).toContainText('O relato vai como você escreveu: confira antes de enviar.');
+  const save = async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Baixar PDF' }).click()]);
+    return readFileSync(await download.path());
+  };
+  const withReport = await save();
+  expect(withReport.toString('latin1').startsWith('%PDF-1.4')).toBe(true);
+
+  // Sem o relato o arquivo é montado de novo, sem o texto do jogador
+  await choice.getByRole('radio', { name: 'Só os prints' }).click();
+  await expect(choice.getByRole('radio', { name: 'Só os prints' })).toBeChecked();
+  await expect(dialog).toContainText('O seu relato e as frases que partem dele ficam fora do PDF.');
+  await expect(dialog.getByRole('status')).toHaveText(/^PDF pronto/);
+  await expect(dialog).not.toContainText('confira antes de enviar');
+  const without = await save();
+  expect(without.toString('latin1').startsWith('%PDF-1.4')).toBe(true);
+  // As folhas são imagens: sem o relato e a frase dele, o arquivo é outro
+  expect(without.equals(withReport)).toBe(false);
 });
 
 test.describe('no celular, com a folha de compartilhar', () => {
