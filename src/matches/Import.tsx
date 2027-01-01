@@ -9,6 +9,8 @@ import { FAILURE_TEXT, LIST_BATCH, MatchError, quotaLine, readList, readMatch, r
 import { NAMES_WIDTH, shrink } from './image';
 import { look } from './look';
 import { Face, num, RESULT_PT } from './parts';
+import type { Forecast } from '../forecast';
+import { misread } from './plan';
 import { fromDetail, fromRow, type Match } from './stats';
 import type { MatchStore } from './useMatches';
 import { toTimeline } from './vision';
@@ -17,6 +19,8 @@ interface Props {
   meta: Meta;
   rank: Rank;
   store: MatchStore;
+  /** Os drafts guardados, para conferir os campeões que a leitura trouxe. */
+  drafts: Forecast[];
   onClose: () => void;
   /** Salvou. Com uma partida de detalhe, o id dela, para abrir a análise. */
   onSaved: (id: string | null) => void;
@@ -36,7 +40,7 @@ const today = () => {
 const newId = () => crypto.randomUUID();
 
 /** Importar prints: escolher, ler, conferir e salvar. Nada entra no arquivo sem passar pela conferência. */
-export function Import({ meta, rank, store, onClose, onSaved }: Props) {
+export function Import({ meta, rank, store, drafts, onClose, onSaved }: Props) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [step, setStep] = useState<'pick' | 'reading' | 'review' | 'saving'>('pick');
@@ -156,6 +160,7 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
   const warnings = useMemo(() => (match ? checks(match).filter((w) => !/campeões não reconhecidos/.test(w)) : []), [match]);
   const you = match?.players.find((p) => p.me) ?? null;
   const unknown = match ? match.players.filter((p) => !p.champion).length : 0;
+  const gone = useMemo(() => (match && !naming ? misread(match, drafts, Date.now()) : []), [match, naming, drafts]);
   const ready = !!match && !gaps.length && !!you?.champion && !naming;
 
   // ---- Lista de histórico ----
@@ -329,6 +334,11 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
               </ul>
               {!!gaps.length && (
                 <p className="notice">Faltou ler: {gaps.map((s) => SCREEN_PT[s]).join(', ')}. Sem {gaps.length > 1 ? 'essas telas' : 'essa tela'} a partida não é salva. <button className="link" onClick={back}>Escolher os prints de novo</button></p>
+              )}
+              {gone.length > 0 && (
+                <p className="notice mt-warn">
+                  Esta partida parece ser a de um draft seu, mas lá havia {gone.map((x) => `${meta.champions[x.id]?.name ?? x.id} (${x.team === 'ally' ? 'seu time' : 'inimigo'})`).join(' e ')}, que não {gone.length > 1 ? 'aparecem' : 'aparece'} aqui. Confira os retratos.
+                </p>
               )}
               {warnings.map((w) => <p key={w} className="notice mt-warn">{w}</p>)}
               {guesses.length > 0 && (

@@ -628,3 +628,82 @@ test.describe('no celular, com a folha de compartilhar', () => {
     await expect(page.getByRole('heading', { name: 'Master Yi na Selva' })).toBeVisible();
   });
 });
+
+// ---------- Do draft para a partida ----------
+
+const PLAN = `## Condição de vitória
+Segure o jogo até o Master Yi fechar dois itens.
+
+## Níveis 1 a 4
+Força: baixa
+Limpe a selva e evite trocar com o Amumu cedo.
+
+## Meio de jogo
+Força: média
+Entre depois do primeiro controle do Amumu e dispute o Dragão com o time.
+
+## Fim de jogo
+Força: alta
+Espere o engage e termine quem ficar com pouca vida.
+
+## Ameaças
+- Amumu: guarde o Q para sair da ultimate dele.
+- Blitzcrank: fique atrás da wave.
+
+## Seu papel nas lutas
+Entre por último e foque o Vel'Koz.
+
+## Ajuste de item
+Feche Guinsoo's Rageblade antes de Thornmail.`;
+const placed = (ids: string[]) => ids.map((id) => ({ id, lane: 'mid', sure: false }));
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+/** A conta com um draft guardado e a Estratégia gerada para ele, antes da partida. */
+async function withDraft(page: Page, enemies: string[]) {
+  await server(page, [], []);
+  const list = (body: unknown) => (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
+  await page.route(/\/rest\/v1\/strategies/, list([{ draft: { lane: 'jungle', rank: 'diamond', pick: 'MasterYi', allies: ['Vayne', 'Vex'], enemies }, content: PLAN, created_at: ago(30) }]));
+  await page.route(/\/rest\/v1\/draft_forecasts/, list([{ id: 'd1', patch: null, rank: 'diamond', version: 1, points: 50, lane: 'jungle', pick: 'MasterYi', draft: { allies: placed(['Vayne', 'Vex']), enemies: placed(enemies) }, created_at: ago(30) }]));
+  await page.goto('/');
+  await page.getByRole('navigation').getByRole('button', { name: 'Partidas' }).click();
+  await page.getByRole('button', { name: 'Importar prints' }).click();
+  await page.getByRole('button', { name: /Uma partida, com análise/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Uma partida' });
+  await dialog.locator('input[type=file]').setInputFiles(prints(4));
+  await dialog.getByRole('button', { name: 'Ler a partida' }).click();
+  await expect(dialog.getByText('Master Yi')).toBeVisible();
+  return dialog;
+}
+
+for (const [name, size] of [['celular', { width: 390, height: 844 }], ['painel', { width: 1194, height: 834 }]] as const) {
+  test(`o plano do draft ao lado da partida, no ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const dialog = await withDraft(page, ['Teemo', 'Amumu', 'Blitzcrank']);
+    await expect(dialog.getByText(/draft seu/)).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
+
+    const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
+    if (name === 'painel') await match.getByRole('tab', { name: 'Draft' }).click();
+    const mid = match.getByRole('region', { name: 'Meio de jogo' });
+    await expect(mid).toContainText('força média');
+    await expect(mid).toContainText('dispute o Dragão com o time');
+    await expect(mid).toContainText('−2,1 → −3,2 mil de vantagem do seu time, de 5:00 a 12:00.');
+    await expect(match.getByRole('region', { name: 'Ameaças' })).toContainText('Amumu (Selva) terminou 4/2/9');
+    await expect(match.getByRole('region', { name: 'Ajuste de item' })).toContainText("Guinsoo's Rageblade estava no seu inventário no fim.");
+    await expect(match.getByRole('region', { name: 'Ajuste de item' })).toContainText('Thornmail não estava');
+  });
+}
+
+test('na revisão, o draft guardado aponta o retrato lido errado, e a troca tira o aviso', async ({ page }) => {
+  const dialog = await withDraft(page, ['Teemo', 'Amumu', 'Irelia', 'Blitzcrank']);
+  const warning = dialog.getByText(/mas lá havia Irelia \(inimigo\), que não aparece aqui/);
+  await expect(warning).toBeVisible();
+  if (process.env.SHOTS) {
+    await warning.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOTS}/aviso.png` });
+  }
+  await dialog.getByRole('button', { name: /Meio: Vel'Koz/ }).click();
+  await page.getByPlaceholder('Buscar campeão').fill('irelia');
+  await page.keyboard.press('Enter');
+  await expect(warning).toHaveCount(0);
+});

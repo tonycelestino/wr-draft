@@ -207,7 +207,7 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
 
       {importing && wrap(
         <Import
-          meta={meta} rank={rank} store={store}
+          meta={meta} rank={rank} store={store} drafts={forecasts}
           onClose={() => setImporting(false)}
           onSaved={(id) => {
             setImporting(false);
