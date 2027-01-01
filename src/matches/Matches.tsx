@@ -1,10 +1,10 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { laneLabel } from '../data';
 import { Icon } from '../icons/Icon';
 import type { Meta, Rank } from '../types';
 import { Import } from './Import';
-import { MatchSheet } from './MatchSheet';
+import { MatchPage } from './MatchPage';
 import { dec, Face, num, RESULT_PT, when } from './parts';
 import { extremes, MIN_GAMES, retrospect, type ChampLine } from './stats';
 import { useMatches } from './useMatches';
@@ -13,9 +13,9 @@ interface Props {
   meta: Meta;
   rank: Rank;
   uid: string | null;
-  /** No painel de tela grande, as folhas viram janelas sobre um véu. */
+  /** No painel de tela grande, as folhas viram janelas sobre um véu e a página de uma partida ocupa a sala. */
   veil?: boolean;
-  /** Avisa quando uma folha (importar, uma partida) abre ou fecha. */
+  /** Avisa quando uma janela (importar, escolher campeão) abre ou fecha. */
   onOverlay?: (open: boolean) => void;
 }
 
@@ -44,32 +44,56 @@ function ChampRow({ meta, line }: { meta: Meta; line: ChampLine }) {
   );
 }
 
-/** A sala das partidas: o retrospecto do jogador e o arquivo do que ele importou. */
+/** A Central de Partidas: o retrospecto do jogador, o arquivo do que ele importou e, ao abrir uma partida, a página dela. */
 export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
   const store = useMatches(uid, meta);
   const [importing, setImporting] = useState(false);
   const [open, setOpen] = useState<{ id: string; fresh: boolean } | null>(null);
   const [all, setAll] = useState(false);
+  const [picking, setPicking] = useState(false);
+  // Onde a lista estava rolada quando a partida abriu, para voltar ao mesmo ponto
+  const scrolled = useRef(0);
   const retro = useMemo(() => retrospect(store.matches), [store.matches]);
   const ends = useMemo(() => extremes(retro), [retro]);
   const shown = store.matches.find((m) => m.id === open?.id) ?? null;
   const name = (id: string) => meta.champions[id]?.name ?? id;
-  const busy = importing || !!shown;
+  const busy = importing || picking;
   // Antes de a janela aparecer na tela: senão, um atalho apertado nesse intervalo troca de sala e fecha a janela
   useLayoutEffect(() => {
     onOverlay?.(busy);
     return () => onOverlay?.(false);
   }, [busy, onOverlay]);
   // No painel, a janela é desenhada sobre a tela inteira, fora da sala: dentro dela ficaria presa à área que rola
-  const wrap = (node: ReactNode) => (veil ? createPortal(<div className="dk-veil">{node}</div>, document.querySelector('.desk') ?? document.body) : node);
+  const wrap = useCallback(
+    (node: ReactNode) => (veil ? createPortal(<div className="dk-veil">{node}</div>, document.querySelector('.desk') ?? document.body) : node),
+    [veil],
+  );
+  // O que rola é a sala, no painel, e a página inteira, no celular
+  const scroller = () => (veil ? document.querySelector<HTMLElement>('.dk-main') : null);
+  const openMatch = (id: string, fresh: boolean) => {
+    scrolled.current = scroller()?.scrollTop ?? window.scrollY;
+    setOpen({ id, fresh });
+  };
+  const back = useCallback(() => setOpen(null), []);
+  const on = shown?.id ?? null;
+  useLayoutEffect(() => {
+    const box = veil ? document.querySelector<HTMLElement>('.dk-main') : null;
+    const top = on ? 0 : scrolled.current;
+    if (box) box.scrollTop = top;
+    else window.scrollTo(0, top);
+  }, [on, veil]);
   const games = retro.all.games;
   const champs = all ? retro.champions : retro.champions.slice(0, 5);
+
+  if (shown) {
+    return <MatchPage key={shown.id} meta={meta} rank={rank} match={shown} store={store} auto={!!open?.fresh} wide={veil} wrap={wrap} onOverlay={setPicking} onBack={back} />;
+  }
 
   return (
     <div className="mt">
       <section className="block mt-head">
         <div>
-          <p className="eyebrow">Arquivo de partidas</p>
+          <p className="eyebrow">Central de Partidas</p>
           <h1 className="mt-title">Suas partidas</h1>
           <p className="muted mt-lead">
             Tire prints das telas do Wild Rift ao fim da partida. O app lê os números, guarda no seu arquivo e aponta o que mudar no próximo jogo.
@@ -147,7 +171,7 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
             <ul className="mt-list">
               {store.matches.map((m) => (
                 <li key={m.id}>
-                  <button className={`mt-row mt-row--${m.result}`} onClick={() => setOpen({ id: m.id, fresh: false })}>
+                  <button className={`mt-row mt-row--${m.result}`} onClick={() => openMatch(m.id, false)}>
                     <Face meta={meta} id={m.champion} />
                     <span className="mt-row__main">
                       <span className="mt-row__name">{m.champion ? name(m.champion) : 'Campeão não reconhecido'}</span>
@@ -175,12 +199,11 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
           onClose={() => setImporting(false)}
           onSaved={(id) => {
             setImporting(false);
-            if (id) setOpen({ id, fresh: true });
+            if (id) openMatch(id, true);
           }}
         />,
       )}
 
-      {shown && wrap(<MatchSheet key={shown.id} meta={meta} rank={rank} match={shown} store={store} auto={!!open?.fresh} onClose={() => setOpen(null)} />)}
     </div>
   );
 }
