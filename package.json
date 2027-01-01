@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "sync": "node scripts/sync.mjs",
+    "sync:items": "node scripts/items.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },

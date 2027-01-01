@@ -1050,4 +1050,4 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-veil .mt-choice:hover { border-color: var(--gold-hi); }
 .dk-veil .mt-thumbs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .dk-veil .mt-review ul { grid-template-columns: 1fr; }
-.dk-veil .mt-review__nums:hover b, .dk-veil .mt-team__face:hover, .dk-veil .mt-review__face:hover { filter: brightness(1.25); }
+.dk-veil .mt-review__nums:hover b, .dk-veil .mt-review__face:hover { filter: brightness(1.25); }
