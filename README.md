@@ -204,10 +204,15 @@ Há dois jeitos de importar, no botão **Importar prints**:
 
 O caminho de uma partida:
 
-1. O navegador reduz cada print para 1200 px de largura (`src/matches/image.ts`) e envia à função. Os prints não são guardados em lugar nenhum.
-2. A função lê os números (`read`) e devolve a partida já conferida por `toMatch` em `core.ts`: números em faixa, listas com teto, textos só como rótulo curto. O placar vai de novo, a 1800 px, para a chamada que dá nome aos dez retratos (`names`); retrato sem certeza volta em branco, não com um palpite.
+1. O navegador reconhece, sem IA, os dez campeões e o gráfico de ouro (`src/matches/look.ts` e `vision.ts`, explicados abaixo). Depois reduz os outros prints para 1200 px de largura (`src/matches/image.ts`) e envia à função. Os prints não são guardados em lugar nenhum.
+2. A função lê os números (`read`) e devolve a partida já conferida por `toMatch` em `core.ts`: números em faixa, listas com teto, textos só como rótulo curto. Só quando sobra campeão sem nome o placar vai de novo, a 1800 px, para a chamada `names`; retrato sem certeza volta em branco, não com um palpite.
 3. A tela de **revisão** mostra tudo antes de salvar: o jogador marca a própria linha, troca campeão pelo retrato, corrige números, e vê avisos quando as contas entre as telas não fecham (abates do time contra o placar, ouro do placar contra o gráfico). Sem as quatro telas obrigatórias a partida não é salva.
 4. O app grava a linha na tabela `matches` com a sessão do usuário (RLS) e pede a análise (`analyze`). A função relê a linha do banco, passa pela mesma conferência e monta o pedido no servidor com as contas prontas: soma do ouro de cada time por origem e a janela de até três minutos em que a vantagem mais mudou. A resposta são três observações com números da partida e duas ações para o próximo jogo.
+
+**O que é lido sem IA.** Cada leitura confere a si mesma e, na dúvida, deixa aquele pedaço para a IA.
+
+- *Campeões.* O app compara os retratos da tela Item (ou do placar) com os retratos oficiais do Wild Rift, guardados em `public/data/img/portraits.json`. O arquivo é montado por `scripts/portraits.mjs`, que roda junto com `npm run sync`. As posições em `LAYOUTS` foram medidas em prints de iPad; em outro formato de tela os nomes saem da chamada `names`, até alguém medir esse formato e acrescentar uma linha ali. Falta o retrato do Aphelios na fonte oficial.
+- *Gráfico de ouro.* Os pontos brancos dão a curva, as etiquetas da esquerda dão a escala, e a cor dos ícones separa abates e objetivos dos dois times. O jogo marca os pontos perto do meio de cada minuto; o app guarda o valor no fim de cada minuto, tirado da reta entre dois pontos. O resultado só vale se a duração e o ouro final combinarem com as outras telas; senão a leitura é refeita com o gráfico junto, o que gasta mais uma do limite do dia.
 
 O que fica guardado são números, rotas e ids de campeão. Não existe campo para apelido de jogador, nem no banco nem no pedido ao modelo.
 
@@ -219,9 +224,14 @@ O que fica guardado são números, rotas e ids de campeão. Não existe campo pa
 | --- | --- | --- | --- |
 | Ler os números de uma partida (5 prints) | `claude-haiku-5-5` | 160 de 160 campos certos em 3 rodadas, com os prints fora de ordem; 32 a 39 s | US$ 0,005 |
 | Dar nome aos 10 campeões do placar | `claude-sonnet-5-6` | 9 de 10 nomeados e 1 em branco, igual em 2 rodadas; 6 a 8 s | US$ 0,012 |
-| Escrever a análise | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
-| **Uma partida inteira** | | soma das três chamadas, medidas em separado | **cerca de US$ 0,03** |
+| Escrever a análise | `openai/gpt-6.1-terra`, pela OpenRouter | formato certo em 9 de 9 (3 partidas, em 01/01/2027, com a função rodando localmente); cerca de 4 s | US$ 0,0035 a 0,0039 |
+| Escrever a análise, de reserva | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
+| **Uma partida inteira** | | leitura sem o gráfico (US$ 0,0020) e análise, medidas em separado; campeões reconhecidos no aparelho | **cerca de US$ 0,006** |
 | Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | números iguais aos da medição anterior nas 30 linhas de dois trios de prints; campeão nomeado nas 50 linhas de 10 prints, igual em 2 rodadas, com 1 nome errado (marcado como palpite); 12 a 15 s | US$ 0,025 |
+
+Com os campeões e o gráfico lidos no aparelho, a chamada de nomes some e a leitura fica menor: caiu de US$ 0,0032 para US$ 0,0020, medido pela OpenRouter em 01/01/2027.
+
+**A análise tem reserva.** Se a OpenRouter falhar, passar de 25 segundos ou devolver um texto fora do formato, ou se faltar a chave dela, o `claude-sonnet-5-6` escreve no lugar, direto pela Anthropic. O motivo fica no log da função, e a coluna `analysis_model` diz quem escreveu cada análise. Na comparação entre modelos, o Terra afirmou menos coisas sem base nos dados que o Sonnet, mas o texto é mais genérico (utilidade 3,5 contra 4,3, de 5).
 
 O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad): em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
 
@@ -231,7 +241,8 @@ Limite de 20 chamadas de cada tipo por usuário a cada 24 horas (tabela `match_c
 | --- | --- | --- |
 | `MATCHES_READ_MODEL` | não | Modelo que lê os números (padrão `claude-haiku-5-5`). |
 | `MATCHES_NAMES_MODEL` | não | Modelo que dá nome aos retratos e lê a lista de histórico (padrão `claude-sonnet-5-6`). |
-| `MATCHES_ANALYSIS_MODEL` | não | Modelo que escreve a análise (padrão `claude-sonnet-5-6`). |
+| `OPENROUTER_API_KEY` | para o Terra | Chave da OpenRouter. Sem ela, a análise sai pelo Sonnet. |
+| `MATCHES_ANALYSIS_MODEL` | não | Modelo que escreve a análise (padrão `openai/gpt-6.1-terra`). Com `/` no nome vai pela OpenRouter; para voltar ao Sonnet, use `claude-sonnet-5-6`. |
 | `MATCHES_DAILY_LIMIT` | não | Limite diário por usuário e por tipo de chamada (padrão 20). Se mudar, defina `VITE_MATCHES_DAILY_LIMIT` igual no build. |
 
 Para publicar: aplicar `supabase/migrations/20261231120000_matches.sql` e `supabase functions deploy matches --no-verify-jwt` (a função confere o login no próprio código). Enquanto a função não estiver publicada, a aba abre e mostra o arquivo, e a importação avisa que a leitura ainda não está ligada. `tests/matches.test.ts` cobre a conferência, as contas e o arquivo; `e2e/partidas.e2e.ts` percorre a importação inteira com o servidor simulado.

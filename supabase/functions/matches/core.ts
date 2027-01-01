@@ -313,6 +313,14 @@ export function checks(m: MatchData): string[] {
       const gold = sum(team(m, t).map((p) => p.gold));
       if (gold !== total) out.push(`O ouro ${name} soma ${gold} no placar e ${total} no gráfico.`);
     }
+    // A curva tem um valor por minuto inteiro de jogo e termina perto da diferença final de ouro
+    const { lead } = m.timeline;
+    const minutes = m.duration === null ? null : Math.floor(m.duration / 60);
+    if (lead.length && minutes !== null && lead.length !== minutes) {
+      out.push(`O gráfico de ouro foi lido com ${lead.length} ${lead.length === 1 ? 'minuto' : 'minutos'}, mas a partida durou ${fmtClock(m.duration!)}.`);
+    } else if (lead.length && Math.abs(lead.at(-1)! - (m.timeline.allyGold - m.timeline.enemyGold) / 1000) > 6) {
+      out.push('O fim do gráfico de ouro não combina com o ouro final dos times.');
+    }
   }
   if (m.screens.includes('general')) {
     for (const [t, name] of [['ally', 'do seu time'], ['enemy', 'do time inimigo']] as const) {

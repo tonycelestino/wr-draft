@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { checks, LANES, listDates, missing, SCREEN_PT, type ListRow, type MatchData } from '../../supabase/functions/matches/core';
+import { checks, LANES, listDates, missing, SCREEN_PT, SCREENS, type ListRow, type MatchData } from '../../supabase/functions/matches/core';
 import { laneLabel } from '../data';
 import { Icon } from '../icons/Icon';
 import { IconBack, IconClose, LaneIcon } from '../components/Icons';
@@ -7,9 +7,11 @@ import { Picker } from '../components/Picker';
 import type { Meta, Rank } from '../types';
 import { FAILURE_TEXT, LIST_BATCH, MatchError, quotaLine, readList, readMatch, readNames, useMatchQuota, type Failure } from './api';
 import { NAMES_WIDTH, shrink } from './image';
+import { look } from './look';
 import { Face, num, RESULT_PT } from './parts';
 import { fromDetail, fromRow, type Match } from './stats';
 import type { MatchStore } from './useMatches';
+import { toTimeline } from './vision';
 
 interface Props {
   meta: Meta;
@@ -100,12 +102,29 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
         setStep('review');
         return;
       }
-      setProgress('Lendo os números da partida… leva cerca de 40 segundos.');
-      const res = await readMatch(shots, ctl.signal);
-      setMatch(res.match);
+      // Os campeões e o gráfico saem dos pixels, no aparelho; a IA fica com os números das outras telas
+      const seen = await look(picks.map((p) => p.file), ctl.signal);
+      if (ctl.signal.aborted) return;
+      setProgress(`Lendo os números da partida… leva cerca de ${seen.graph ? 20 : 40} segundos.`);
+      let sent = picks.filter((_, i) => i !== seen.graphAt);
+      let res = await readMatch(shots.filter((_, i) => i !== seen.graphAt), ctl.signal);
+      const timeline = seen.graph && toTimeline(seen.graph, res.match);
+      if (seen.graph && !timeline) {
+        // O gráfico não combinou com as outras telas: a leitura é refeita com todos os prints
+        setProgress('Conferindo o gráfico de ouro… leva mais alguns segundos.');
+        sent = picks;
+        res = await readMatch(shots, ctl.signal);
+      }
+      const read = res.match;
+      const match: MatchData = {
+        ...read,
+        players: read.players.map((p, i) => ({ ...p, champion: seen.faces?.[i] ?? p.champion })),
+        ...(timeline && { timeline, screens: SCREENS.filter((s) => s === 'graph' || read.screens.includes(s)) }),
+      };
+      setMatch(match);
       setStep('review');
-      // Os nomes dos campeões chegam em seguida, enquanto a pessoa confere os números
-      const board = res.scoreboard !== null ? picks[res.scoreboard] : null;
+      // Os campeões que os retratos não deram chegam em seguida, pela IA, enquanto a pessoa confere os números
+      const board = res.scoreboard !== null && match.players.some((p) => !p.champion) ? sent[res.scoreboard] : null;
       if (board) {
         setNaming(true);
         shrink(board.file, NAMES_WIDTH)
