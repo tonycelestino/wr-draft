@@ -90,7 +90,7 @@ export function App() {
 
   if (!meta || store.status === 'loading') {
     return (
-      <div className="splash">
+      <div className={`splash ${error && !meta ? 'splash--error' : ''}`}>
         <img src="./icons/logo.svg" alt="" />
         <p>{error && !meta ? 'Sem conexão e sem dados salvos. Conecte-se e abra de novo.' : 'Carregando o meta…'}</p>
       </div>
