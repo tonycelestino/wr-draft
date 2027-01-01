@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { answers, NEED_THREAT } from '../answers';
-import { assetIcon, champIcon, laneLabel } from '../data';
-import { draftScore } from '../engine';
+import { assetIcon, champIcon, fmtBar, laneLabel } from '../data';
+import { draftScore, verdict, type MyRecord } from '../engine';
 import { draftKey, generate, isLevelLine, parse, powerCurve, StrategyError, summary, type Failure, type Level, type Section } from '../strategy';
 import { IconClose } from '../components/Icons';
 import { Icon } from '../icons/Icon';
@@ -14,6 +14,7 @@ interface Props {
   meta: Meta;
   rank: Rank;
   draft: DraftState;
+  record: MyRecord;
   onClose: () => void;
 }
 
@@ -45,8 +46,6 @@ const CARDS: [RegExp, IconName, string?][] = [
 const LEVEL_LABEL: Record<Level, string> = { 1: 'Força baixa', 2: 'Força média', 3: 'Força alta' };
 const join = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} e ${words[words.length - 1]}` : words[0]);
 
-const VERDICT = { mine: 'Seu time sai na frente', theirs: 'Os inimigos saem na frente', even: 'Draft equilibrado' } as const;
-
 /** Texto de uma seção. Um item que começa com o nome de um inimigo ganha o rosto dele ao lado. */
 function Lines({ lines, faces }: { lines: string[]; faces: (name: string) => string | null }) {
   const bullets = lines.filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
@@ -76,7 +75,7 @@ function Lines({ lines, faces }: { lines: string[]; faces: (name: string) => str
  * O plano de jogo no desktop: a ilustração de um lado e, do outro, a condição de vitória em destaque,
  * as três fases numa linha do tempo e os cartões de luta. Mesmo texto e mesmos dados da tela do celular.
  */
-export function Briefing({ meta, rank, draft, onClose }: Props) {
+export function Briefing({ meta, rank, draft, record, onClose }: Props) {
   const me = meta.champions[draft.pick!];
   const key = draftKey(meta, rank, draft);
   const [text, setText] = useState('');
@@ -104,8 +103,8 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
 
   const failed = state !== 'loading' && state !== 'done';
   const written = useMemo(() => parse(text), [text]);
-  const facts = useMemo(() => summary(meta, draft), [meta, draft]);
-  const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
+  const facts = useMemo(() => summary(meta, rank, draft), [meta, rank, draft]);
+  const board = useMemo(() => draftScore(meta, rank, draft, record), [meta, rank, draft, record]);
   const enemies = draft.enemies.map((id) => (id ? meta.champions[id] : null)).filter((c): c is Champion => !!c);
   const build = me.builds.find((b) => b.lane === draft.lane) ?? me.builds[0];
   const keystone = build?.runes.find((r) => meta.runes[r]?.keystone) ?? build?.runes[0];
@@ -174,7 +173,7 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
         <button className="icon dk-brief__close" onClick={onClose} aria-label="Fechar"><IconClose /></button>
 
         <div className="dk-brief__body" ref={body} aria-live="polite" aria-busy={state === 'loading'}>
-          {(enemies.length > 0 || board) && (
+          {enemies.length > 0 && (
             <header className="dk-brief__top">
               {enemies.length > 0 && (
                 <div className="dk-brief__vs">
@@ -183,9 +182,9 @@ export function Briefing({ meta, rank, draft, onClose }: Props) {
                 </div>
               )}
               {board && (
-                <p className="dk-brief__score" title="Placar do draft: força modelada pelos dados do app, não chance de vitória">
-                  <b className="ally">{board.mine}</b><i>×</i><b className="enemy">{board.theirs}</b>
-                  <span>{VERDICT[board.lead]}</span>
+                <p className="dk-brief__score" title="Barra do draft: estimativa só pelo draft, de 100 pontos divididos entre os dois times">
+                  <b className="ally">{fmtBar(board.mine)}</b><i>×</i><b className="enemy">{fmtBar(board.theirs)}</b>
+                  <span>{verdict(board)}</span>
                 </p>
               )}
             </header>

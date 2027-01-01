@@ -1,6 +1,6 @@
-import { linksFor, strongAgainst } from './engine';
+import { draftSpots, linksFor, strongAgainst, synergyGrade, threatGrade } from './engine';
 import { quotaChanged } from './quota';
-import type { DraftState, Meta, Rank } from './types';
+import type { DraftState, Lane, Meta, Rank } from './types';
 
 export interface Section {
   title: string;
@@ -15,8 +15,16 @@ const picked = (list: (string | null)[]) => list.filter((x): x is string => !!x)
 const KEY = 'wr-draft:strategies';
 const KEEP = 12;
 
+/** As rotas confirmadas que estão valendo neste draft, para a Estratégia usar as mesmas da tela. */
+function confirmedLanes(meta: Meta, rank: Rank, draft: DraftState): Record<string, Lane> | undefined {
+  const { allies, enemies } = draftSpots(meta, rank, draft);
+  const sure = [...allies, ...enemies].filter(([, s]) => s.locked).map(([id, s]) => [id, s.lane] as const);
+  return sure.length ? Object.fromEntries(sure) : undefined;
+}
+
 export function draftKey(meta: Meta, rank: Rank, draft: DraftState): string {
-  return [meta.patch ?? '?', rank, draft.lane, draft.pick, picked(draft.allies).sort().join(','), picked(draft.enemies).sort().join(',')].join('|');
+  const lanes = Object.entries(confirmedLanes(meta, rank, draft) ?? {}).map(([id, lane]) => `${id}:${lane}`).sort().join(',');
+  return [meta.patch ?? '?', rank, draft.lane, draft.pick, picked(draft.allies).sort().join(','), picked(draft.enemies).sort().join(','), ...(lanes ? [lanes] : [])].join('|');
 }
 
 export function cached(key: string): string | null {
@@ -103,7 +111,7 @@ export async function generate(meta: Meta, rank: Rank, draft: DraftState, onText
     res = await fetch(`${functionsUrl}/strategy`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: publishableKey },
-      body: JSON.stringify({ lane: draft.lane, rank, pick: draft.pick, allies: picked(draft.allies), enemies: picked(draft.enemies) }),
+      body: JSON.stringify({ lane: draft.lane, rank, pick: draft.pick, allies: picked(draft.allies), enemies: picked(draft.enemies), lanes: confirmedLanes(meta, rank, draft) }),
       signal,
     });
   } catch (err) {
@@ -133,7 +141,7 @@ export async function generate(meta: Meta, rank: Rank, draft: DraftState, onText
 }
 
 /** O que os dados do app já dizem sobre este draft, sem IA: serve offline e quando a IA não responde. */
-export function summary(meta: Meta, draft: DraftState): Section[] {
+export function summary(meta: Meta, rank: Rank, draft: DraftState): Section[] {
   const me = draft.pick ? meta.champions[draft.pick] : null;
   if (!me) return [];
   const allies = picked(draft.allies).map((id) => meta.champions[id]).filter(Boolean);
@@ -143,8 +151,9 @@ export function summary(meta: Meta, draft: DraftState): Section[] {
   // Só o que vale para a rota em que você está jogando
   const weak = [...new Set(linksFor(me, draft.lane, 'counters').links.map((l) => l.id))];
   const strong = strongAgainst(meta, me.id, draft.lane);
-  const threats = enemies.filter((e) => weak.includes(e.id));
-  const prey = enemies.filter((e) => strong.includes(e));
+  const spots = draftSpots(meta, rank, draft);
+  const threats = enemies.filter((e) => threatGrade(me, draft.lane, e, spots.enemies.get(e.id)!.lane));
+  const prey = enemies.filter((e) => threatGrade(e, spots.enemies.get(e.id)!.lane, me, draft.lane));
   const matchups = [
     ...threats.map((e) => `- ${e.name} countera ${me.name}: evite a troca longa e peça ajuda da selva.`),
     ...prey.map((e) => `- Você leva vantagem sobre ${e.name}: pressione enquanto a rota for sua.`),
@@ -153,7 +162,7 @@ export function summary(meta: Meta, draft: DraftState): Section[] {
   else if (enemies.length) out.push({ title: 'Confrontos', lines: ['Nenhum counter registrado entre você e os inimigos escolhidos.'] });
 
   const team: string[] = [];
-  const friends = allies.filter((a) => a.synergies.includes(me.id) || me.synergies.includes(a.id));
+  const friends = allies.filter((a) => a.id !== me.id && synergyGrade(me, draft.lane, a, spots.allies.get(a.id)!.lane));
   if (friends.length) team.push(`- Sinergia com ${friends.map((a) => a.name).join(' e ')}: procure jogar perto.`);
   const squad = [me, ...allies];
   if (squad.length >= 3) {

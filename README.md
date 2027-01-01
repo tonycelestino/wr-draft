@@ -50,7 +50,7 @@ Em janelas com pelo menos 1000 × 600 px (computador ou tablet deitado) o app tr
 
 O plano de jogo tem janela própria no desktop (`Briefing.tsx`): a condição de vitória em destaque, as três fases numa linha do tempo, os cartões de ameaças, papel nas lutas e ajuste de item, e a build sob o nome do campeão. O texto e a geração são os mesmos do celular (`src/strategy.ts`); sem a IA, a janela mostra o resumo pelos dados com a build completa. Cada fase traz a força do campeão em três degraus (a linha `Força:` do plano), e uma faixa de itens de resposta mostra as trocas que o guia registra para o que o time inimigo tem (`src/answers.ts`), com ou sem IA.
 
-A balança do draft mostra o placar do motor (`draftScore`, o mesmo do celular): os dois times de 0 a 100, abertos nos cinco fatores, com os confrontos e as sinergias que renderam pontos. É força modelada pelos dados do app, não previsão de vitória. Os anéis de cada recomendação e a ficha larga leem os confrontos pela rota. As leituras próprias do desktop ficam em `src/desktop/insight.ts`, cobertas por `tests/desktop.test.ts`.
+A balança do draft mostra a barra de 100 pontos (`draftScore`, a mesma do celular), aberta nos cinco fatores, com o último movimento, os confrontos e as sinergias que renderam pontos. Os anéis de cada recomendação e a ficha larga leem os confrontos pela rota. As leituras próprias do desktop ficam em `src/desktop/insight.ts`, cobertas por `tests/desktop.test.ts`.
 
 A ficha larga mostra a build em etapas (início, botas, núcleo, build completa), o estilo da build e as trocas por situação em português, e troca o elo sem fechar. A Mesa de Draft tem o botão Compartilhar, que gera a mesma imagem do celular (`src/share.ts`) e baixa o PNG quando o navegador não tem folha de compartilhar.
 
@@ -75,7 +75,7 @@ Todo pull request roda os testes, o build e o fluxo do teclado (`.github/workflo
 
 ### Atmosfera
 
-O fundo é uma cena em WebGL2 escrita à mão (`src/desktop/fx/atmosphere.ts`, sem three.js): fumaça azul e magenta que se encontram no meio da tela, o portal hextec, brasas e um pulso de luz a cada ban ou pick. Na Mesa de Draft, a linha de encontro das duas cores acompanha o placar do draft.
+O fundo é uma cena em WebGL2 escrita à mão (`src/desktop/fx/atmosphere.ts`, sem three.js): fumaça azul e magenta que se encontram no meio da tela, o portal hextec, brasas e um pulso de luz a cada ban ou pick. Na Mesa de Draft, a linha de encontro das duas cores acompanha a barra do draft.
 
 O botão na barra de cima alterna entre **Cinema**, **Leve** e **Desligados**; a escolha fica guardada no navegador. A cena mede o próprio ritmo: se a máquina não sustentar perto de 37 quadros por segundo, ela baixa a qualidade sozinha e, se ainda assim não der, sai e deixa o fundo pintado em CSS. Com a janela sem foco roda a um terço do ritmo, e com "reduzir movimento" ligado no sistema desenha um quadro parado. `?fx=force` na URL desliga essa medição, para testar em máquina sem placa de vídeo.
 
@@ -97,13 +97,41 @@ Counters e sinergias têm grau. Cada guia registra, para uma rota do campeão, q
 - **Counter leve** (grau 1): o registro existe, mas para outra rota de um dos dois.
 - **Sinergia ideal** (grau 3) quando os dois campeões registram um ao outro; **boa** (2) quando só um registra; **leve** (1) quando o registro é de outra rota.
 
-A rota provável de aliados e inimigos sai de `assignLanes`: a distribuição sem repetir rota com a maior fatia de picks.
-
 Os pesos ficam em um lugar só (`WEIGHTS`). Eles não saem de partidas, porque o app não tem resultado por confronto: são uma régua escolhida, ancorada na taxa de vitória (um desvio padrão de força na rota equivale a cerca de 2 pontos percentuais e vale 9 pontos de nota).
 
-### Placar do draft
+### As rotas dos campeões
 
-Com pelo menos um pick de cada lado, a tela de draft compara os dois times (`draftScore`) em cinco fatores, cada um com teto: força no meta 40, confrontos 20, encaixe nas rotas 15, sinergia 15, composição 10. O placar mostra a barra de cada fator para os dois lados e, em "Ver a conta", os pares que renderam pontos. É uma força modelada pelos dados do app, não uma chance de vitória; diferença menor que 5 pontos conta como empate, e o que não está registrado conta como neutro.
+Cada campeão entra no draft já na rota provável. `teamSpots` (`supabase/functions/strategy/draft.ts`) olha todas as distribuições do time sem repetir rota e pesa cada uma pelas taxas de escolha: a mais provável vale, e a soma das outras dá a porcentagem de cada rota.
+
+O jogador confirma ou corrige com um toque. Na Mesa de Draft, o card mostra a rota provável marcada, a segunda ao lado e `⋯` para as cinco (`src/components/LaneChips.tsx`). No celular, tocar no retrato abre as cinco rotas, a ficha e a remoção; ao registrar um campeão de rota incerta (menos de 80%), elas já abrem sozinhas.
+
+- Rota confirmada não muda mais; o app reorganiza só quem não foi confirmado. Dois confirmados na mesma rota trocam de lugar (`moveLane`).
+- Tocar na rota confirmada devolve o palpite ao app. Campeão que sai do draft perde a confirmação.
+- As confirmações ficam em `DraftState.locks` e valem para a barra, a recomendação, os bans, os itens de resposta e a Estratégia.
+
+### A barra do draft
+
+São 100 pontos divididos entre os dois times. Começa em 50 a 50 e cada pick, de qualquer lado, empurra (`draftBar`, a mesma conta no app e na função de Estratégia):
+
+| Fator | O que entra | Régua |
+| --- | --- | --- |
+| Força na rota | taxa de vitória do campeão na rota e no elo, puxada para 50% quando pouca gente o joga ali | dos dados; sem estatística na rota, cerca de −2 |
+| Confrontos | quem countera quem, pelo grau | 2,5 / 1,5 / 0,75 por par |
+| Sinergia | pares do mesmo time, pelo grau | 1 / 0,6 / 0,25 por par |
+| Composição | com quatro ou mais campeões: um tipo de dano só, ou ninguém na linha de frente | −1,25 cada |
+| Você | suas partidas importadas com o seu pick, comparadas ao esperado dele | cresce com as partidas, no máximo 5 |
+
+Popularidade (pick e ban) não conta como força. Cada campeão mostra quantos pontos move, sempre do ponto de vista do seu time, e a soma das partes fecha com a barra. A escala desenhada vai de 35 a 65, com as marcas, porque quase todo draft cai aí; o número é o verdadeiro. Até 1,5 ponto do meio conta como equilibrado.
+
+É uma estimativa só pelo draft. A taxa de vitória vem dos dados; as réguas de confronto, sinergia e composição são escolhidas (`BAR`), porque a fonte não traz taxa de vitória por confronto.
+
+### Conferir a previsão
+
+O app guarda a previsão de cada draft a partir do seu pick e de três inimigos (`src/forecast.ts`, `src/useForecasts.ts`): no aparelho e na tabela `draft_forecasts`. O mesmo draft em andamento atualiza a mesma linha; reaberto depois, não reescreve o que foi previsto. Ao importar a partida, a previsão é achada pelos campeões. A Central de Partidas mostra quantas vezes o favorito da barra venceu, e a aba Draft da partida mostra o que a barra marcava.
+
+Mudou alguma régua em `BAR`, aumente `BAR_VERSION`: a conferência só junta previsões da versão atual. Sem a tabela no servidor (migração `20270101180000_draft_forecasts.sql` ainda não aplicada), tudo funciona só naquele aparelho.
+
+### Listas de sugestão
 
 - **Seu pool** (`rankPool`): os favoritos da rota, reordenados a cada pick. Favorito banido ou escolhido por alguém vai para o fim da lista, marcado.
 - **Fora do seu pool** (`recommend`): os melhores do meta para o draft, sem repetir os favoritos. Vira a lista principal quando nenhum favorito sobra.
@@ -117,11 +145,11 @@ As rotas aparecem como Barão, Selva, Meio, Dragão e Suporte (internamente `top
 
 No celular, **Registrar pick ou ban** abre a lista de campeões sem destino fixo: um toque escolhe o campeão e a barra de baixo pergunta o lado (aliado, inimigo ou ban). O campeão vai para a primeira vaga livre daquele lado e a lista continua aberta para o próximo, que é como os picks chegam numa seleção ao vivo. Lado cheio fica desligado e avisa. Tocar num espaço vazio do time continua funcionando como antes. No teclado, Enter escolhe o primeiro resultado da busca e Tab chega aos três lados.
 
-Sem pick nos dois lados, o placar mostra uma linha dizendo o que falta, em vez de sumir.
+Sem nenhum pick, a barra aparece em 50 a 50.
 
 ### Compartilhar o draft
 
-Com o placar na tela, **Compartilhar draft** desenha o draft em uma imagem 1080×1350 (`src/share.ts`): arte do pick, os dois times, o placar e o endereço do app. No celular abre a folha de compartilhar do aparelho; onde ela não aceita arquivo, a imagem é baixada. A arte e os ícones vêm do Data Dragon, que libera o uso em canvas; uma imagem de outro domínio sem essa liberação fica de fora do desenho, sem quebrar o resto.
+Depois do primeiro pick, **Compartilhar draft** desenha o draft em uma imagem 1080×1350 (`src/share.ts`): arte do pick, os dois times, a barra e o endereço do app. No celular abre a folha de compartilhar do aparelho; onde ela não aceita arquivo, a imagem é baixada. A arte e os ícones vêm do Data Dragon, que libera o uso em canvas; uma imagem de outro domínio sem essa liberação fica de fora do desenho, sem quebrar o resto.
 
 ## Meta
 
@@ -155,7 +183,7 @@ Fora do pool, o favorito leva uma fita dourada no canto do retrato (`src/compone
 
 ### Privacidade, meus dados e exclusão
 
-Na mesma tela, **Privacidade** tem três coisas. **Meus dados → Baixar** junta num JSON tudo o que o servidor guarda da conta (login, favoritos, estratégias, partidas e uso da IA), lido com a própria sessão (`src/auth/privacy.ts`). **Política de privacidade** abre `privacidade.html`, uma página à parte que não pede login (`https://tonycelestino.github.io/wr-draft/privacidade.html`; serve também para a tela de consentimento do Google). **Excluir conta** pede a palavra `EXCLUIR` e chama a função `account` (`supabase/functions/account/`), que apaga o usuário; as tabelas saem junto por `on delete cascade`, e o app limpa as cópias do aparelho.
+Na mesma tela, **Privacidade** tem três coisas. **Meus dados → Baixar** junta num JSON tudo o que o servidor guarda da conta (login, favoritos, estratégias, previsões, partidas e uso da IA), lido com a própria sessão (`src/auth/privacy.ts`). **Política de privacidade** abre `privacidade.html`, uma página à parte que não pede login (`https://tonycelestino.github.io/wr-draft/privacidade.html`; serve também para a tela de consentimento do Google). **Excluir conta** pede a palavra `EXCLUIR` e chama a função `account` (`supabase/functions/account/`), que apaga o usuário; as tabelas saem junto por `on delete cascade`, e o app limpa as cópias do aparelho.
 
 Para publicar a função: `supabase functions deploy account --no-verify-jwt` (ela confere o login no próprio código). O merge não publica funções; sem ela, excluir a conta avisa que não deu e nada é apagado. Uma tabela nova com dados de usuário precisa referenciar `auth.users` com `on delete cascade`, entrar no arquivo de "Baixar meus dados" e na página de privacidade.
 
@@ -163,8 +191,9 @@ Para publicar a função: `supabase functions deploy account --no-verify-jwt` (e
 
 Com o pick confirmado, **Gerar estratégia** chama a função `strategy` do Supabase (`supabase/functions/strategy/`), que devolve em streaming um plano em sete partes: condição de vitória, níveis 1 a 4, meio de jogo, fim de jogo, ameaças, papel nas lutas e ajuste de item.
 
-- O app envia só a rota, o elo e os ids dos campeões. A função confere o login, valida os ids contra o `meta.json` publicado e monta o pedido no servidor (`brief.ts`); nenhum texto livre do navegador chega ao modelo.
-- O mesmo draft não é gerado duas vezes: a resposta fica na tabela `strategies` e numa cópia no aparelho.
+- O app envia só a rota, o elo, os ids dos campeões e as rotas confirmadas. A função confere o login, valida os ids contra o `meta.json` publicado e monta o pedido no servidor (`brief.ts`); nenhum texto livre do navegador chega ao modelo.
+- O pedido diz, campeão por campeão, se a rota é confirmada ou provável, e leva o balanço da barra e os pares registrados entre os outros jogadores.
+- O mesmo draft não é gerado duas vezes (rota confirmada conta como mudança): a resposta fica na tabela `strategies` e numa cópia no aparelho.
 - Limite de 30 estratégias por usuário a cada 24 horas. O saldo aparece antes de gerar, embaixo do botão, e de novo no fim do plano (`src/quota.ts`): o app conta as estratégias da própria conta nas últimas 24 horas, a mesma conta que a função faz. No limite, o aviso diz a que horas a próxima libera. Um draft que já tem estratégia salva não gasta, e o botão avisa.
 - Sem a chave configurada, sem internet ou no limite, a tela mostra um resumo montado só com os dados do app.
 

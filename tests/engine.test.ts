@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { emptyDraft, rankPool, recommend, suggestPoolBans } from '../src/engine';
 import { tidy } from '../src/pool/usePool';
-import { parse, summary } from '../src/strategy';
+import { draftKey as appKey, parse, summary } from '../src/strategy';
 import type { Meta } from '../src/types';
-import { assignLanes, buildBrief, draftKey, parseInput, SECTIONS, SYSTEM, type Meta as BriefMeta } from '../supabase/functions/strategy/brief';
+import { buildBrief, draftKey, parseInput, SECTIONS, SYSTEM, type Meta as BriefMeta } from '../supabase/functions/strategy/brief';
+import { assignLanes } from '../supabase/functions/strategy/draft';
 
 // Recorte congelado do meta (26 campeões): os testes não mudam quando o sync diário muda os dados.
 const meta = JSON.parse(readFileSync(new URL('./meta.fixture.json', import.meta.url), 'utf8')) as Meta;
@@ -111,16 +112,33 @@ describe('estratégia', () => {
   });
 
   it('estima a rota de cada campeão sem repetir rota', () => {
-    const lanes = assignLanes(['Darius', 'LeeSin', 'Ahri', 'Jinx', 'Lux'].map((id) => m.champions[id]), ['top', 'jungle', 'mid', 'adc', 'support']);
+    const lanes = assignLanes(['Darius', 'LeeSin', 'Ahri', 'Jinx', 'Lux'].map((id) => m.champions[id]), 'diamond');
     expect(Object.fromEntries(lanes)).toEqual({ Darius: 'top', LeeSin: 'jungle', Ahri: 'mid', Jinx: 'adc', Lux: 'support' });
   });
 
   it('o pedido traz o oponente direto, o counter e a build', () => {
     const brief = buildBrief(m, { ...input, allies: [...input.allies], enemies: [...input.enemies] });
     expect(brief).toContain('MEU CAMPEÃO: Garen');
-    expect(brief).toMatch(/- Darius, Barão: .*Provável oponente direto na minha rota\. Countera meu campeão\./);
+    expect(brief).toMatch(/- Darius, Barão \(provável\): .*Provável oponente direto na minha rota\. Countera meu campeão\./);
     expect(brief).toContain('Build base:');
     expect(brief).not.toMatch(/undefined|\[object/);
+  });
+
+  it('a rota confirmada entra no pedido e na chave, e a que não faz sentido é descartada', () => {
+    const locked = parseInput({ ...input, lanes: { Darius: 'jungle', Jinx: 'jungle', LeeSin: 'top', Ahri: 'bot', Zed: 'mid', constructor: 'mid' } }, m)!;
+    // Jinx repetiria a rota, Lee Sin tomaria a do jogador, Zed não está no draft
+    expect(locked.lanes).toEqual({ Darius: 'jungle' });
+    const brief = buildBrief(m, locked);
+    expect(brief).toMatch(/- Darius, Selva \(confirmada\)/);
+    expect(brief).not.toMatch(/- Darius.*oponente direto/i);
+    expect(draftKey(locked, 'x')).not.toBe(draftKey({ ...input, allies: [...input.allies], enemies: [...input.enemies] }, 'x'));
+  });
+
+  it('o app e a função chegam à mesma chave de draft', () => {
+    const draft = { ...emptyDraft('top'), pick: 'Garen', allies: ['LeeSin', 'Ahri', null, null], enemies: ['Darius', 'Jinx', 'Lux', null, null] };
+    const server = parseInput(input, m)!;
+    expect(appKey(meta, 'diamond', draft)).toBe(draftKey(server, meta.patch));
+    expect(appKey(meta, 'diamond', { ...draft, locks: { Darius: 'jungle' as const } })).toBe(draftKey({ ...server, lanes: { Darius: 'jungle' } }, meta.patch));
   });
 
   it('o prompt pede as mesmas seções que a tela espera', () => {
@@ -137,7 +155,7 @@ describe('estratégia', () => {
   });
 
   it('o resumo pelos dados cita counters e build', () => {
-    const facts = summary(meta, { ...emptyDraft('top'), pick: 'Garen', enemies: ['Darius', null, null, null, null] });
+    const facts = summary(meta, 'diamond', { ...emptyDraft('top'), pick: 'Garen', enemies: ['Darius', null, null, null, null] });
     const all = facts.flatMap((s) => s.lines).join('\n');
     expect(all).toContain('Darius countera Garen');
     expect(facts.some((s) => s.title === 'Build')).toBe(true);

@@ -93,7 +93,7 @@ export function answers(meta: Meta, rank: Rank, draft: DraftState): Answer[] {
   const me = draft.pick ? meta.champions[draft.pick] : null;
   const enemies = draft.enemies.filter((id): id is string => !!id).map((id) => meta.champions[id]).filter(Boolean);
   if (!enemies.length) return [];
-  const lanes = assignLanes(enemies, rank);
+  const lanes = assignLanes(enemies, rank, undefined, draft.locks);
   const items = (c: Champion) => {
     const b = buildFor(c, lanes.get(c.id) ?? c.lanes[0]);
     return b ? [...b.core, ...b.final] : [];

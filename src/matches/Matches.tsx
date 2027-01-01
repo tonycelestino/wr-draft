@@ -8,6 +8,8 @@ import { MatchPage } from './MatchPage';
 import { dec, Face, num, RESULT_PT, when } from './parts';
 import { extremes, MIN_GAMES, retrospect, type ChampLine } from './stats';
 import { useMatches } from './useMatches';
+import { accuracy } from '../forecast';
+import { useForecasts } from '../useForecasts';
 
 interface Props {
   meta: Meta;
@@ -54,6 +56,8 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
   // Onde a lista estava rolada quando a partida abriu, para voltar ao mesmo ponto
   const scrolled = useRef(0);
   const retro = useMemo(() => retrospect(store.matches), [store.matches]);
+  const forecasts = useForecasts(uid);
+  const hits = useMemo(() => accuracy(store.matches, forecasts), [store.matches, forecasts]);
   const ends = useMemo(() => extremes(retro), [retro]);
   const shown = store.matches.find((m) => m.id === open?.id) ?? null;
   const name = (id: string) => meta.champions[id]?.name ?? id;
@@ -86,7 +90,7 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
   const champs = all ? retro.champions : retro.champions.slice(0, 5);
 
   if (shown) {
-    return <MatchPage key={shown.id} meta={meta} rank={rank} match={shown} store={store} auto={!!open?.fresh} wide={veil} wrap={wrap} onOverlay={setPicking} onBack={back} />;
+    return <MatchPage key={shown.id} meta={meta} rank={rank} match={shown} uid={uid} store={store} auto={!!open?.fresh} wide={veil} wrap={wrap} onOverlay={setPicking} onBack={back} />;
   }
 
   return (
@@ -140,6 +144,14 @@ export function Matches({ meta, rank, uid, veil = false, onOverlay }: Props) {
                   <p className="mt-note">Nas últimas 10: {Math.round(retro.recent.winRate ?? 0)}% de vitórias, KDA {dec(retro.recent.kda, 2)}.</p>
                 )}
                 {games < 10 && <p className="mt-note muted">Com poucas partidas, cada jogo muda muito estes números.</p>}
+
+                {!!hits.linked && (
+                  <p className="mt-note">
+                    {hits.called ? <>Previsão do draft: o favorito da barra venceu em <b>{hits.hit} de {hits.called}</b></> : 'Previsão do draft: ainda sem partida com favorito'}
+                    {hits.even ? ` · ${hits.even} ${hits.even === 1 ? 'draft equilibrado' : 'drafts equilibrados'}, sem favorito` : ''}.
+                    {hits.called > 0 && hits.called < 30 && <span className="muted"> Ainda é pouca partida para medir o acerto.</span>}
+                  </p>
+                )}
 
                 {!!retro.champions.length && (
                   <>

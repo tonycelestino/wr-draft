@@ -56,10 +56,10 @@ export function duel(c: Champion, lane: Lane, enemy: Champion, enemyLane: Lane):
   return edge === threat ? 'even' : edge > threat ? 'wins' : 'loses';
 }
 
-/** Diferença de pontos no placar que leva o ponteiro da balança até o fim da escala. */
-export const LEAN_SPAN = 25;
+/** Diferença de pontos entre os times que leva a barra até o fim da escala: a tela vai de 35 a 65, onde quase todo draft cai. */
+export const LEAN_SPAN = 30;
 
-/** Para que lado o placar do draft pende: de -1 (inimigos) a 1 (seu time). Sem placar, fica no meio. */
+/** Para que lado a barra do draft pende: de -1 (inimigos) a 1 (seu time). Sem placar, fica no meio. */
 export const lean = (score: Pick<DraftScore, 'mine' | 'theirs'> | null) =>
   score ? Math.max(-1, Math.min(1, (score.mine - score.theirs) / LEAN_SPAN)) : 0;
 

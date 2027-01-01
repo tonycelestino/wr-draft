@@ -1,5 +1,11 @@
-import { standings } from './data';
-import type { Champion, DraftState, Lane, Link, Meta, Rank, Tier } from './types';
+import { atLane, standings } from './data';
+import {
+  draftBar, LANES, laneShare, linksFor, synergyGrade, teamSpots, threatGrade,
+  type Bar, type Edge as BarEdge, type Games, type Grade, type Locks, type Seat as BarSeat, type Spot,
+} from '../supabase/functions/strategy/draft';
+import type { Champion, DraftState, Lane, Meta, Rank, Tier } from './types';
+
+export { assignLanes, BAR_VERSION, EVEN_MARGIN, FACTORS, laneShare, linksFor, synergyGrade, teamSpots, threatGrade, type Factor, type Games, type Grade, type Side, type Spot } from '../supabase/functions/strategy/draft';
 
 export interface Reason {
   text: string;
@@ -55,11 +61,9 @@ export const WEIGHTS = {
   comp: { fills: 4, mono: -3, frontline: 4 },
 } as const;
 
-export type Grade = 1 | 2 | 3;
 export const THREAT_LABEL: Record<Grade, string> = { 1: 'leve', 2: 'de outra rota', 3: 'direto na rota' };
 export const SYNERGY_LABEL: Record<Grade, string> = { 1: 'leve', 2: 'boa', 3: 'ideal' };
 
-const LANES: Lane[] = ['top', 'jungle', 'mid', 'adc', 'support'];
 const picked = (list: (string | null)[]) => list.filter((x): x is string => !!x);
 
 export const emptyDraft = (lane: Lane): DraftState => ({ lane, allies: [null, null, null, null], enemies: [null, null, null, null, null], bans: [], pick: null });
@@ -67,68 +71,56 @@ const isFrontline = (c: Champion) => c.tags.includes('Tank');
 
 // ---------- Rotas ----------
 
-/** Fatia dos picks do campeão que acontece nesta rota, neste elo (0 a 1). Sem estatística, vale a lista de rotas do campeão. */
-export function laneShare(c: Champion, lane: Lane, rank: Rank): number {
-  const total = LANES.reduce((sum, l) => sum + (c.stats[l]?.[rank]?.pr ?? 0), 0);
-  if (total > 0) return (c.stats[lane]?.[rank]?.pr ?? 0) / total;
-  return c.lanes[0] === lane ? 1 : c.lanes.includes(lane) ? 0.5 : 0;
-}
-
-/** A rota mais provável de cada campeão de um time, sem repetir rota: a combinação com mais fatia de picks. */
-export function assignLanes(champs: Champion[], rank: Rank, free: Lane[] = LANES): Map<string, Lane> {
-  let best: { total: number; lanes: Lane[] } | null = null;
-  const walk = (i: number, left: Lane[], lanes: Lane[], total: number) => {
-    if (i === champs.length) {
-      if (!best || total > best.total) best = { total, lanes };
-      return;
-    }
-    for (const lane of left) walk(i + 1, left.filter((l) => l !== lane), [...lanes, lane], total + laneShare(champs[i], lane, rank));
-  };
-  walk(0, free, [], 0);
-  const found = best as { total: number; lanes: Lane[] } | null;
-  return new Map(champs.map((c, i) => [c.id, found?.lanes[i] ?? c.lanes[0] ?? free[0]]));
-}
-
-// ---------- Confrontos e sinergias graduados ----------
+/** As cinco vagas do seu time são a sua rota e as quatro dos aliados. */
+const otherLanes = (lane: Lane) => LANES.filter((l) => l !== lane);
 
 /**
- * Counters ou sinergias do campeão jogando nesta rota. `exact` diz se a lista é do guia desta rota;
- * sem guia para a rota, vale o que há nas outras rotas, com menos certeza. Dados antigos não têm rota.
+ * Onde está cada campeão dos dois times: as rotas que o jogador confirmou e, nas outras, a combinação mais provável.
+ * O seu pick não entra: ele joga na rota do draft.
  */
-export function linksFor(c: Champion, lane: Lane, kind: 'counters' | 'synergies'): { links: Link[]; exact: boolean } {
-  const own = c.builds.find((b) => b.lane === lane)?.[kind];
-  if (own) return { links: own, exact: true };
-  const other = c.builds.flatMap((b) => b[kind] ?? []);
-  if (other.length) return { links: other.filter((l, i) => other.findIndex((o) => o.id === l.id) === i), exact: false };
-  return { links: c[kind].map((id) => ({ id, lane: null })), exact: true };
+export function draftSpots(meta: Meta, rank: Rank, draft: DraftState): { allies: Map<string, Spot>; enemies: Map<string, Spot> } {
+  const champs = (ids: (string | null)[]) => picked(ids).filter((id) => id !== draft.pick).map((id) => meta.champions[id]).filter(Boolean);
+  return {
+    allies: teamSpots(champs(draft.allies), rank, otherLanes(draft.lane), draft.locks),
+    enemies: teamSpots(picked(draft.enemies).map((id) => meta.champions[id]).filter(Boolean), rank, LANES, draft.locks),
+  };
+}
+
+/** Tira as rotas confirmadas de quem saiu do draft: se o campeão voltar, começa da rota provável. */
+export function prune(draft: DraftState): DraftState {
+  const here = new Set([...picked(draft.allies), ...picked(draft.enemies)]);
+  const kept = Object.entries(draft.locks ?? {}).filter(([id]) => here.has(id));
+  const { locks: _locks, ...rest } = draft;
+  return kept.length ? { ...rest, locks: Object.fromEntries(kept) } : rest;
+}
+
+/** Muda a sua rota, com o pick que houver. Um aliado confirmado nela fica com a que você deixou. */
+export function setMyLane(draft: DraftState, lane: Lane): DraftState {
+  if (lane === draft.lane) return draft;
+  const locks: Locks = { ...draft.locks };
+  for (const ally of picked(draft.allies)) if (locks[ally] === lane) locks[ally] = draft.lane;
+  return prune({ ...draft, lane, locks });
 }
 
 /**
- * Quanto `foe` countera `victim`, dadas as rotas em que os dois estão jogando. 0 = nada registrado.
- * 3: confronto direto, na mesma rota. 2: o counter vem de outra rota. 1: o registro é para outra rota de um dos dois.
+ * Põe um campeão numa rota e a confirma. Se outro do mesmo time já estava confirmado ali, os dois trocam;
+ * quem não foi confirmado se reorganiza sozinho. Tocar na rota já confirmada a devolve para o palpite do app.
+ * No seu pick, muda a sua rota.
  */
-export function threatGrade(victim: Champion, victimLane: Lane, foe: Champion, foeLane: Lane): 0 | Grade {
-  const { links, exact } = linksFor(victim, victimLane, 'counters');
-  const mine = links.filter((l) => l.id === foe.id);
-  if (!mine.length) return 0;
-  const inLane = exact && mine.some((l) => (l.lane ?? foe.lanes[0] ?? foeLane) === foeLane);
-  if (!inLane) return 1;
-  return foeLane === victimLane ? 3 : 2;
-}
-
-/** Sinergia entre dois aliados nas rotas em que estão. 3: os dois registram. 2: um registra. 1: só para outra rota. */
-export function synergyGrade(a: Champion, aLane: Lane, b: Champion, bLane: Lane): 0 | Grade {
-  const side = (x: Champion, xLane: Lane, y: Champion, yLane: Lane): 0 | 1 | 2 => {
-    const { links, exact } = linksFor(x, xLane, 'synergies');
-    const mine = links.filter((l) => l.id === y.id);
-    if (!mine.length) return 0;
-    return exact && mine.some((l) => (l.lane ?? yLane) === yLane) ? 2 : 1;
-  };
-  const ab = side(a, aLane, b, bLane);
-  const ba = side(b, bLane, a, aLane);
-  if (ab === 2 && ba === 2) return 3;
-  if (ab === 2 || ba === 2) return 2;
-  return ab || ba ? 1 : 0;
+export function moveLane(meta: Meta, rank: Rank, draft: DraftState, id: string, lane: Lane): DraftState {
+  const spots = draftSpots(meta, rank, draft);
+  const locks: Locks = { ...draft.locks };
+  if (id === draft.pick) return setMyLane(draft, lane);
+  const team = spots.allies.has(id) ? spots.allies : spots.enemies;
+  const from = team.get(id);
+  // A rota do jogador não está em disputa: para trocar com um aliado, ele muda a própria rota
+  if (!from || (team === spots.allies && lane === draft.lane)) return draft;
+  if (from.locked && from.lane === lane) delete locks[id];
+  else {
+    for (const other of team.keys()) if (other !== id && team.get(other)!.locked && locks[other] === lane) locks[other] = from.lane;
+    locks[id] = lane;
+  }
+  return prune({ ...draft, locks });
 }
 
 // ---------- Nota de um pick ----------
@@ -146,16 +138,19 @@ interface Context {
   hasFrontline: boolean;
 }
 
+const lanesOf = (spots: Map<string, Spot>) => new Map([...spots].map(([id, s]) => [id, s.lane]));
+
 function context(meta: Meta, rank: Rank, draft: DraftState): Context {
   const allies = picked(draft.allies).map((id) => meta.champions[id]).filter(Boolean);
   const enemies = picked(draft.enemies).map((id) => meta.champions[id]).filter(Boolean);
+  const spots = draftSpots(meta, rank, draft);
   return {
     lane: draft.lane,
     rank,
     allies,
     enemies,
-    allyLanes: assignLanes(allies, rank, LANES.filter((l) => l !== draft.lane)),
-    enemyLanes: assignLanes(enemies, rank),
+    allyLanes: lanesOf(spots.allies),
+    enemyLanes: lanesOf(spots.enemies),
     table: standings(meta, draft.lane, rank),
     allyAd: allies.filter((c) => c.dmg === 'ad').length,
     allyAp: allies.filter((c) => c.dmg === 'ap').length,
@@ -358,147 +353,41 @@ export function strongAgainst(meta: Meta, id: string, lane?: Lane): Champion[] {
   );
 }
 
-// ---------- Placar do draft: os dois times, fator por fator ----------
+// ---------- A barra do draft ----------
 
-export type Side = 'mine' | 'theirs';
-export type FactorKey = 'meta' | 'lane' | 'counters' | 'synergy' | 'comp';
-
-export interface Factor {
-  key: FactorKey;
-  label: string;
-  max: number;
-  mine: number;
-  theirs: number;
-}
-
-/** Um par que rendeu pontos: `from` countera `to`, ou os dois combinam. `side` é o time que leva o ponto. */
-export interface Edge {
-  kind: 'counter' | 'synergy';
-  side: Side;
-  from: Champion;
-  to: Champion;
-  grade: Grade;
-}
-
-export interface DraftScore {
-  mine: number;
-  theirs: number;
-  /** Quem sai na frente; diferença pequena conta como empate. */
-  lead: Side | 'even';
-  factors: Factor[];
-  edges: Edge[];
-  notes: { side: Side; text: string }[];
-  /** Algum dos times ainda não tem os cinco picks. */
-  partial: boolean;
-}
-
-/** Teto de cada fator; a soma dá 100. */
-export const FACTORS: { key: FactorKey; label: string; max: number }[] = [
-  { key: 'meta', label: 'Força no meta', max: 40 },
-  { key: 'counters', label: 'Confrontos', max: 20 },
-  { key: 'lane', label: 'Encaixe nas rotas', max: 15 },
-  { key: 'synergy', label: 'Sinergia', max: 15 },
-  { key: 'comp', label: 'Composição', max: 10 },
-];
-/** Abaixo disso a diferença entre os times não diz nada. */
-export const EVEN_MARGIN = 5;
-
-interface Seat {
-  champ: Champion;
-  lane: Lane;
-}
-
-function composition(team: Seat[], side: Side, notes: DraftScore['notes']): number {
-  const champs = team.map((s) => s.champ);
-  const ap = champs.some((c) => c.dmg === 'ap' || c.dmg === 'mix');
-  const ad = champs.some((c) => c.dmg === 'ad' || c.dmg === 'mix');
-  const front = champs.some(isFrontline);
-  let value = 5;
-  if (champs.length >= 2 && ap && ad) value += 2.5;
-  if (champs.length >= 3 && !(ap && ad)) {
-    value -= 2.5;
-    notes.push({ side, text: ap ? 'Só dano mágico' : 'Só dano físico' });
-  }
-  if (front) value += 2.5;
-  else if (champs.length >= 4) {
-    value -= 2.5;
-    notes.push({ side, text: 'Sem linha de frente' });
-  }
-  return value;
-}
+export type DraftScore = Bar<Champion>;
+export type Edge = BarEdge<Champion>;
+export type Seat = BarSeat<Champion>;
+/** Suas partidas por campeão, tiradas da Central de Partidas. */
+export type MyRecord = Record<string, Games>;
 
 /**
- * Compara os dois times pelo que os dados registram. É uma força modelada, não uma chance de vitória:
- * o que não está registrado (confronto, sinergia) conta como neutro, nunca é inventado.
- * Devolve null enquanto um dos lados não tem nenhum pick.
+ * A barra de 100 pontos do draft: 50 a 50 sem nenhum pick, e cada campeão empurra para um lado conforme entra.
+ * É uma estimativa só pelo draft. A conta está em `draftBar`, a mesma que a Estratégia recebe.
  */
-export function draftScore(meta: Meta, rank: Rank, draft: DraftState): DraftScore | null {
-  const byId = (ids: string[]) => ids.map((id) => meta.champions[id]).filter(Boolean);
+export function draftScore(meta: Meta, rank: Rank, draft: DraftState, record: MyRecord = {}): DraftScore {
   const me = draft.pick ? meta.champions[draft.pick] : null;
-  const allies = byId(picked(draft.allies)).filter((c) => c.id !== me?.id);
-  const enemies = byId(picked(draft.enemies));
-  if (!enemies.length || (!me && !allies.length)) return null;
+  const spots = draftSpots(meta, rank, draft);
+  const team = (map: Map<string, Spot>) => [...map].map(([id, s]) => ({ champ: meta.champions[id], lane: s.lane }));
+  return draftBar([...(me ? [{ champ: me, lane: draft.lane }] : []), ...team(spots.allies)], team(spots.enemies), rank, draft.pick, me ? record[me.id] : undefined);
+}
 
-  // A rota do jogador é dele, com ou sem pick feito: os aliados se dividem nas outras quatro
-  const allyLanes = assignLanes(allies, rank, LANES.filter((l) => l !== draft.lane));
-  const enemyLanes = assignLanes(enemies, rank);
-  const mine: Seat[] = [...(me ? [{ champ: me, lane: draft.lane }] : []), ...allies.map((c) => ({ champ: c, lane: allyLanes.get(c.id)! }))];
-  const theirs: Seat[] = enemies.map((c) => ({ champ: c, lane: enemyLanes.get(c.id)! }));
+/** A barra em palavras. Até 1,5 ponto do meio, não há favorito. */
+export function verdict(score: DraftScore): string {
+  if (score.lead === 'even') return 'Draft equilibrado';
+  return `${Math.abs(score.mine - 50) < 5 ? 'Leve vantagem' : 'Vantagem'} ${score.lead === 'mine' ? 'do seu time' : 'dos inimigos'}`;
+}
 
-  const mean = (team: Seat[], f: (s: Seat) => number) => team.reduce((sum, s) => sum + f(s), 0) / team.length;
-  // Força: z-score na rota, de -2 a +2, vira 0 a 1. Sem estatística na rota, fica abaixo do meio.
-  const power = (s: Seat) => {
-    const st = standings(meta, s.lane, rank).get(s.champ.id);
-    return st ? clamp((st.power + 2) / 4, 0, 1) : 0.3;
-  };
-  const fit = (s: Seat) => clamp(laneShare(s.champ, s.lane, rank) / WEIGHTS.laneShare, 0, 1);
-
-  const edges: Edge[] = [];
-  const notes: DraftScore['notes'] = [];
-  let net = 0;
-  for (const m of mine) {
-    for (const t of theirs) {
-      const ours = threatGrade(t.champ, t.lane, m.champ, m.lane);
-      const their = threatGrade(m.champ, m.lane, t.champ, t.lane);
-      if (ours) edges.push({ kind: 'counter', side: 'mine', from: m.champ, to: t.champ, grade: ours });
-      if (their) edges.push({ kind: 'counter', side: 'theirs', from: t.champ, to: m.champ, grade: their });
-      net += ours - their;
-    }
-  }
-  const synergy = (team: Seat[], side: Side) => {
-    let points = 0;
-    for (let i = 0; i < team.length; i++) {
-      for (let j = i + 1; j < team.length; j++) {
-        const grade = synergyGrade(team[i].champ, team[i].lane, team[j].champ, team[j].lane);
-        if (!grade) continue;
-        points += grade;
-        edges.push({ kind: 'synergy', side, from: team[i].champ, to: team[j].champ, grade });
-      }
-    }
-    return points;
-  };
-
-  const max = Object.fromEntries(FACTORS.map((f) => [f.key, f.max])) as Record<FactorKey, number>;
-  // Confrontos são soma zero em torno do meio: um confronto direto a mais (grau 3) move 3 pontos para cada lado
-  const duel = clamp(max.counters / 2 + net, 0, max.counters);
-  const value: Record<FactorKey, [number, number]> = {
-    meta: [mean(mine, power) * max.meta, mean(theirs, power) * max.meta],
-    lane: [mean(mine, fit) * max.lane, mean(theirs, fit) * max.lane],
-    counters: [duel, max.counters - duel],
-    synergy: [Math.min(max.synergy, synergy(mine, 'mine') * 2.5), Math.min(max.synergy, synergy(theirs, 'theirs') * 2.5)],
-    comp: [composition(mine, 'mine', notes), composition(theirs, 'theirs', notes)],
-  };
-  const factors = FACTORS.map((f) => ({ ...f, mine: value[f.key][0], theirs: value[f.key][1] }));
-  const total = (side: Side) => Math.round(factors.reduce((sum, f) => sum + f[side], 0));
-  const [a, b] = [total('mine'), total('theirs')];
-  edges.sort((x, y) => y.grade - x.grade);
-  return {
-    mine: a,
-    theirs: b,
-    lead: Math.abs(a - b) < EVEN_MARGIN ? 'even' : a > b ? 'mine' : 'theirs',
-    factors,
-    edges,
-    notes,
-    partial: mine.length < 5 || theirs.length < 5,
-  };
+/** O que a última mudança fez com a barra: quem entrou, saiu ou mudou de rota, e quantos pontos ela andou. */
+export function lastMove(before: DraftScore, after: DraftScore): { text: string; points: number } | null {
+  const at = (score: DraftScore, s: Seat) => score.seats.find((x) => x.side === s.side && x.champ.id === s.champ.id);
+  const came = after.seats.filter((s) => !at(before, s));
+  const gone = before.seats.filter((s) => !at(after, s));
+  const moved = after.seats.filter((s) => at(before, s) && at(before, s)!.lane !== s.lane);
+  const points = Math.round((after.mine - before.mine) * 10) / 10;
+  if (came.length + gone.length > 1) return null;
+  if (came.length) return { text: `${came[0].champ.name} ${atLane(came[0].lane)}`, points };
+  if (gone.length) return { text: `Sem ${gone[0].champ.name}`, points };
+  if (moved.length) return { text: moved.map((s) => `${s.champ.name} ${atLane(s.lane)}`).join(', '), points };
+  return null;
 }

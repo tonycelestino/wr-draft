@@ -1,7 +1,7 @@
 // O draft em uma imagem para compartilhar: 1080×1350 (4:5), desenhada em canvas com a identidade do app.
 import { artOffset, FOCUS } from './art';
-import { champIcon, champSplash, laneLabel, RANKS } from './data';
-import type { DraftScore } from './engine';
+import { champIcon, champSplash, fmtBar, laneLabel, RANKS } from './data';
+import { verdict, type DraftScore } from './engine';
 import type { Champion, DraftState, Meta, Rank } from './types';
 
 const W = 1080;
@@ -157,7 +157,7 @@ export async function draftCard({ meta, rank, draft, score, site }: CardInput): 
   team(five(mine), 56, 'SEU TIME', C.ally, 0);
   team(five(theirs), 56 + colW + 40, 'INIMIGOS', C.enemy, mine.length);
 
-  // Placar
+  // A barra do draft
   const sy = top + 40 + 5 * rowH + 24;
   if (score) {
     ctx.fillStyle = C.panel;
@@ -168,20 +168,19 @@ export async function draftCard({ meta, rank, draft, score, site }: CardInput): 
     ctx.font = `700 92px ${DISPLAY}`;
     spaced(ctx, 0, 92);
     ctx.fillStyle = C.ally;
-    ctx.fillText(String(score.mine), 92, sy + 100);
+    ctx.fillText(fmtBar(score.mine), 92, sy + 100);
     ctx.fillStyle = C.enemy;
     ctx.textAlign = 'right';
-    ctx.fillText(String(score.theirs), W - 92, sy + 100);
+    ctx.fillText(fmtBar(score.theirs), W - 92, sy + 100);
     ctx.textAlign = 'center';
     ctx.font = `600 34px ${DISPLAY}`;
     spaced(ctx, 0.14, 34);
     ctx.fillStyle = score.lead === 'even' ? C.soft : C.goldHi;
-    const verdict = score.lead === 'mine' ? 'SEU TIME SAI NA FRENTE' : score.lead === 'theirs' ? 'INIMIGOS SAEM NA FRENTE' : 'DRAFT EQUILIBRADO';
-    ctx.fillText(verdict, W / 2, sy + 62);
+    ctx.fillText(verdict(score).toUpperCase(), W / 2, sy + 62);
     ctx.font = `500 22px ${BODY}`;
     spaced(ctx, 0, 22);
     ctx.fillStyle = C.soft;
-    ctx.fillText('força modelada, não chance de vitória', W / 2, sy + 100);
+    ctx.fillText('estimativa só pelo draft', W / 2, sy + 100);
     ctx.textAlign = 'left';
   }
 

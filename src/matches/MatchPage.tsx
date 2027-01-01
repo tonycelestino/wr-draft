@@ -3,7 +3,9 @@ import { fmtClock, goldSources, me as mine, OBJECTIVE_PT, parseAnalysis, type Pl
 import { ChampArt } from '../components/ChampArt';
 import { IconBack, LaneIcon } from '../components/Icons';
 import { Picker } from '../components/Picker';
-import { assetIcon } from '../data';
+import { assetIcon, fmtBar } from '../data';
+import { forecastOf } from '../forecast';
+import { useForecasts } from '../useForecasts';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, Meta, Rank } from '../types';
@@ -25,6 +27,8 @@ interface Props {
   meta: Meta;
   rank: Rank;
   match: Match;
+  /** O dono da conta, para achar a previsão que a barra deu a este draft. */
+  uid: string | null;
   store: MatchStore;
   /** Acabou de ser importada: a análise começa sozinha. */
   auto: boolean;
@@ -332,7 +336,9 @@ function GoldTab({ meta, data }: { meta: Meta; data: MatchData }) {
 
 // ---------- Draft ----------
 
-function DraftTab({ meta, rank, data }: { meta: Meta; rank: Rank; data: MatchData }) {
+function DraftTab({ meta, rank, match, data, uid }: { meta: Meta; rank: Rank; match: Match; data: MatchData; uid: string | null }) {
+  const forecasts = useForecasts(uid);
+  const said = useMemo(() => forecastOf(match, forecasts), [match, forecasts]);
   const view = useMemo(() => draftView(meta, rank, data), [meta, rank, data]);
   const side = (c: Champion | null, team: 'ally' | 'enemy') => (
     <span className={`mp-who mp-who--${team}`}>
@@ -344,6 +350,7 @@ function DraftTab({ meta, rank, data }: { meta: Meta; rank: Rank; data: MatchDat
   return (
     <>
       <p className="mp-lead">{draftLead(view, rank)}</p>
+      {said && <p className="mp-fine">Antes da partida, a barra marcava <b className="ally">{fmtBar(said.points)}</b> para o seu time e <b className="enemy">{fmtBar(Math.round((100 - said.points) * 10) / 10)}</b> para os inimigos.</p>}
       <div className="mp-scrollx">
         <table className="mp-t mp-t--two mp-t--draft">
           <thead>
@@ -438,7 +445,7 @@ function BuildTab({ meta, match, data, claims }: { meta: Meta; match: Match; dat
 // ---------- A página ----------
 
 /** Uma partida da Central: o resumo no topo, a leitura da IA e as evidências que o app calcula dos mesmos números. */
-export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverlay, onBack }: Props) {
+export function MatchPage({ meta, rank, match, uid: owner, store, auto, wide, wrap, onOverlay, onBack }: Props) {
   const data = match.data;
   const you = data ? mine(data) : null;
   const champ = match.champion ? meta.champions[match.champion] : null;
@@ -556,7 +563,7 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
     : id === 'voce' ? <YouTab meta={meta} rank={rank} match={match} data={data} store={store} />
     : id === 'time' ? <TeamTab meta={meta} data={data} onFace={setPicking} />
     : id === 'ouro' ? <GoldTab meta={meta} data={data} />
-    : id === 'draft' ? <DraftTab meta={meta} rank={rank} data={data} />
+    : id === 'draft' ? <DraftTab meta={meta} rank={rank} match={match} data={data} uid={owner} />
     : <BuildTab meta={meta} match={match} data={data} claims={reading?.build ?? NO_CLAIMS} />;
 
   const title = matchTitle(champ, match.lane);

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { champIcon, laneLabel } from '../data';
-import { draftScore, rankPool, recommend, suggestPoolBans, type PoolEntry } from '../engine';
+import { draftScore, draftSpots, moveLane, prune, rankPool, recommend, setMyLane, suggestPoolBans, type MyRecord, type PoolEntry, type Spot } from '../engine';
 import { useQuota } from '../quota';
 import { cached, draftKey } from '../strategy';
 import type { DraftState, Lane, Meta, Rank } from '../types';
@@ -14,12 +14,16 @@ import { ShareDraft } from './ShareDraft';
 
 type Target = { side: 'allies' | 'enemies'; index: number } | { side: 'bans' } | { side: 'any' };
 const MAX_BANS = 10;
+/** Acima desta chance, a rota provável é tratada como certa e o app não pergunta. */
+const SURE = 0.8;
 
 interface Props {
   meta: Meta;
   rank: Rank;
   draft: DraftState;
   setDraft: (d: DraftState) => void;
+  /** Suas partidas por campeão, que entram na barra. */
+  record: MyRecord;
   /** Favoritos da rota deste draft, em ordem de preferência. */
   favorites: string[];
   onReset: () => void;
@@ -30,15 +34,18 @@ interface Props {
 
 const STATE: Record<Exclude<PoolEntry['state'], 'open'>, string> = { banned: 'Banido', enemy: 'Pick do inimigo', ally: 'Pick de um aliado' };
 
-export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen, onEditPool, onStrategy }: Props) {
+export function Draft({ meta, rank, draft, setDraft, record, favorites, onReset, onOpen, onEditPool, onStrategy }: Props) {
   const [target, setTarget] = useState<Target | null>(null);
   const [limit, setLimit] = useState(3);
   const [lanes, setLanes] = useState(false);
+  // O campeão tocado nos times: abre as rotas dele embaixo da fileira
+  const [seat, setSeat] = useState<string | null>(null);
 
   const pool = useMemo(() => rankPool(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const others = useMemo(() => recommend(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
   const bans = useMemo(() => suggestPoolBans(meta, rank, draft, favorites), [meta, rank, draft, favorites]);
-  const board = useMemo(() => draftScore(meta, rank, draft), [meta, rank, draft]);
+  const board = useMemo(() => draftScore(meta, rank, draft, record), [meta, rank, draft, record]);
+  const spots = useMemo(() => draftSpots(meta, rank, draft), [meta, rank, draft]);
   const quota = useQuota();
 
   const picks = [...draft.allies, ...draft.enemies].filter((x): x is string => !!x);
@@ -53,7 +60,13 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
   const place = (id: string) => {
     if (!target || target.side === 'any') return;
     if (target.side === 'bans') setDraft({ ...draft, bans: [...draft.bans, id] });
-    else setDraft({ ...draft, [target.side]: draft[target.side].map((v, i) => (i === target.index ? id : v)) });
+    else {
+      const next = { ...draft, [target.side]: draft[target.side].map((v, i) => (i === target.index ? id : v)) };
+      setDraft(next);
+      // Campeão que joga em duas rotas: as opções já aparecem, para confirmar com um toque
+      const spot = draftSpots(meta, rank, next)[target.side].get(id);
+      setSeat(spot && (spot.odds[spot.lane] ?? 1) < SURE ? id : null);
+    }
     setTarget(null);
   };
   /** Vagas livres em cada lado, para o registro por toque. */
@@ -69,19 +82,50 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
     const at = draft[side].findIndex((v) => !v);
     setDraft({ ...draft, [side]: draft[side].map((v, i) => (i === at ? id : v)), pick: draft.pick === id ? null : draft.pick });
   };
-  const clear = (side: 'allies' | 'enemies', index: number) =>
-    setDraft({ ...draft, [side]: draft[side].map((v, i) => (i === index ? null : v)) });
+  const clear = (id: string) => {
+    setSeat(null);
+    if (id === draft.pick) return choose(null);
+    setDraft(prune({ ...draft, allies: draft.allies.map((v) => (v === id ? null : v)), enemies: draft.enemies.map((v) => (v === id ? null : v)) }));
+  };
   const ban = (id: string) => setDraft({ ...draft, bans: [...draft.bans, id], pick: draft.pick === id ? null : draft.pick });
   const unban = (id: string) => setDraft({ ...draft, bans: draft.bans.filter((b) => b !== id) });
   const choose = (id: string | null) => setDraft({ ...draft, pick: id });
+
+  const tag = (spot?: Spot) => spot && (
+    <span className={`slot__lane ${spot.locked ? 'sure' : ''}`}><LaneIcon lane={spot.lane} size={14} />{!spot.locked && (spot.odds[spot.lane] ?? 1) < SURE && '?'}</span>
+  );
+  /** As rotas do campeão tocado, embaixo da fileira do time dele. */
+  const panel = (side: 'allies' | 'enemies') => {
+    const c = seat ? meta.champions[seat] : null;
+    const me = !!c && c.id === draft.pick;
+    if (!c || (me ? side !== 'allies' : !spots[side].has(c.id))) return null;
+    const spot = me ? null : spots[side].get(c.id)!;
+    return (
+      <div className="seat">
+        <div className="seat__head">
+          <p><strong>{c.name}</strong> <span className="muted">{me ? 'sua rota' : spot!.locked ? 'rota confirmada' : 'rota provável; toque para confirmar'}</span></p>
+          <button className="icon" onClick={() => setSeat(null)} aria-label="Fechar"><IconClose /></button>
+        </div>
+        <Lanes
+          value={spot?.lane ?? draft.lane} label={`Rota de ${c.name}`} blocked={spot && side === 'allies' ? draft.lane : undefined}
+          note={spot ? (l) => (side === 'allies' && l === draft.lane ? 'sua' : spot.locked ? (l === spot.lane ? 'certa' : '') : `${Math.round((spot.odds[l] ?? 0) * 100)}%`) : undefined}
+          onChange={(l) => { setDraft(moveLane(meta, rank, draft, c.id, l)); setSeat(null); }}
+        />
+        <div className="seat__acts">
+          <button className="link" onClick={() => onOpen(c.id, spot?.lane ?? draft.lane)}>Ver ficha</button>
+          <button className="link seat__out" onClick={() => clear(c.id)}>{me ? 'Trocar o pick' : 'Remover do draft'}</button>
+        </div>
+      </div>
+    );
+  };
 
   const slots = (side: 'allies' | 'enemies') =>
     draft[side].map((id, i) => {
       const c = id ? meta.champions[id] : null;
       return c ? (
-        <button key={i} className="slot slot--full" onClick={() => clear(side, i)} aria-label={`Remover ${c.name}`}>
+        <button key={i} className={`slot slot--full ${seat === c.id ? 'slot--open' : ''}`} onClick={() => setSeat(seat === c.id ? null : c.id)} aria-expanded={seat === c.id} aria-label={`${c.name}, ${laneLabel(spots[side].get(c.id)?.lane ?? c.lanes[0])}. Trocar a rota ou remover`}>
           <img src={champIcon(meta, c)} alt="" />
-          <span className="slot__x"><IconClose /></span>
+          {tag(spots[side].get(c.id))}
           <span className="slot__name">{c.name}</span>
         </button>
       ) : (
@@ -102,7 +146,7 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
           </span>
         </div>
         {lanes && (
-          <Lanes value={draft.lane} onChange={(lane) => { setDraft({ ...draft, lane, pick: null }); setLanes(false); }} />
+          <Lanes value={draft.lane} onChange={(lane) => { setDraft(setMyLane({ ...draft, pick: null }, lane)); setLanes(false); }} />
         )}
         <button className="btn btn--ghost btn--wide log" onClick={() => setTarget({ side: 'any' })}><span>Registrar pick ou ban</span></button>
       </section>
@@ -212,8 +256,9 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
           <h2 className="ally">Seu time</h2>
           <div className="slots slots--allies">
             {mine ? (
-              <button className="slot slot--full slot--me" onClick={() => choose(null)} aria-label={`Você: ${mine.name}. Trocar pick`}>
+              <button className={`slot slot--full slot--me ${seat === mine.id ? 'slot--open' : ''}`} onClick={() => setSeat(seat === mine.id ? null : mine.id)} aria-expanded={seat === mine.id} aria-label={`Você: ${mine.name}. Trocar a rota ou o pick`}>
                 <img src={champIcon(meta, mine)} alt="" />
+                {tag({ lane: draft.lane, locked: true, odds: {} })}
                 <span className="slot__name">Você</span>
               </button>
             ) : (
@@ -224,24 +269,17 @@ export function Draft({ meta, rank, draft, setDraft, favorites, onReset, onOpen,
             )}
             {slots('allies')}
           </div>
+          {panel('allies')}
         </div>
         <div>
           <h2 className="enemy">Inimigos</h2>
           <div className="slots slots--enemies">{slots('enemies')}</div>
+          {panel('enemies')}
         </div>
       </section>
 
-      {board ? (
-        <>
-          <Scoreboard score={board} />
-          <ShareDraft meta={meta} rank={rank} draft={draft} score={board} />
-        </>
-      ) : (
-        <section className="block board board--empty" aria-label="Placar do draft">
-          <div className="block__head"><h2>Placar do draft</h2></div>
-          <p className="muted note">O placar aparece quando houver pelo menos um inimigo e alguém do seu time (você ou um aliado).</p>
-        </section>
-      )}
+      <Scoreboard score={board} />
+      {board.seats.length > 0 && <ShareDraft meta={meta} rank={rank} draft={draft} score={board} />}
 
       <section className="block">
         <div className="block__head">

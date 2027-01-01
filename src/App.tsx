@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { cachedMeta, fetchMeta, fmtDate, RANKS } from './data';
 import type { DraftState, Lane, Meta, Rank } from './types';
-import { emptyDraft } from './engine';
+import { emptyDraft, type MyRecord } from './engine';
+import { useKeepForecast, useMyRecord } from './useForecasts';
 import { usePool } from './pool/usePool';
 import { PoolSetup } from './components/PoolSetup';
 import { Strategy } from './components/Strategy';
@@ -25,6 +26,7 @@ const WIDE = '(min-width: 1000px) and (min-height: 600px)';
 
 const EMPTY: DraftState = emptyDraft('mid');
 const NONE: string[] = [];
+const NO_RECORD: MyRecord = {};
 
 function usePersisted<T>(key: string, initial: T) {
   const [value, setValue] = useState<T>(() => {
@@ -78,6 +80,10 @@ export function App() {
     setPrefs({ rank: next });
     if (account) updateProfile({ rank: next });
   };
+  // Busca de novo ao trocar de aba: a partida importada agora há pouco já entra no próximo draft
+  const known = useMyRecord(account?.id ?? null, tab);
+  const record = known ?? NO_RECORD;
+  useKeepForecast(account?.id ?? null, meta, rank, draft, known);
   const main = account?.lane;
   useEffect(() => {
     // Sem draft em andamento, o app parte da rota principal
@@ -108,7 +114,7 @@ export function App() {
 
   if (wide) {
     const session: Session = {
-      meta, stale: error, rank, setRank, profile, setProfile, draft, setDraft, tab, go, account, signOut, store, first, ongoing,
+      meta, stale: error, rank, setRank, profile, setProfile, draft, setDraft, record, tab, go, account, signOut, store, first, ongoing,
       editing, setEditing, strategy, setStrategy, open, setOpen,
     };
     return (
@@ -166,7 +172,7 @@ export function App() {
           />
         ) : tab === 'draft' ? (
           <Draft
-            meta={meta} rank={rank} draft={draft} setDraft={setDraft} favorites={store.pool[draft.lane] ?? NONE}
+            meta={meta} rank={rank} draft={draft} setDraft={setDraft} record={record} favorites={store.pool[draft.lane] ?? NONE}
             onReset={() => setDraft(emptyDraft(draft.lane))}
             onOpen={(id, lane) => setOpen({ id, lane })}
             onEditPool={() => setEditing(draft.lane)}

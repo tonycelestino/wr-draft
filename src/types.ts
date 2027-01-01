@@ -88,6 +88,8 @@ export interface DraftState {
   bans: string[];
   /** O campeão que você escolheu neste draft. */
   pick: string | null;
+  /** Rotas que o jogador confirmou, por campeão (aliados e inimigos). Os outros ficam na rota provável. */
+  locks?: Record<string, Lane>;
 }
 
 /** Favoritos por rota, em ordem de preferência (até MAX_POOL por rota). Rota sem favoritos não aparece. */
