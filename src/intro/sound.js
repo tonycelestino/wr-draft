@@ -187,12 +187,11 @@ function introScore(ctx) {
 function introSound() {
   var Ctx = window.AudioContext || window.webkitAudioContext;
   var clock = document.getElementById('intro-end');
-  var ctx, score, cutAt = 0, begun = false;
+  var ctx, score, cutAt = 0, begun = false, started = false;
   if (!Ctx) return null;
   function play() {
-    if (!ctx || ctx.state !== 'running' || begun) return;
+    if (!ctx || ctx.state !== 'running' || begun || !(started || cutAt)) return;
     begun = true;
-    score = introScore(ctx);
     if (cutAt) {
       if (performance.now() - cutAt < 250) score.cut(ctx.currentTime + 0.01);
       return;
@@ -209,14 +208,17 @@ function introSound() {
     // Mistura com a música que estiver tocando e respeita a chave de silencioso
     if (navigator.audioSession) navigator.audioSession.type = 'ambient';
     ctx = new Ctx();
+    // Preparado antes de a animação andar: montar o eco leva alguns quadros
+    score = introScore(ctx);
   } catch (e) { return null; }
-  if (ctx.state === 'running') play();
-  else unlock();
+  unlock();
   return {
     unlock: unlock,
+    start: function () { started = true; play(); },
     cut: function () {
       cutAt = performance.now();
-      if (score) score.cut(ctx.currentTime + 0.01);
+      if (begun) score.cut(ctx.currentTime + 0.01);
+      else play();
     },
     // Deixa o eco terminar antes de soltar o áudio do aparelho
     end: function () { setTimeout(function () { ctx.close().catch(function () {}); }, 4200); },

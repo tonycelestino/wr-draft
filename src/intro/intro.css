@@ -67,6 +67,11 @@
 .in-wait .in-line i { animation: in-run 1.3s linear infinite; }
 .in-wait .in-glow { animation: in-breathe 1.8s ease-in-out infinite; }
 
+/* Parada no primeiro quadro até a página estar pintada */
+.in-hold *, .in-hold *::after { animation-play-state: paused !important; }
+/* Só a marca pronta: a página acabou de se atualizar por trás dela */
+.in-still *, .in-still *::after { animation: none !important; }
+
 /* Saída */
 .in-out { pointer-events: none; }
 .in-out .in-half--l, .in-out .in-side--l { animation: in-left 0.66s 0.14s var(--part) both; }
