@@ -11,7 +11,7 @@ const intro = (): Plugin => {
     name: 'intro',
     transformIndexHtml: {
       order: 'post',
-      handler: (page) => page.replace(/<!-- abertura.*?-->/, () => `<style>${file('intro.css')}</style>\n${html()}<script>${file('intro.js')}</script>`),
+      handler: (page) => page.replace(/<!-- abertura.*?-->/, () => `<style>${file('intro.css')}</style>\n${html()}<script>${file('sound.js')}${file('intro.js')}</script>`),
     },
   };
 };
