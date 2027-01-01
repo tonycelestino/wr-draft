@@ -2,7 +2,7 @@
 // As ilustrações são da Riot Games (Data Dragon). O recorte usa @imgly/background-removal-node, que não é
 // dependência do projeto: `npm i --no-save @imgly/background-removal-node` antes de rodar.
 //   node promo/tools/art.mjs
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import sharp from 'sharp';
 
@@ -12,14 +12,19 @@ const { removeBackground } = require(entry);
 // o modelo vem dentro do pacote, ao lado do código
 const publicPath = `file://${entry.replace(/[^/]+$/, '')}`;
 
-const OUT = new URL('../art/', import.meta.url).pathname;
+// Sem argumentos, prepara o elenco do vídeo em promo/art. Para outros campeões (os das imagens):
+//   node promo/tools/art.mjs --out promo/posts/art Hwei Skarner:0 Lux
+const args = process.argv.slice(2);
+const outAt = args.indexOf('--out');
+const OUT = outAt >= 0 ? `${args.splice(outAt, 2)[1].replace(/\/$/, '')}/` : new URL('../art/', import.meta.url).pathname;
 const DD = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash';
 // id do campeão → número da skin (as de Arcane, como em src/data.ts)
 export const CAST = { Vi: 29, Jinx: 37, Caitlyn: 28, Ekko: 36, Jayce: 24, Viktor: 24, Mel: 0, Ambessa: 0, Warwick: 56 };
 
 mkdirSync(OUT, { recursive: true });
-const meta = {};
-for (const [id, skin] of Object.entries(CAST)) {
+const list = args.length ? Object.fromEntries(args.map((a) => [a.split(':')[0], Number(a.split(':')[1] ?? 0)])) : CAST;
+const meta = existsSync(`${OUT}cast.json`) ? JSON.parse(readFileSync(`${OUT}cast.json`, 'utf8')) : {};
+for (const [id, skin] of Object.entries(list)) {
   const src = Buffer.from(await (await fetch(`${DD}/${id}_${skin}.jpg`)).arrayBuffer());
   const { width: w, height: h } = await sharp(src).metadata();
 

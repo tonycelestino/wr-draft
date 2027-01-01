@@ -1,4 +1,4 @@
-# Vídeo promocional do WR Draft
+# Material promocional do WR Draft
 
 Um vídeo de 54 segundos feito inteiro em código: uma página (`index.html`) desenha qualquer instante
 com `seek(t)`, um Chromium sem janela avança quadro a quadro e o ffmpeg monta o MP4.
@@ -42,6 +42,30 @@ em `promo/out/stills`; `--from 20 --to 24` renderiza só um trecho.
   O plano de jogo (`tools/plan.mjs`) e a leitura da partida são respostas reais dos modelos, com os prompts do app.
 - **Artes**: `tools/art.mjs` baixa as artes, recorta o personagem com `@imgly/background-removal-node`
   (instale fora do projeto e aponte `IMGLY` para o `dist/index.cjs` dele) e preenche o fundo.
+
+## Imagens para o Instagram
+
+Uma série de posts em 9:16 (1080×1920) feita com o mesmo palco do vídeo, parado.
+
+```bash
+node promo/tools/posts.mjs               # todas as imagens, em promo/out/posts
+node promo/tools/posts.mjs --only 12,14  # só os posts cujo id começa com 12 ou 14
+npx vite promo                           # e abra /posts.html para navegar (as setas trocam de quadro)
+```
+
+Saem duas versões de cada quadro: `stories/` (9:16 inteiro, para Stories e Reels) e `feed/` (o recorte 4:5
+do meio, para o feed), mais `legendas.md` com a legenda de cada post. O que importa em cada imagem fica
+entre 300 e 1620 px de altura, que é o que sobra do corte do feed e da interface dos Stories.
+
+- **Textos**: tudo em `posts/content.js`, um post por entrada (título, quadros e legenda). Mude ali e rode de novo.
+- **Modelos**: `src/posts.js` (capa, dica, função do app, celulares, ranking, raio-X e marca) e `src/posts.css`.
+- **Números do meta**: `node promo/tools/posts-data.mjs` relê `public/data/meta.json` com as contas do app
+  e grava `posts/data.json`. Rode quando o patch mudar e renderize de novo os posts 14 a 18.
+- **Artes dos campeões extras**: ficam em `posts/art`, fora do git. Para refazer do zero:
+  `IMGLY=.../dist/index.cjs node promo/tools/art.mjs --out promo/posts/art KSante Shen Mordekaiser Skarner
+  RekSai Sylas Hwei Orianna Syndra Smolder Ezreal Sivir Thresh Lulu Braum KogMaw Nasus MasterYi Yasuo Lux`.
+  Se um post pedir um campeão sem arte, a página avisa qual falta. As miniaturas do raio-X são baixadas
+  do Data Dragon por `tools/posts.mjs` quando faltam.
 
 ## Avisos
 

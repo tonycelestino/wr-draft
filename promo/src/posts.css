@@ -1,0 +1,76 @@
+/* As imagens para o Instagram. O essencial fica entre 300 e 1620 px de altura: o feed corta o resto (4:5)
+   e os Stories cobrem as pontas com a interface. */
+.posts .scene { perspective: 2400px; perspective-origin: 50% 36%; }
+
+/* Barra da marca, endereço e aviso */
+.pt-top { position: absolute; left: 64px; right: 64px; top: 306px; display: flex; justify-content: space-between; align-items: center; }
+.pt-brand { display: flex; align-items: center; gap: 16px; font: 700 42px/1 var(--display); letter-spacing: 0.15em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8); }
+.pt-brand b { color: var(--gold-hi); margin-right: 0.12em; }
+.pt-serie { font: 600 26px/1 var(--display); letter-spacing: 0.26em; text-transform: uppercase; color: var(--gold-hi); border: 2px solid rgba(201, 164, 92, 0.75); padding: 15px 22px 13px 26px; transform: skewX(-10deg); background: rgba(21, 19, 31, 0.88); }
+.pt-serie span { display: block; transform: skewX(10deg); }
+.pt-serie--solo { position: absolute; right: 64px; top: 312px; }
+.pt-foot { position: absolute; left: 64px; right: 64px; top: 1498px; display: flex; justify-content: space-between; align-items: flex-end; }
+.pt-url { display: flex; align-items: baseline; gap: 18px; font: 700 40px/1 var(--display); letter-spacing: 0.09em; color: var(--text); padding-top: 18px; border-top: 2px solid var(--gold); }
+.pt-url small { font: 600 24px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold-hi); }
+.pt-next { font: 400 34px/1 var(--marker); color: var(--gold-hi); transform: rotate(-4deg); margin-left: auto; padding-bottom: 4px; }
+.pt-next b { font-family: var(--body); font-weight: 600; }
+.pt-legal { position: absolute; left: 64px; right: 64px; top: 1580px; font: 400 18.5px/1.4 var(--body); color: var(--muted); opacity: 0.9; }
+.pt-src { position: absolute; right: 64px; width: 400px; top: 1398px; text-align: right; font: 500 18.5px/1.32 var(--body); color: var(--muted); letter-spacing: 0.01em; text-wrap: balance; }
+.pt-src--flow { position: static; width: auto; text-align: left; margin-top: 20px; }
+.pt-xhead { display: flex; align-items: baseline; gap: 20px; }
+.pt-xhead em { font: 700 92px/1 var(--display); font-style: normal; text-transform: uppercase; }
+.pt-xhead span { font: 500 32px/1 var(--body); color: var(--soft); }
+
+/* Blocos de texto */
+.pt-block { position: absolute; left: 64px; right: 64px; }
+.pt-block--top { bottom: auto; }
+.pt-block--tip { top: 1058px; }
+.pt-kick { display: flex; align-items: center; gap: 18px; font: 600 28px/1 var(--display); letter-spacing: 0.3em; text-transform: uppercase; color: var(--gold-hi); margin-bottom: 20px; }
+.pt-kick i { display: block; width: 64px; height: 2px; background: var(--gold); }
+.pt-h { font: 700 92px/1.05 var(--display); text-transform: uppercase; letter-spacing: 0.004em; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.75); }
+.pt-h--xl { font-size: 150px; line-height: 1.02; }
+.pt-h--center { position: absolute; left: 0; right: 0; text-align: center; }
+.pt-sub { margin-top: 24px; font: 500 35px/1.32 var(--body); color: var(--soft); text-wrap: balance; max-width: 900px; }
+.pt-body { margin-top: 22px; font: 500 35px/1.4 var(--body); color: var(--soft); max-width: 940px; text-wrap: pretty; }
+.pt-body b { color: var(--text); font-weight: 700; }
+.pt-body--center { position: absolute; left: 90px; right: 90px; margin: 0; max-width: none; text-align: center; text-wrap: balance; }
+.pt-num { position: absolute; left: 58px; top: 842px; font: 700 210px/1 var(--display); letter-spacing: -0.01em; text-shadow: 0 6px 40px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.8); }
+.pt-clock { left: 0; right: 0; font-size: 190px; }
+
+/* Ranking */
+.pt-row { position: absolute; left: -60px; right: -60px; transform: rotate(-10deg); display: flex; justify-content: space-between; align-items: center; padding: 0 134px; }
+.pt-row__shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11, 10, 20, 0.9) 6%, rgba(11, 10, 20, 0.62) 28%, rgba(11, 10, 20, 0) 46%, rgba(11, 10, 20, 0) 58%, rgba(11, 10, 20, 0.66) 76%, rgba(11, 10, 20, 0.9) 96%); }
+.pt-row__l { position: relative; display: flex; align-items: center; gap: 22px; }
+.pt-row__l b { font: 700 104px/1 var(--display); color: var(--gold-hi); min-width: 56px; text-shadow: 0 4px 24px #000; }
+.pt-row__l em { display: block; font: 700 58px/1 var(--display); font-style: normal; text-transform: uppercase; letter-spacing: 0.02em; text-shadow: 0 3px 18px #000; }
+.pt-row__l span { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.pt-row__l u { text-decoration: none; font: 600 22px/1 var(--display); letter-spacing: 0.26em; text-transform: uppercase; color: var(--soft); }
+.pt-row__r { position: relative; text-align: right; }
+.pt-row__r strong { display: block; font: 700 70px/1 var(--display); text-shadow: 0 3px 18px #000; }
+.pt-row__r small { display: block; font: 600 21px/1 var(--display); letter-spacing: 0.26em; text-transform: uppercase; margin-top: 6px; }
+.pt-row__r span { display: block; font: 500 21px/1 var(--body); color: var(--soft); margin-top: 10px; }
+.pt-row--big .pt-row__l b { font-size: 150px; min-width: 78px; }
+.pt-row--big .pt-row__l em { font-size: 78px; }
+.pt-row--big .pt-row__r strong { font-size: 96px; }
+.pt-row--big .pt-row__r small { font-size: 24px; }
+.pt-row--big .pt-row__r span { font-size: 24px; }
+.pt-tier { display: inline-block; font: 700 24px/1 var(--display); font-style: normal; color: #171106; background: var(--gold-hi); padding: 6px 12px 4px; transform: skewX(-10deg); }
+.pt-tier--big { font-size: 58px; padding: 6px 20px 2px; }
+
+/* Raio-X */
+.pt-stats { display: flex; gap: 46px; align-items: flex-end; margin-top: 20px; }
+.pt-stats strong { display: block; font: 700 62px/1 var(--display); }
+.pt-stats small { display: block; margin-top: 8px; font: 600 21px/1 var(--display); letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
+.pt-links { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+.pt-links b { width: 170px; font: 600 24px/1.15 var(--display); letter-spacing: 0.2em; text-transform: uppercase; }
+.pt-chip { display: flex; align-items: center; gap: 12px; padding: 6px 18px 6px 6px; border: 2px solid var(--c); background: rgba(21, 19, 31, 0.9); font: 600 26px/1 var(--body); }
+.pt-chip img { width: 62px; height: 62px; object-fit: cover; display: block; }
+
+/* Marca e chamada */
+.posts .claim { font-size: 38px; line-height: 1.7; letter-spacing: 0.34em; }
+.posts .chips { gap: 22px 20px; left: 50px; right: 50px; }
+.posts .chip { font-size: 44px; padding: 20px 32px 18px; }
+.pt-cta { flex-direction: column; gap: 44px; isolation: isolate; }
+.posts .cta__url { width: 860px; height: 116px; display: flex; align-items: center; justify-content: center; }
+.posts .cta__url span { display: block; transform: skewX(10deg); font: 700 52px/1 var(--display); letter-spacing: 0.07em; color: var(--gold-hi); }
+.posts .legal { display: none; }

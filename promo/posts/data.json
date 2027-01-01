@@ -1,0 +1,799 @@
+{
+ "patch": "7.3i",
+ "statsDate": "2026-12-31",
+ "dateLabel": "31 de dez.",
+ "rank": "Diamante+",
+ "champions": 145,
+ "lanes": {
+  "top": {
+   "label": "Barão",
+   "top": [
+    {
+     "id": "KSante",
+     "name": "K'Sante",
+     "lane": "top",
+     "tier": "S+",
+     "power": 2.1,
+     "wr": 53.1,
+     "pr": 7.1,
+     "br": 21.7,
+     "share": 100
+    },
+    {
+     "id": "Shen",
+     "name": "Shen",
+     "lane": "top",
+     "tier": "S+",
+     "power": 2,
+     "wr": 55.2,
+     "pr": 1.9,
+     "br": 0.7,
+     "share": 59.2
+    },
+    {
+     "id": "Mordekaiser",
+     "name": "Mordekaiser",
+     "lane": "top",
+     "tier": "S+",
+     "power": 1.8,
+     "wr": 51.4,
+     "pr": 9.8,
+     "br": 36.9,
+     "share": 100
+    },
+    {
+     "id": "Ambessa",
+     "name": "Ambessa",
+     "lane": "top",
+     "tier": "S+",
+     "power": 1.6,
+     "wr": 54.2,
+     "pr": 2.4,
+     "br": 1.4,
+     "share": 64.5
+    },
+    {
+     "id": "Aatrox",
+     "name": "Aatrox",
+     "lane": "top",
+     "tier": "S+",
+     "power": 1.4,
+     "wr": 51.9,
+     "pr": 7.5,
+     "br": 11.1,
+     "share": 86.4
+    }
+   ],
+   "gems": [
+    {
+     "id": "Shen",
+     "name": "Shen",
+     "lane": "top",
+     "tier": "S+",
+     "power": 2,
+     "wr": 55.2,
+     "pr": 1.9,
+     "br": 0.7,
+     "share": 59.2
+    },
+    {
+     "id": "Ambessa",
+     "name": "Ambessa",
+     "lane": "top",
+     "tier": "S+",
+     "power": 1.6,
+     "wr": 54.2,
+     "pr": 2.4,
+     "br": 1.4,
+     "share": 64.5
+    }
+   ],
+   "traps": [
+    {
+     "id": "Nasus",
+     "name": "Nasus",
+     "lane": "top",
+     "tier": "B",
+     "power": -0.3,
+     "wr": 48.3,
+     "pr": 10.5,
+     "br": 6.7,
+     "share": 86.6
+    }
+   ]
+  },
+  "jungle": {
+   "label": "Selva",
+   "top": [
+    {
+     "id": "Skarner",
+     "name": "Skarner",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.9,
+     "wr": 56.8,
+     "pr": 1.9,
+     "br": 0.7,
+     "share": 64.4
+    },
+    {
+     "id": "RekSai",
+     "name": "Rek'Sai",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.7,
+     "wr": 54.9,
+     "pr": 4.5,
+     "br": 11.2,
+     "share": 100
+    },
+    {
+     "id": "Sylas",
+     "name": "Sylas",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.4,
+     "wr": 52.4,
+     "pr": 4.6,
+     "br": 57,
+     "share": 36.7
+    },
+    {
+     "id": "Shen",
+     "name": "Shen",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.4,
+     "wr": 55.5,
+     "pr": 1.3,
+     "br": 0.7,
+     "share": 40.8
+    },
+    {
+     "id": "Rammus",
+     "name": "Rammus",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.3,
+     "wr": 54.4,
+     "pr": 3.7,
+     "br": 4.4,
+     "share": 100
+    }
+   ],
+   "gems": [
+    {
+     "id": "Skarner",
+     "name": "Skarner",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.9,
+     "wr": 56.8,
+     "pr": 1.9,
+     "br": 0.7,
+     "share": 64.4
+    },
+    {
+     "id": "Shen",
+     "name": "Shen",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.4,
+     "wr": 55.5,
+     "pr": 1.3,
+     "br": 0.7,
+     "share": 40.8
+    },
+    {
+     "id": "Rammus",
+     "name": "Rammus",
+     "lane": "jungle",
+     "tier": "S+",
+     "power": 1.3,
+     "wr": 54.4,
+     "pr": 3.7,
+     "br": 4.4,
+     "share": 100
+    }
+   ],
+   "traps": [
+    {
+     "id": "MasterYi",
+     "name": "Master Yi",
+     "lane": "jungle",
+     "tier": "C",
+     "power": -1.3,
+     "wr": 44.5,
+     "pr": 10.3,
+     "br": 40.3,
+     "share": 100
+    },
+    {
+     "id": "XinZhao",
+     "name": "Xin Zhao",
+     "lane": "jungle",
+     "tier": "B",
+     "power": -0.6,
+     "wr": 48.6,
+     "pr": 8.1,
+     "br": 1.4,
+     "share": 100
+    }
+   ]
+  },
+  "mid": {
+   "label": "Meio",
+   "top": [
+    {
+     "id": "Hwei",
+     "name": "Hwei",
+     "lane": "mid",
+     "tier": "S+",
+     "power": 1.9,
+     "wr": 53.4,
+     "pr": 3.7,
+     "br": 13.5,
+     "share": 73.5
+    },
+    {
+     "id": "Orianna",
+     "name": "Orianna",
+     "lane": "mid",
+     "tier": "S+",
+     "power": 1.8,
+     "wr": 53.7,
+     "pr": 6,
+     "br": 1.1,
+     "share": 100
+    },
+    {
+     "id": "Syndra",
+     "name": "Syndra",
+     "lane": "mid",
+     "tier": "S+",
+     "power": 1.8,
+     "wr": 52.2,
+     "pr": 6.9,
+     "br": 21.5,
+     "share": 100
+    },
+    {
+     "id": "Galio",
+     "name": "Galio",
+     "lane": "mid",
+     "tier": "S+",
+     "power": 1.6,
+     "wr": 52.2,
+     "pr": 9.7,
+     "br": 5.2,
+     "share": 75.9
+    },
+    {
+     "id": "Lissandra",
+     "name": "Lissandra",
+     "lane": "mid",
+     "tier": "S+",
+     "power": 1.5,
+     "wr": 52.9,
+     "pr": 4.2,
+     "br": 7.4,
+     "share": 100
+    }
+   ],
+   "gems": [
+    {
+     "id": "Viktor",
+     "name": "Viktor",
+     "lane": "mid",
+     "tier": "S",
+     "power": 0.9,
+     "wr": 52.3,
+     "pr": 4.5,
+     "br": 1.1,
+     "share": 100
+    },
+    {
+     "id": "Annie",
+     "name": "Annie",
+     "lane": "mid",
+     "tier": "A",
+     "power": 0.5,
+     "wr": 52.2,
+     "pr": 2.2,
+     "br": 0.2,
+     "share": 100
+    },
+    {
+     "id": "Aurora",
+     "name": "Aurora",
+     "lane": "mid",
+     "tier": "S",
+     "power": 0.8,
+     "wr": 52.2,
+     "pr": 2.5,
+     "br": 3.1,
+     "share": 100
+    }
+   ],
+   "traps": [
+    {
+     "id": "Yasuo",
+     "name": "Yasuo",
+     "lane": "mid",
+     "tier": "B",
+     "power": -0.6,
+     "wr": 48,
+     "pr": 8.3,
+     "br": 8.9,
+     "share": 82.2
+    },
+    {
+     "id": "Ziggs",
+     "name": "Ziggs",
+     "lane": "mid",
+     "tier": "B",
+     "power": -0.7,
+     "wr": 48,
+     "pr": 8.3,
+     "br": 4.1,
+     "share": 100
+    }
+   ]
+  },
+  "adc": {
+   "label": "Dragão",
+   "top": [
+    {
+     "id": "Smolder",
+     "name": "Smolder",
+     "lane": "adc",
+     "tier": "S+",
+     "power": 2.1,
+     "wr": 53.2,
+     "pr": 9.5,
+     "br": 7,
+     "share": 86.9
+    },
+    {
+     "id": "Ezreal",
+     "name": "Ezreal",
+     "lane": "adc",
+     "tier": "S+",
+     "power": 2,
+     "wr": 52.5,
+     "pr": 17.3,
+     "br": 2.3,
+     "share": 93.7
+    },
+    {
+     "id": "Sivir",
+     "name": "Sivir",
+     "lane": "adc",
+     "tier": "S",
+     "power": 1.2,
+     "wr": 52.7,
+     "pr": 7.5,
+     "br": 0.3,
+     "share": 100
+    },
+    {
+     "id": "Kaisa",
+     "name": "Kai'Sa",
+     "lane": "adc",
+     "tier": "S",
+     "power": 1.1,
+     "wr": 51.4,
+     "pr": 14.9,
+     "br": 1.1,
+     "share": 100
+    },
+    {
+     "id": "Xayah",
+     "name": "Xayah",
+     "lane": "adc",
+     "tier": "S",
+     "power": 1,
+     "wr": 52.7,
+     "pr": 5.6,
+     "br": 0.4,
+     "share": 100
+    }
+   ],
+   "gems": [
+    {
+     "id": "KogMaw",
+     "name": "Kog'Maw",
+     "lane": "adc",
+     "tier": "A",
+     "power": 0.1,
+     "wr": 52.2,
+     "pr": 1.7,
+     "br": 0.1,
+     "share": 100
+    },
+    {
+     "id": "Corki",
+     "name": "Corki",
+     "lane": "adc",
+     "tier": "A",
+     "power": 0.1,
+     "wr": 52.1,
+     "pr": 1.9,
+     "br": 0,
+     "share": 100
+    }
+   ],
+   "traps": [
+    {
+     "id": "Jinx",
+     "name": "Jinx",
+     "lane": "adc",
+     "tier": "C",
+     "power": -1.4,
+     "wr": 47.7,
+     "pr": 10.8,
+     "br": 0.5,
+     "share": 100
+    },
+    {
+     "id": "MissFortune",
+     "name": "Miss Fortune",
+     "lane": "adc",
+     "tier": "B",
+     "power": -0.7,
+     "wr": 48.1,
+     "pr": 15.1,
+     "br": 1.9,
+     "share": 100
+    },
+    {
+     "id": "Caitlyn",
+     "name": "Caitlyn",
+     "lane": "adc",
+     "tier": "B",
+     "power": -0.2,
+     "wr": 48.4,
+     "pr": 17.4,
+     "br": 3.8,
+     "share": 100
+    }
+   ]
+  },
+  "support": {
+   "label": "Suporte",
+   "top": [
+    {
+     "id": "Thresh",
+     "name": "Thresh",
+     "lane": "support",
+     "tier": "S+",
+     "power": 2.4,
+     "wr": 51.7,
+     "pr": 15.8,
+     "br": 19.9,
+     "share": 100
+    },
+    {
+     "id": "Lulu",
+     "name": "Lulu",
+     "lane": "support",
+     "tier": "S+",
+     "power": 1.9,
+     "wr": 52.3,
+     "pr": 8.2,
+     "br": 12.2,
+     "share": 100
+    },
+    {
+     "id": "Braum",
+     "name": "Braum",
+     "lane": "support",
+     "tier": "S+",
+     "power": 1.7,
+     "wr": 53.4,
+     "pr": 4.6,
+     "br": 2.3,
+     "share": 100
+    },
+    {
+     "id": "Hwei",
+     "name": "Hwei",
+     "lane": "support",
+     "tier": "S+",
+     "power": 1.5,
+     "wr": 53.3,
+     "pr": 1.3,
+     "br": 13.5,
+     "share": 26.5
+    },
+    {
+     "id": "Morgana",
+     "name": "Morgana",
+     "lane": "support",
+     "tier": "S",
+     "power": 1,
+     "wr": 50.4,
+     "pr": 6,
+     "br": 41.2,
+     "share": 54.2
+    }
+   ],
+   "gems": [
+    {
+     "id": "Braum",
+     "name": "Braum",
+     "lane": "support",
+     "tier": "S+",
+     "power": 1.7,
+     "wr": 53.4,
+     "pr": 4.6,
+     "br": 2.3,
+     "share": 100
+    },
+    {
+     "id": "Sona",
+     "name": "Sona",
+     "lane": "support",
+     "tier": "A",
+     "power": 0.4,
+     "wr": 52.2,
+     "pr": 3.2,
+     "br": 0.3,
+     "share": 100
+    },
+    {
+     "id": "Karma",
+     "name": "Karma",
+     "lane": "support",
+     "tier": "A",
+     "power": 0.4,
+     "wr": 52,
+     "pr": 4,
+     "br": 0.6,
+     "share": 100
+    }
+   ],
+   "traps": [
+    {
+     "id": "Lux",
+     "name": "Lux",
+     "lane": "support",
+     "tier": "B",
+     "power": -0.5,
+     "wr": 48.4,
+     "pr": 9.3,
+     "br": 18.7,
+     "share": 63.8
+    },
+    {
+     "id": "Malphite",
+     "name": "Malphite",
+     "lane": "support",
+     "tier": "A",
+     "power": 0.3,
+     "wr": 48.9,
+     "pr": 10.3,
+     "br": 32.6,
+     "share": 67.7
+    }
+   ]
+  }
+ },
+ "xray": {
+  "top": {
+   "id": "KSante",
+   "name": "K'Sante",
+   "title": "o Orgulho de Nazumah.",
+   "lane": "top",
+   "tier": "S+",
+   "wr": 53.1,
+   "pr": 7.1,
+   "br": 21.7,
+   "dmg": "mix",
+   "tags": [
+    "Tank",
+    "Fighter"
+   ],
+   "counters": [
+    {
+     "id": "Fiora",
+     "name": "Fiora"
+    },
+    {
+     "id": "Gwen",
+     "name": "Gwen"
+    },
+    {
+     "id": "Yone",
+     "name": "Yone"
+    }
+   ],
+   "synergies": [
+    {
+     "id": "Nidalee",
+     "name": "Nidalee"
+    },
+    {
+     "id": "Annie",
+     "name": "Annie"
+    },
+    {
+     "id": "Blitzcrank",
+     "name": "Blitzcrank"
+    }
+   ]
+  },
+  "jungle": {
+   "id": "Skarner",
+   "name": "Skarner",
+   "title": "o Soberano Primordial",
+   "lane": "jungle",
+   "tier": "S+",
+   "wr": 56.8,
+   "pr": 1.9,
+   "br": 0.7,
+   "dmg": "ad",
+   "tags": [
+    "Tank",
+    "Fighter"
+   ],
+   "counters": [
+    {
+     "id": "Lillia",
+     "name": "Lillia"
+    },
+    {
+     "id": "Kayn",
+     "name": "Kayn"
+    },
+    {
+     "id": "Nocturne",
+     "name": "Nocturne"
+    }
+   ],
+   "synergies": [
+    {
+     "id": "Ornn",
+     "name": "Ornn"
+    },
+    {
+     "id": "Zed",
+     "name": "Zed"
+    },
+    {
+     "id": "Rell",
+     "name": "Rell"
+    }
+   ]
+  },
+  "mid": {
+   "id": "Hwei",
+   "name": "Hwei",
+   "title": "o Visionário",
+   "lane": "mid",
+   "tier": "S+",
+   "wr": 53.4,
+   "pr": 3.7,
+   "br": 13.5,
+   "dmg": "mix",
+   "tags": [
+    "Mage",
+    "Support"
+   ],
+   "counters": [
+    {
+     "id": "Yasuo",
+     "name": "Yasuo"
+    },
+    {
+     "id": "Yone",
+     "name": "Yone"
+    },
+    {
+     "id": "Syndra",
+     "name": "Syndra"
+    }
+   ],
+   "synergies": [
+    {
+     "id": "Malphite",
+     "name": "Malphite"
+    },
+    {
+     "id": "Rammus",
+     "name": "Rammus"
+    },
+    {
+     "id": "Leona",
+     "name": "Leona"
+    }
+   ]
+  },
+  "adc": {
+   "id": "Smolder",
+   "name": "Smolder",
+   "title": "o Filhote Flamejante",
+   "lane": "adc",
+   "tier": "S+",
+   "wr": 53.2,
+   "pr": 9.5,
+   "br": 7,
+   "dmg": "ad",
+   "tags": [
+    "Marksman",
+    "Mage"
+   ],
+   "counters": [
+    {
+     "id": "Yunara",
+     "name": "Yunara"
+    },
+    {
+     "id": "Jinx",
+     "name": "Jinx"
+    },
+    {
+     "id": "Ashe",
+     "name": "Ashe"
+    }
+   ],
+   "synergies": [
+    {
+     "id": "Thresh",
+     "name": "Thresh"
+    },
+    {
+     "id": "Alistar",
+     "name": "Alistar"
+    },
+    {
+     "id": "Nautilus",
+     "name": "Nautilus"
+    }
+   ]
+  },
+  "support": {
+   "id": "Thresh",
+   "name": "Thresh",
+   "title": "o Guardião das Correntes",
+   "lane": "support",
+   "tier": "S+",
+   "wr": 51.7,
+   "pr": 15.8,
+   "br": 19.9,
+   "dmg": "mix",
+   "tags": [
+    "Support",
+    "Tank"
+   ],
+   "counters": [
+    {
+     "id": "Morgana",
+     "name": "Morgana"
+    },
+    {
+     "id": "Seraphine",
+     "name": "Seraphine"
+    },
+    {
+     "id": "Nami",
+     "name": "Nami"
+    }
+   ],
+   "synergies": [
+    {
+     "id": "Draven",
+     "name": "Draven"
+    },
+    {
+     "id": "Caitlyn",
+     "name": "Caitlyn"
+    },
+    {
+     "id": "Jinx",
+     "name": "Jinx"
+    }
+   ]
+  }
+ }
+}
