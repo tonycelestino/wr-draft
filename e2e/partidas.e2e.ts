@@ -109,13 +109,24 @@ test.describe('no celular', () => {
 
     await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
 
-    // A partida abre com a análise, as comparações e o gráfico
-    const sheet = page.getByRole('dialog', { name: /Partida: Master Yi, Derrota/ });
-    await expect(sheet.getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
-    await expect(sheet.getByText('Defenda a torre do meio antes do minuto 12.')).toBeVisible();
-    await expect(sheet.getByRole('heading', { name: 'De onde veio o ouro' })).toBeVisible();
-    await expect(sheet.getByText('11.700')).toBeVisible();
-    await expect(sheet.getByRole('img', { name: /Vantagem de ouro/ })).toBeVisible();
+    // A partida abre como página, no lugar da lista: a leitura, os números do topo e as evidências uma embaixo da outra
+    const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(match.getByRole('heading', { name: 'Master Yi na Selva' })).toBeVisible();
+    await expect(match.getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
+    await expect(match.getByText('Defenda a torre do meio antes do minuto 12.')).toBeVisible();
+    await expect(match.locator('.mp-stats')).toContainText('Abates7 a 19');
+    await expect(match.getByRole('img', { name: /Vantagem de ouro/ })).toBeVisible();
+    // O trecho aberto é o da maior queda, e trocar de trecho troca o texto
+    await expect(match.getByRole('button', { name: /Desvantagem/, pressed: true })).toBeVisible();
+    await match.getByRole('button', { name: /Rotas/ }).click();
+    await expect(match.getByRole('button', { name: /Rotas/, pressed: true })).toBeVisible();
+    await expect(match.locator('.mp-phase')).toContainText('Rotas');
+    await expect(match.getByRole('region', { name: 'Ouro', exact: true })).toContainText('A maior diferença está em torres: 9.600 a mais para o inimigo.');
+    await expect(match.getByRole('region', { name: 'Ouro', exact: true }).getByText('11.700')).toBeVisible();
+    await expect(match.getByRole('region', { name: 'Build' })).toContainText('Kraken Slayer');
+    // Nesta tela estreita não há abas: tudo fica na mesma coluna
+    await expect(match.getByRole('tab')).toHaveCount(0);
     expect(calls).toEqual(['read', 'names', 'analyze']);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ source: 'detail', result: 'loss', lane: 'jungle', champion: 'MasterYi', kills: 3, deaths: 5, assists: 1, gold: 11000 });
@@ -123,7 +134,7 @@ test.describe('no celular', () => {
     const sent = rows[0].data as { players: Row[] };
     expect(Object.keys(sent.players[0]).sort()).toEqual(['assists', 'badge', 'champion', 'damage', 'damagePct', 'deaths', 'fight', 'from', 'gold', 'goldPct', 'heal', 'healPct', 'kills', 'lane', 'me', 'score', 'taken', 'team']);
 
-    await sheet.getByRole('button', { name: 'Fechar' }).click();
+    await match.getByRole('button', { name: 'Voltar para a Central de Partidas' }).click();
     await expect(page.getByRole('heading', { name: 'Seu retrospecto' })).toBeVisible();
     await expect(page.locator('.mt-row')).toHaveCount(1);
     await expect(page.locator('.mt-row .mt-tag--on')).toHaveText('análise');
@@ -148,7 +159,7 @@ test.describe('no celular', () => {
     const dialog = page.getByRole('dialog', { name: 'Uma partida' });
     for (const name of ['Sett', 'Shen', 'Ekko', 'Vayne', 'Lulu', 'Poppy', 'Amumu', 'Irelia', 'Jinx', 'Rell']) await expect(dialog.getByText(name, { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Salvar e analisar' }).click();
-    await expect(page.getByRole('dialog', { name: /Partida: Shen, Vitória/ }).getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Partida: Shen, Vitória' }).getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
     // Uma leitura só, com três dos quatro prints, e nenhuma chamada de nomes
     expect(calls).toEqual(['read', 'analyze']);
     expect(sent).toEqual([3]);
@@ -187,7 +198,7 @@ test.describe('no celular', () => {
     await page.locator('input[type=file]').setInputFiles(prints(4));
     await page.getByRole('button', { name: 'Ler a partida' }).click();
     await page.getByRole('button', { name: 'Salvar e analisar' }).click();
-    await page.getByRole('dialog', { name: /Partida: Master Yi/ }).getByRole('button', { name: 'Fechar' }).click();
+    await page.getByRole('button', { name: 'Voltar para a Central de Partidas' }).click();
 
     // Depois o histórico: uma linha é a mesma partida (ganha a data), duas são novas
     await page.getByRole('button', { name: 'Importar prints' }).click();
@@ -240,4 +251,61 @@ test('no painel: a tecla 4 abre a sala e os atalhos se calam com a janela aberta
     await page.keyboard.press('1');
     await expect(page.locator('.dk-command')).toBeVisible({ timeout: 500 });
   }).toPass();
+});
+
+test('no painel: a partida abre como página, com as evidências em abas, e Esc volta para a lista', async ({ page }) => {
+  const data = { ...READ, players: READ.players.map((p, i) => ({ ...p, champion: IDS[i] })) };
+  const rows: Row[] = [{
+    id: 'm1', user_id: 'e2e', fingerprint: 'f1', source: 'detail', played_at: '2026-12-28T21:14:00', result: 'loss', lane: 'jungle', champion: 'MasterYi',
+    kills: 3, deaths: 5, assists: 1, gold: 11000, badge: null, data, analysis: ANALYSIS, created_at: '2026-12-28T22:00:00Z',
+  }];
+  await server(page, rows, []);
+  await page.goto('/');
+  await expect(page.locator('.dk-command')).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('4');
+    await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.locator('.mt-row').click();
+
+  const match = page.getByRole('article', { name: 'Partida: Master Yi, Derrota' });
+  await expect(match.getByRole('heading', { name: 'Master Yi na Selva' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Suas partidas' })).toHaveCount(0);
+  await expect(match.getByText('Você morreu 5 vezes e Amumu terminou com 9 assistências.')).toBeVisible();
+  await expect(match.getByRole('tab')).toHaveText(['Linha do tempo', 'Você', 'Time', 'Ouro', 'Draft', 'Build']);
+  await expect(match.getByRole('tab', { name: 'Linha do tempo' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.getByRole('img', { name: /Vantagem de ouro/ })).toBeVisible();
+
+  await match.getByRole('tab', { name: 'Ouro' }).click();
+  await expect(match.getByRole('tabpanel')).toContainText('A maior diferença está em torres: 9.600 a mais para o inimigo.');
+  // As setas andam pelas abas
+  await page.keyboard.press('ArrowRight');
+  await expect(match.getByRole('tab', { name: 'Draft' })).toHaveAttribute('aria-selected', 'true');
+  await expect(match.getByRole('tabpanel')).toContainText('não do dia da partida');
+  await page.keyboard.press('ArrowRight');
+  await expect(match.getByRole('tabpanel')).toContainText('Kraken Slayer');
+  // A página cabe na tela: quem rola são as colunas, não a sala
+  expect(await page.locator('.dk-main').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+
+  // Com uma janela por cima, Esc fecha só a janela
+  await page.keyboard.press('?');
+  await expect(page.getByRole('dialog', { name: 'Atalhos do teclado' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(match).toBeVisible();
+
+  // Um retrato da aba Time troca o campeão daquele jogador, e a troca vai para o servidor
+  await match.getByRole('tab', { name: 'Time' }).click();
+  await match.getByRole('button', { name: 'Trocar o campeão: Teemo' }).click();
+  await page.getByPlaceholder('Buscar campeão').fill('garen');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(match.getByRole('tabpanel')).toContainText('Garen');
+  await expect(match.getByRole('tabpanel')).not.toContainText('Teemo');
+  await expect.poll(() => (rows[0].data as { players: Row[] }).players[5].champion).toBe('Garen');
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: 'Suas partidas' })).toBeVisible();
+  await expect(page.locator('.mt-row')).toHaveCount(1);
 });

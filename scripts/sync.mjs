@@ -7,18 +7,19 @@
 // e usa o dia anterior para gravar a variação de cada taxa.
 //
 // Uso: node scripts/sync.mjs [--only=garen,lux] [--no-images]
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseGuide, norm } from './parse-guide.mjs';
 import { applyDeltas, loadPrevious, saveSnapshot, toSnapshot } from './history.mjs';
 import { kitTraits } from './kit.mjs';
+import { exists, fetchJson, fetchRetry, pool, sleep } from './net.mjs';
+import { syncItems } from './items.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'public', 'data');
 const OUT_FILE = path.join(OUT_DIR, 'meta.json');
 const HISTORY_DIR = path.join(OUT_DIR, 'history');
-const UA = 'Mozilla/5.0 (compatible; wr-draft-sync/1.0)';
 const WRF = 'https://www.wildriftfire.com';
 const STATS_URL = 'https://mlol.qt.qq.com/go/lgame_battle_info/hero_rank_list_v2';
 const HEROES_URL = 'https://game.gtimg.cn/images/lgamem/act/lrlib/js/heroList/hero_list.js';
@@ -39,35 +40,6 @@ const RANK = { 1: 'diamond', 2: 'master', 3: 'challenger', 4: 'peak' };
 const RANK_ALL = '0';
 const CN_ROLE = { 战士: 'Fighter', 法师: 'Mage', 刺客: 'Assassin', 坦克: 'Tank', 射手: 'Marksman', 辅助: 'Support' };
 const CN_LANE = { 单人路: 'top', 打野: 'jungle', 中路: 'mid', 射手: 'adc', 辅助: 'support' };
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function fetchRetry(url, { tries = 4, binary = false } = {}) {
-  let lastErr;
-  for (let i = 0; i < tries; i++) {
-    try {
-      const res = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(30000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return binary ? Buffer.from(await res.arrayBuffer()) : await res.text();
-    } catch (e) {
-      lastErr = e;
-      await sleep(1000 * 2 ** i);
-    }
-  }
-  throw new Error(`${url}: ${lastErr.message}`);
-}
-const fetchJson = async (url) => JSON.parse(await fetchRetry(url));
-
-async function pool(items, size, fn) {
-  const queue = [...items];
-  await Promise.all(
-    Array.from({ length: size }, async () => {
-      while (queue.length) await fn(queue.shift());
-    }),
-  );
-}
-
-const exists = (p) => access(p).then(() => true, () => false);
 
 async function main() {
   const previous = (await exists(OUT_FILE)) ? JSON.parse(await readFile(OUT_FILE, 'utf8')) : null;
@@ -268,6 +240,9 @@ async function main() {
   const days = await saveSnapshot(HISTORY_DIR, snapshot);
   console.log(`histórico: ${days.length} dia(s) guardado(s)${moved ? `, variação desde ${before.date} em ${moved} estatísticas` : ', sem dia anterior para comparar'}`);
   console.log(`ok: ${OUT_FILE} (stats ${meta.statsDate}, patch ${patch})`);
+
+  // Catálogo de itens: se falhar, fica o catálogo anterior e o sync do Meta não cai junto
+  if (!args.only) await syncItems({ outDir: OUT_DIR, ddVersion, images: !args['no-images'] }).catch((e) => console.warn(`itens: catálogo não atualizado (${e.message})`));
 }
 
 main().catch((e) => {
