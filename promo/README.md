@@ -67,7 +67,30 @@ entre 300 e 1620 px de altura, que é o que sobra do corte do feed e da interfac
   Se um post pedir um campeão sem arte, a página avisa qual falta. As miniaturas do raio-X são baixadas
   do Data Dragon por `tools/posts.mjs` quando faltam.
 
+## Reel de dicas, com narração
+
+"5 erros de draft que custam a partida": 39 segundos em 9:16, com a capa, os cinco erros e a marca
+animados no tempo da narração. É outra página do mesmo palco (`reel.html`).
+
+```bash
+node promo/tools/reel-mix.mjs                   # narração + trilha + efeitos -> promo/out/reel-erros.m4a
+node promo/tools/render.mjs --page reel.html    # 1080×1920, 60 fps -> promo/out/reel-erros-video.mp4
+node promo/tools/reel-mix.mjs --mux             # junta tudo em promo/out/wr-draft-reel-5-erros.mp4 e grava a legenda (.txt)
+npx vite promo                                  # e abra /reel.html para conferir com som (rode o reel-mix antes)
+```
+
+- **Roteiro e tempos**: tudo em `reel/erros.js`: os textos, os cortes, os trechos da narração, a curva de
+  volume da trilha, os efeitos e a legenda. A página (`src/reel.js`) e a mixagem leem dali.
+- **Narração**: `audio/voz-erros.mp3`, um take só, gerado no ElevenLabs (modelo v4, voz clonada do autor).
+  O arquivo é cortado nos silêncios entre os itens e cada trecho entra logo depois de um corte. Se a narração
+  for regravada, meça os silêncios (`ffmpeg -i voz.mp3 -af silencedetect=noise=-38dB:d=0.25 -f null -`)
+  e atualize `SPEECH` e os instantes `title` e `line` de cada erro.
+- **Trilha**: a música do vídeo a partir do segundo 16. Ela tem um acento a cada 4 s, que cai nos cortes
+  4, 16 e 32; os outros cortes caem na batida. Enquanto há voz, a trilha fica baixa e ainda cede um pouco
+  (sidechain). `node promo/tools/reel-mix.mjs --stems` grava a voz e a base separadas, para medir uma contra a outra.
+- **Artes**: usa Jinx e Vi do vídeo e Yasuo, Master Yi, Syndra, Braum e Ezreal de `posts/art` (veja acima como refazer).
+
 ## Avisos
 
 WR Draft é um projeto de fã, sem fins comerciais, e não é endossado pela Riot Games.
-As artes dos campeões são da Riot Games; o cartão final do vídeo traz esse aviso.
+As artes dos campeões são da Riot Games; o cartão final do vídeo e o do Reel trazem esse aviso.

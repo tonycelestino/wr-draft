@@ -5,6 +5,7 @@
 //   node promo/tools/render.mjs --from 8 --to 12   só um trecho
 //   node promo/tools/render.mjs --stills 0.5       uma imagem a cada 0,5 s em promo/out/stills
 //   node promo/tools/render.mjs --v 9x16           o formato em pé (1080×1920), em promo/out/video-9x16.mp4
+//   node promo/tools/render.mjs --page reel.html   outra página do mesmo palco (o Reel de dicas, sempre em pé)
 
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -20,16 +21,17 @@ const from = Number(arg('from', 0));
 const stills = arg('stills', null);
 const at = arg('at', null);
 const workers = Number(arg('workers', Math.max(1, Math.min(4, os.cpus().length))));
-const tall = arg('v', '16x9') === '9x16';
+const pageFile = arg('page', '');
+const tall = arg('v', '16x9') === '9x16' || pageFile === 'reel.html';
 const VW = tall ? 1080 : 1920, VH = tall ? 1920 : 1080;
-const out = arg('out', `${root}out/video${tall ? '-9x16' : ''}.mp4`);
+const out = arg('out', pageFile === 'reel.html' ? `${root}out/reel-erros-video.mp4` : `${root}out/video${tall ? '-9x16' : ''}.mp4`);
 const scale = Number(arg('scale', 1));
 const EXE = existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined;
 
 mkdirSync(`${root}out`, { recursive: true });
 const server = await createServer({ configFile: `${root}vite.config.js`, server: { port: 4321, strictPort: false }, logLevel: 'error' });
 await server.listen();
-const url = `${server.resolvedUrls.local[0]}?render${tall ? '&v=9x16' : ''}`;
+const url = `${server.resolvedUrls.local[0]}${pageFile}?render${tall ? '&v=9x16' : ''}`;
 
 async function open() {
   const browser = await chromium.launch({
@@ -84,7 +86,15 @@ await Promise.all(Array.from({ length: workers }, async (_, w) => {
   const { browser, page } = await open();
   for (let f = a; f < b; f++) {
     await page.evaluate((x) => window.seekFrame(x), f / FPS);
-    const buf = await page.screenshot({ type: 'jpeg', quality: 96 });
+    // Uma captura pode travar de vez em quando (o Chromium sem placa de vídeo engasga): tenta de novo antes de desistir.
+    let buf;
+    for (let n = 0; !buf; n++) {
+      try { buf = await page.screenshot({ type: 'jpeg', quality: 96, timeout: 20000 }); } catch (e) {
+        if (n >= 3) throw e;
+        console.error(`captura do quadro ${f} travou; tentando de novo`);
+        await page.evaluate((x) => window.seekFrame(x), f / FPS);
+      }
+    }
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
     done++;
     if (done % 120 === 0) {

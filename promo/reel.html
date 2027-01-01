@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>WR Draft · Reel: 5 erros de draft</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body>
+    <div id="fit">
+      <div id="stage">
+        <canvas id="back"></canvas>
+        <div id="dom"></div>
+        <canvas id="front"></canvas>
+        <div id="flash"></div>
+      </div>
+      <div id="vig"></div>
+      <div id="grain"></div>
+      <div id="fade"></div>
+    </div>
+    <div id="player" hidden>
+      <button id="play" type="button">▶</button>
+      <input id="bar" type="range" min="0" max="38" step="0.01" value="0" />
+      <output id="clock">0.00</output>
+    </div>
+    <script type="module" src="./src/reel.js"></script>
+  </body>
+</html>
