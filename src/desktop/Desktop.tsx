@@ -71,7 +71,7 @@ export default function Desktop({ s: base }: { s: Session }) {
     }
     return prev;
   };
-  const { meta, rank, draft, tab, account } = s;
+  const { meta, rank, draft, record, tab, account } = s;
   const { updateProfile } = useAuth();
   const profile = account ? s.profile : null;
   const [fx, setFx] = useState<Fx>(storedFx);
@@ -85,8 +85,8 @@ export default function Desktop({ s: base }: { s: Session }) {
   const days = useHistory();
   const overlay = !!s.open || !!s.editing || s.strategy || s.first || help || profile === 'avatar' || profile === 'delete' || (!profile && tab === 'matches' && inWindow);
 
-  const lean = useMemo(() => leanOf(draftScore(meta, rank, draft)), [meta, rank, draft]);
-  // A linha entre azul e magenta acompanha o placar do draft; fora dele, fica no meio e a fumaça ganha ouro
+  const lean = useMemo(() => leanOf(draftScore(meta, rank, draft, record)), [meta, rank, draft, record]);
+  // A linha entre azul e magenta acompanha a barra do draft; fora dele, fica no meio e a fumaça ganha ouro
   const mood = useMemo(
     () => (tab === 'draft' ? { split: 0.5 + lean * 0.22, clash: 1, warm: 0.15 } : tab === 'meta' || tab === 'matches' ? { split: 0.5, clash: 0, warm: 0.3 } : { split: 0.5, clash: 0.25, warm: 0.75 }),
     [tab, lean],
@@ -183,7 +183,7 @@ export default function Desktop({ s: base }: { s: Session }) {
       {help && <Shortcuts onClose={() => setHelp(false)} />}
 
       {s.strategy && draft.pick && meta.champions[draft.pick] && (
-        <Briefing meta={meta} rank={rank} draft={draft} onClose={() => s.setStrategy(false)} />
+        <Briefing meta={meta} rank={rank} draft={draft} record={record} onClose={() => s.setStrategy(false)} />
       )}
 
       {profile === 'avatar' && account && (

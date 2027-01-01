@@ -358,6 +358,15 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-slot--full:hover .dk-slot__x, .dk-slot__x:focus-visible { opacity: 1; }
 .dk-slot__x:hover { border-color: var(--bad); color: var(--bad); }
 
+.dk-slot__main em { white-space: nowrap; }
+/* quanto este pick move a barra, do ponto de vista do seu time */
+.dk-slot__pts { font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; color: var(--muted); }
+.dk-slot__pts.ally { color: var(--ally); }
+.dk-slot__pts.enemy { color: var(--enemy); }
+.dk-slot .lanechips { position: relative; flex: none; padding: 0 8px 8px 14px; }
+.dk-team--enemy .dk-slot .lanechips { justify-content: flex-end; padding: 0 14px 8px 8px; }
+.dk-slot--full .dk-slot__main { padding-bottom: 7px; }
+
 .dk-prof { display: grid; gap: 6px; min-height: 52px; align-content: start; }
 .dk-prof--empty { font-size: 12px; color: var(--dim); }
 /* físico em latão, mágico em violeta: nenhuma das duas é cor de lado */
@@ -383,11 +392,13 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-laneswitch button:hover, .dk-find__lanes button:hover { color: var(--text); border-color: var(--line-strong); }
 .dk-laneswitch button.on, .dk-find__lanes button.on { color: var(--gold-hi); border-color: var(--gold); background: #2a2530; }
 /* a balança: um tubo de energia com azul de um lado, magenta do outro e a faísca da marca onde se encontram */
-.dk-gauge { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; align-items: center; gap: 12px; }
+.dk-gauge { display: grid; grid-template-columns: 78px minmax(0, 1fr) 78px; align-items: center; gap: 12px; }
 .dk-gauge > b { font: 700 34px/1 var(--display); font-variant-numeric: tabular-nums; }
 .dk-gauge > b.ally { color: var(--ally); text-align: left; }
 .dk-gauge > b.enemy { color: var(--enemy); text-align: right; }
-.dk-gauge__mid { display: grid; gap: 8px; min-width: 0; }
+.dk-gauge__mid { display: grid; gap: 7px; min-width: 0; padding-top: 10px; }
+.dk-gauge__ticks { position: relative; height: 10px; }
+.dk-gauge__ticks span { position: absolute; top: 0; translate: -50% 0; font: 600 10px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--dim); }
 .dk-gauge__bar {
   position: relative; height: 10px;
   background: linear-gradient(90deg, #1b6f8c, var(--ally) var(--split), var(--enemy) var(--split), #8c2459);
@@ -410,11 +421,11 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
 .dk-edges li { padding: 4px 9px; border: 1px solid currentColor; font: 600 11.5px/1.1 var(--body); background: rgba(11, 10, 20, 0.5); }
 .dk-edges li i { font-style: normal; opacity: 0.7; margin: 0 2px; }
 .dk-edges .rest { color: var(--muted); cursor: help; }
-/* o placar aberto: cada fator com os dois times saindo do meio, azul para um lado e magenta para o outro */
+/* de onde vêm os pontos: cada fator pende para um lado, azul para o seu time e magenta para o inimigo */
 .dk-factors { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 26px; }
 .dk-factors li { display: grid; gap: 4px; min-width: 0; }
 .dk-factor__label { font: 600 10.5px/1 var(--display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dk-factor__row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 20px; align-items: center; gap: 3px; }
+.dk-factor__row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 24px; min-height: 13px; align-items: center; gap: 3px; }
 .dk-factor__row b { font: 600 13px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--muted); }
 .dk-factor__row b.ally { text-align: left; }
 .dk-factor__row b.enemy { text-align: right; }
@@ -994,6 +1005,7 @@ button.dk-slot:hover { background: color-mix(in srgb, var(--side) 12%, rgba(11, 
   .dk-draft { grid-template-columns: 160px minmax(0, 1fr) 160px; gap: 12px; }
   .dk-work { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dk-team .dk-slot__main strong { font-size: 18px; }
+  .dk-slot .lanechips button:not(.on) span { display: none; }
   .dk-rec__acts .chip { padding-inline: 9px; letter-spacing: 0.04em; white-space: nowrap; }
   .dk-modes button { letter-spacing: 0; }
   .dk-find { flex-wrap: wrap; }

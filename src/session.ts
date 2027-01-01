@@ -1,5 +1,6 @@
 import type { Account } from './auth/AuthProvider';
 import type { PoolStore } from './pool/usePool';
+import type { MyRecord } from './engine';
 import type { DraftState, Lane, Meta, Rank } from './types';
 
 export type Tab = 'home' | 'draft' | 'meta' | 'matches';
@@ -13,6 +14,8 @@ export interface Session {
   setRank: (rank: Rank) => void;
   draft: DraftState;
   setDraft: (draft: DraftState) => void;
+  /** Suas partidas com cada campeão, que entram na barra do draft. */
+  record: MyRecord;
   tab: Tab;
   go: (tab: Tab) => void;
   account: Account | null;

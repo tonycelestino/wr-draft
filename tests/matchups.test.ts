@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGuide } from '../scripts/parse-guide.mjs';
-import { assignLanes, draftScore, emptyDraft, FACTORS, laneShare, linksFor, recommend, strongAgainst, synergyGrade, threatGrade } from '../src/engine';
+import { draftBar } from '../supabase/functions/strategy/draft';
+import { assignLanes, draftScore, draftSpots, emptyDraft, lastMove, laneShare, linksFor, moveLane, prune, recommend, strongAgainst, synergyGrade, threatGrade } from '../src/engine';
 import type { Build, Champion, Lane, Link, Meta } from '../src/types';
 
 // Meta de bolso: cada campeão com as rotas, a fatia de picks e os registros que o teste precisa.
@@ -119,41 +120,98 @@ describe('rotas', () => {
   });
 });
 
-describe('placar do draft', () => {
-  const draft = { ...emptyDraft('support'), pick: 'Lux', allies: ['Jhin', null, null, null], enemies: ['Blitz', 'Ashe', null, null, null] };
-  const score = draftScore(meta, 'diamond', draft)!;
+describe('rotas confirmadas', () => {
+  const draft = { ...emptyDraft('top'), enemies: ['Lux', 'Zed', 'Blitz', null, null] };
+  const at = (d: typeof draft) => Object.fromEntries([...draftSpots(meta, 'diamond', d).enemies].map(([id, s]) => [id, s.lane]));
 
-  it('só existe quando os dois lados têm pick', () => {
-    expect(draftScore(meta, 'diamond', emptyDraft('mid'))).toBeNull();
-    expect(draftScore(meta, 'diamond', { ...emptyDraft('mid'), pick: 'Lux' })).toBeNull();
-    expect(draftScore(meta, 'diamond', { ...emptyDraft('mid'), enemies: ['Zed', null, null, null, null] })).toBeNull();
-    expect(score).not.toBeNull();
+  it('as chances de cada campeão somam 1 e a rota travada não muda', () => {
+    const spots = draftSpots(meta, 'diamond', { ...draft, locks: { Zed: 'jungle' } }).enemies;
+    for (const s of spots.values()) expect(Object.values(s.odds).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    expect(spots.get('Zed')).toMatchObject({ lane: 'jungle', locked: true });
+    expect(spots.get('Lux')).toMatchObject({ lane: 'mid', locked: false });
   });
 
-  it('o total de cada time é a soma dos fatores, e nenhum passa do teto', () => {
-    expect(FACTORS.reduce((sum, f) => sum + f.max, 0)).toBe(100);
-    for (const side of ['mine', 'theirs'] as const) {
-      expect(score[side]).toBe(Math.round(score.factors.reduce((sum, f) => sum + f[side], 0)));
-      for (const f of score.factors) {
-        expect(f[side]).toBeGreaterThanOrEqual(0);
-        expect(f[side]).toBeLessThanOrEqual(f.max);
-      }
-    }
+  it('confirmar uma rota reorganiza só quem não foi confirmado', () => {
+    expect(at(draft)).toMatchObject({ Blitz: 'support' });
+    const next = moveLane(meta, 'diamond', draft, 'Zed', 'jungle');
+    expect(next.locks).toEqual({ Zed: 'jungle' });
+    expect(at(next as typeof draft)).toEqual({ Zed: 'jungle', Lux: 'mid', Blitz: 'support' });
+  });
+
+  it('dois confirmados na mesma rota trocam de lugar; tocar de novo desfaz', () => {
+    const both = { ...draft, locks: { Zed: 'mid' as Lane, Lux: 'support' as Lane } };
+    expect(moveLane(meta, 'diamond', both, 'Lux', 'mid').locks).toEqual({ Zed: 'support', Lux: 'mid' });
+    expect(moveLane(meta, 'diamond', both, 'Zed', 'mid').locks).toEqual({ Lux: 'support' });
+  });
+
+  it('aliado não toma a sua rota, e mudar a sua troca com quem estava lá', () => {
+    const mine = { ...emptyDraft('mid'), pick: 'Zed', allies: ['Lux', null, null, null], locks: { Lux: 'support' as Lane } };
+    expect(moveLane(meta, 'diamond', mine, 'Lux', 'mid')).toBe(mine);
+    expect(moveLane(meta, 'diamond', mine, 'Zed', 'support')).toMatchObject({ lane: 'support', pick: 'Zed', locks: { Lux: 'mid' } });
+  });
+
+  it('quem sai do draft leva a rota confirmada junto', () => {
+    expect(prune({ ...draft, enemies: ['Lux', null, null, null, null], locks: { Zed: 'jungle' } })).not.toHaveProperty('locks');
+  });
+});
+
+describe('barra do draft', () => {
+  const draft = { ...emptyDraft('support'), pick: 'Lux', allies: ['Jhin', null, null, null], enemies: ['Blitz', 'Ashe', null, null, null] };
+  const score = draftScore(meta, 'diamond', draft);
+  const z = (s: typeof score) => s.factors.reduce((sum, f) => sum + f.points, 0);
+
+  it('começa em 50 a 50 e o primeiro pick já move', () => {
+    expect(draftScore(meta, 'diamond', emptyDraft('mid'))).toMatchObject({ mine: 50, theirs: 50, lead: 'even', seats: [] });
+    const strong = world({ ...Zed, stats: { mid: { diamond: { wr: 54, pr: 8, br: 1 } } } } as Champion);
+    expect(draftScore(strong, 'diamond', { ...emptyDraft('mid'), pick: 'Zed' }).mine).toBeGreaterThan(53);
+    expect(draftScore(strong, 'diamond', { ...emptyDraft('top'), enemies: ['Zed', null, null, null, null] }).mine).toBeLessThan(47);
+  });
+
+  it('os lados somam 100, e fatores e campeões explicam a distância do meio', () => {
+    expect(score.mine + score.theirs).toBeCloseTo(100);
+    expect(z(score)).toBeCloseTo(score.mine - 50, 1);
+    const seats = score.seats.reduce((sum, s) => sum + s.points, 0) + score.notes.reduce((sum, n) => sum + n.points, 0);
+    expect(seats).toBeCloseTo(z(score));
+    for (const s of score.seats) expect(s.why.reduce((sum, w) => sum + w.points, 0)).toBeCloseTo(s.points);
   });
 
   it('mostra os pares que renderam pontos, do lado de quem leva', () => {
     const pairs = score.edges.map((e) => `${e.side} ${e.kind} ${e.from.id}>${e.to.id} ${e.grade}`);
     expect(pairs).toContain('theirs counter Blitz>Lux 3');
     expect(pairs).toContain('mine synergy Lux>Jhin 3');
-    const duel = score.factors.find((f) => f.key === 'counters')!;
-    expect(duel.mine + duel.theirs).toBe(duel.max);
-    expect(duel.mine).toBeLessThan(duel.theirs);
+    expect(score.factors.find((f) => f.key === 'counters')!.points).toBeLessThan(0);
     expect(score.partial).toBe(true);
   });
 
-  it('times espelhados empatam', () => {
-    const mirror = draftScore(meta, 'diamond', { ...emptyDraft('adc'), pick: 'Ashe', enemies: ['Ashe', null, null, null, null] })!;
-    expect(mirror.mine).toBe(mirror.theirs);
-    expect(mirror.lead).toBe('even');
+  it('trocar os times de lado inverte a barra, e times espelhados empatam', () => {
+    const side = (ids: [Champion, Lane][]) => ids.map(([champ, lane]) => ({ champ, lane }));
+    const a = side([[Lux, 'support'], [Jhin, 'adc']]);
+    const b = side([[Blitz, 'support'], [Ashe, 'adc']]);
+    expect(draftBar(a, b, 'diamond').mine).toBeCloseTo(draftBar(b, a, 'diamond').theirs);
+    expect(draftBar(a, a, 'diamond')).toMatchObject({ mine: 50, lead: 'even' });
+  });
+
+  it('pouca escolha puxa a taxa para 50, e popularidade não soma', () => {
+    const one = (wr: number, pr: number) => draftScore(world({ ...Zed, stats: { mid: { diamond: { wr, pr, br: 60 } } } } as Champion), 'diamond', { ...emptyDraft('mid'), pick: 'Zed' }).mine;
+    expect(one(50, 20)).toBe(50);
+    expect(one(56, 0.1)).toBeLessThan(one(56, 10));
+    expect(one(56, 0.1)).toBeGreaterThan(50);
+  });
+
+  it('o seu histórico mexe pouco com poucas partidas, e só no seu pick', () => {
+    const solo = { ...emptyDraft('mid'), pick: 'Zed' };
+    const few = draftScore(meta, 'diamond', solo, { Zed: { games: 3, wins: 3 } }).mine;
+    const many = draftScore(meta, 'diamond', solo, { Zed: { games: 100, wins: 65 } }).mine;
+    expect(few).toBeGreaterThan(50);
+    expect(few).toBeLessThan(52);
+    expect(many).toBeGreaterThan(few);
+    expect(draftScore(meta, 'diamond', solo, { Zed: { games: 1000, wins: 1000 } }).mine).toBeLessThan(55.1);
+    expect(draftScore(meta, 'diamond', solo, { Lux: { games: 50, wins: 50 } }).mine).toBe(50);
+  });
+
+  it('diz o que a última mudança fez', () => {
+    const before = draftScore(meta, 'diamond', { ...draft, enemies: ['Ashe', null, null, null, null] });
+    expect(lastMove(before, score)).toEqual({ text: 'Blitz no Suporte', points: Math.round((score.mine - before.mine) * 10) / 10 });
+    expect(lastMove(score, score)).toBeNull();
   });
 });

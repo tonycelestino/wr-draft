@@ -197,12 +197,38 @@ h2.enemy, h3.enemy { color: var(--enemy); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
 }
-.slot__x {
-  position: absolute; top: 3px; right: 3px; width: 18px; height: 18px;
-  display: grid; place-items: center;
-  background: rgba(11, 10, 20, 0.78); color: #fff;
+/* a rota do campeão no canto do retrato; com "?" enquanto é um palpite incerto */
+.slot__lane {
+  position: absolute; top: 3px; left: 3px; height: 20px; padding: 0 3px;
+  display: flex; align-items: center; gap: 1px;
+  background: rgba(11, 10, 20, 0.82); color: #fff; font: 700 12px/1 var(--display);
 }
-.slot__x svg { width: 11px; height: 11px; }
+.slot__lane.sure { color: var(--gold-hi); }
+.slot--open { outline: 2px solid var(--gold-hi); outline-offset: 1px; }
+.seat { margin-top: 10px; display: grid; gap: 8px; }
+.seat__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.seat__acts { display: flex; justify-content: space-between; }
+.link.seat__out { color: var(--bad); }
+.lanes small { font-size: 10px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); min-height: 10px; }
+.lanes button:has(small) { height: 72px; }
+.lanes button:disabled { opacity: 0.4; }
+
+/* a rota no card do campeão (tela larga): a provável marcada, a segunda a um toque, as reticências abrem as cinco */
+.lanechips { display: flex; gap: 4px; min-width: 0; }
+.lanechips button {
+  min-width: 32px; height: 32px; padding: 0 7px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid var(--line-strong); background: rgba(11, 10, 20, 0.78); color: var(--soft);
+  font: 600 12px/1 var(--display); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; text-transform: none; white-space: nowrap;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.lanechips svg { flex: none; }
+.lanechips button:hover:not(:disabled) { border-color: var(--gold); color: var(--text); }
+.lanechips button.on { border-color: var(--gold); color: var(--gold-hi); }
+.lanechips button.sure { background: #3a3128; }
+.lanechips button:disabled { opacity: 0.35; }
+.lanechips--all { gap: 3px; }
+.lanechips--all button { min-width: 0; flex: 0 1 34px; padding: 0; }
 
 .bans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ban { position: relative; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; border: 1px solid rgba(255, 106, 77, 0.7); flex: none; }
@@ -471,15 +497,23 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .shift .empty { padding: 16px 4px; }
 .shift .hint { margin-top: 10px; }
 
-/* Placar do draft: seu time à esquerda (Hextec), inimigos à direita (Cintila), barras saindo do meio */
+/* A barra do draft: seu time à esquerda (Hextec), inimigos à direita (Cintila), barras saindo do meio */
 .board__total { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); }
 .board__total b { font: 700 40px/1 var(--display); font-variant-numeric: tabular-nums; }
 .board__total b.ally { color: var(--ally); }
 .board__total b.enemy { color: var(--enemy); }
 .board__total p { text-align: center; font: 600 14px/1.25 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold-hi); }
+.board__gauge { grid-column: 1 / -1; position: relative; height: 24px; }
+.board__gauge::before { content: ''; position: absolute; inset: 0 0 auto; height: 8px; background: linear-gradient(90deg, var(--ally) var(--at), var(--enemy) var(--at)); }
+.board__gauge i { position: absolute; top: -4px; left: var(--at); width: 3px; height: 16px; translate: -50% 0; background: #fff7df; transition: left 0.5s var(--ease); }
+.board__gauge span { position: absolute; top: 14px; translate: -50% 0; font: 600 10px/1 var(--display); color: var(--muted); }
+.board__move { margin-top: 10px; text-align: center; font-size: 13px; color: var(--soft); }
+.board__move b { font-variant-numeric: tabular-nums; }
+.board__move .ally { color: var(--ally); }
+.board__move .enemy { color: var(--enemy); }
 .board__total--even p { color: var(--soft); }
 .board__rows { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 8px; }
-.board__rows li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 112px minmax(0, 1fr) 22px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--soft); }
+.board__rows li { display: grid; grid-template-columns: 26px minmax(0, 1fr) 104px minmax(0, 1fr) 26px; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--soft); }
 .board__n:last-child { text-align: right; }
 .board__label { text-align: center; font-weight: 600; color: var(--muted); }
 .board__bar { display: flex; height: 6px; background: var(--panel-2); }
@@ -495,8 +529,9 @@ figcaption { font-size: 10px; line-height: 1.2; color: var(--muted); text-align:
 .board__proof ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: 13px; line-height: 1.35; color: var(--soft); }
 .board__proof li { display: flex; gap: 8px; }
 .board__proof li svg { flex: none; margin-top: 4px; }
-.board__proof li.good svg { color: var(--good); }
-.board__proof li.bad svg { color: var(--bad); }
+.board__proof strong.ally { color: var(--ally); }
+.board__proof strong.enemy { color: var(--enemy); }
+.board__why { display: block; font-size: 12px; }
 .board__proof strong { font-weight: 600; color: var(--text); }
 .board__proof li span span { color: var(--muted); }
 .board .hint { margin-top: 12px; }

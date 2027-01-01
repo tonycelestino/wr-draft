@@ -183,7 +183,4 @@ export function fetchCatalog(): Promise<Catalog | null> {
   return catalog;
 }
 
-/** "no Barão", "na Selva": a rota com a preposição certa, para o título da página. */
-export function atLane(lane: Lane): string {
-  return { top: 'no Barão', jungle: 'na Selva', mid: 'no Meio', adc: 'no Dragão', support: 'no Suporte' }[lane];
-}
+export { atLane } from '../data';

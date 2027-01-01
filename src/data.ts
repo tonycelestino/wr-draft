@@ -19,6 +19,8 @@ export const RANKS: { id: Rank; label: string }[] = [
   { id: 'peak', label: 'Lendária' },
 ];
 export const laneLabel = (l: Lane) => LANES.find((x) => x.id === l)!.label;
+/** "no Barão", "na Selva": a rota com a preposição certa. */
+export const atLane = (l: Lane) => `${l === 'jungle' ? 'na' : 'no'} ${laneLabel(l)}`;
 
 export function cachedMeta(): Meta | null {
   try {
@@ -116,6 +118,13 @@ export function wrTone(wr: number): 'up' | 'down' | '' {
   return shown >= WR_STRONG ? 'up' : shown < WR_WEAK ? 'down' : '';
 }
 
+/** Pontos da barra: "51,3", e "50" quando é redondo. */
+export const fmtBar = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
+/** Quanto algo moveu a barra, com sinal: "+1,2", "−0,8", "0,0". */
+export const fmtMove = (n: number) => {
+  const v = Math.round(n * 10) / 10;
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1).replace('.', ',')}`;
+};
 export const fmtPct = (n: number) => `${n.toFixed(1)}%`;
 
 export function fmtDate(iso: string) {
