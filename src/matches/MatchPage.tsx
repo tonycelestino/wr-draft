@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { fmtClock, goldSources, me as mine, parseAnalysis, rival as rivalOf, type GoldFrom, type Player, type Timeline } from '../../supabase/functions/matches/core';
+import { fmtClock, goldSources, me as mine, parseAnalysis, type Player, type Timeline } from '../../supabase/functions/matches/core';
 import { ChampArt } from '../components/ChampArt';
 import { IconBack, LaneIcon } from '../components/Icons';
 import { Picker } from '../components/Picker';
-import { assetIcon, fmtDate, laneLabel, RANKS, wrTone } from '../data';
+import { assetIcon } from '../data';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, Meta, Rank } from '../types';
 import { analyze, FAILURE_TEXT, MatchError, quotaLine, useMatchQuota, type Failure } from './api';
+import { ExportReport } from './ExportReport';
+import { buildView, chartFrame, draftView, fetchCatalog, focusPhase, headlines, lanePairs, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topSources, type Catalog, type Phase } from './insight';
+import { Face, num, RESULT_PT } from './parts';
 import {
-  atLane, BUILD_PT, buildView, draftView, fetchCatalog, focusPhase, headlines, lanePairs, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topDamage, topSources,
-  type Catalog, type DraftLink, type Phase,
-} from './insight';
-import { dec, Face, num, RESULT_PT, when } from './parts';
+  AI_NOTE, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText, matchEyebrow, matchSub,
+  matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, pct, phaseText, phaseTitle, phaseWhen, rivalName, SOURCES, teamCards, wrClass, youLead, youRows,
+} from './phrases';
 import { retrospect, type Match, type MatchData } from './stats';
 import type { MatchStore } from './useMatches';
 import './match-page.css';
@@ -43,63 +45,31 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'build', label: 'Build', icon: 'itens' },
 ];
 
-const round = (v: number) => num(Math.round(v));
-const minute = (t: number) => fmtClock(Math.round(t * 60));
-const list = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : (parts[0] ?? ''));
-const marks = (n: number) => (n === 0 ? 'nenhuma marca' : n === 1 ? '1 marca' : `${n} marcas`);
-/** Porcentagem do Meta com vírgula, como os outros números desta página. */
-const pct = (n: number) => `${dec(n, 1)}%`;
-
 /** A diferença de um número a favor (verde) ou contra (vermelho); `tone` 'none' quando mais não é melhor nem pior. */
 function Diff({ value, unit = '', tone = 'more' }: { value: number; unit?: string; tone?: 'more' | 'none' }) {
   const cls = tone === 'none' || value === 0 ? '' : value > 0 ? 'mp-good' : 'mp-bad';
-  return <span className={cls}>{value > 0 ? '+' : value < 0 ? '−' : ''}{round(Math.abs(value))}{unit}</span>;
+  return <span className={cls}>{diffText(value, unit)}</span>;
 }
 
 // ---------- Linha do tempo ----------
-
-/** Os degraus do eixo da vantagem: redondos, no máximo cinco linhas. */
-function gridStep(range: number): number {
-  return [0.5, 1, 2, 2.5, 5, 10, 20].find((s) => range / s <= 5) ?? 50;
-}
 
 function TimelineTab({ data, tl, result }: { data: MatchData; tl: Timeline; result: Match['result'] }) {
   const clip = useId();
   const curve = useMemo(() => series(tl, data.duration), [tl, data.duration]);
   const parts = useMemo(() => phases(tl, data.duration, result), [tl, data.duration, result]);
   const [picked, setPicked] = useState(() => focusPhase(parts, result));
-  if (!curve) return null;
+  const frame = useMemo(() => (curve ? chartFrame(curve, data.duration) : null), [curve, data.duration]);
+  if (!curve || !frame) return null;
 
-  const finish = Math.max(curve.t[curve.t.length - 1], data.duration ? data.duration / 60 : 0, 1);
-  const high = Math.max(0, ...curve.v);
-  const low = Math.min(0, ...curve.v);
-  // Folga para o número do pico caber em cima da curva e o do fundo, embaixo
-  const room = (on: boolean) => Math.max(0.5, (high - low) * (on ? 0.24 : 0.1));
-  const top = high + room(high > 0);
-  const bottom = low - room(low < 0);
+  const { finish, top, bottom, grid, ticks, tags } = frame;
   const x = (t: number) => (t / finish) * 100;
   const y = (v: number) => ((top - v) / (top - bottom)) * 100;
   const path = curve.t.map((t, i) => `${i ? 'L' : 'M'}${(x(t) * 10).toFixed(1)} ${y(curve.v[i]).toFixed(2)}`).join(' ');
   const area = `${path} L${(x(curve.t[curve.t.length - 1]) * 10).toFixed(1)} ${y(0).toFixed(2)} L0 ${y(0).toFixed(2)} Z`;
-  const step = gridStep(top - bottom);
-  const grid: number[] = [];
-  for (let v = Math.ceil(bottom / step) * step; v <= top; v += step) if (Math.abs(v) > 1e-9 && y(v) > 12 && y(v) < 97) grid.push(Math.round(v * 10) / 10);
-  const every = finish > 12 ? 5 : 2;
-  const ticks: number[] = [];
-  // O último degrau some quando encosta no fim da partida, que já tem o seu rótulo
-  for (let t = every; t < finish * 0.93; t += every) ticks.push(t);
-
-  // Os dois pontos com número escrito: o mais distante do zero e o fim
-  let far = 1;
-  curve.v.forEach((v, i) => {
-    if (i && Math.abs(v) > Math.abs(curve.v[far])) far = i;
-  });
-  const end = curve.v.length - 1;
-  const tags = far === end ? [end] : [far, end];
 
   const phase: Phase | undefined = parts[picked];
-  const inside = phase ? phaseMarks(phase, tl, picked === parts.length - 1) : null;
-  const ends = phase ? (picked === parts.length - 1 ? 'ao fim' : `a ${minute(phase.to)}`) : '';
+  const last = picked === parts.length - 1;
+  const inside = phase ? phaseMarks(phase, tl, last) : null;
   const summary = `Vantagem de ouro do seu time por minuto. ${parts.map((p) => `${PHASE_PT[p.kind]} de ${minute(p.from)} a ${minute(p.to)}: de ${signed(p.start)} para ${signed(p.end)} mil`).join('. ')}.`;
 
   return (
@@ -165,20 +135,9 @@ function TimelineTab({ data, tl, result }: { data: MatchData; tl: Timeline; resu
 
       {phase && inside && (
         <div className="mp-phase" aria-live="polite">
-          <p className="mp-eyebrow">{PHASE_PT[phase.kind]} · de {minute(phase.from)} {ends}</p>
-          <p className="mp-phase__title">
-            {phase.trend === 'flat' ? `Entre ${signed(phase.low)} e ${signed(phase.high)} mil de vantagem` : `De ${signed(phase.start)} para ${signed(phase.end)} mil de vantagem`}
-          </p>
-          <p className="mp-phase__text">
-            {inside.allyKills + inside.enemyKills ? `No gráfico, ${marks(inside.allyKills)} de abate do seu time e ${marks(inside.enemyKills).replace(/ marcas?$/, '')} do inimigo. ` : 'Nenhuma marca de abate neste trecho. '}
-            {inside.allyObjectives.length + inside.enemyObjectives.length
-              ? `Objetivos: ${[
-                  inside.allyObjectives.length ? `seu time aos ${list(inside.allyObjectives.map(fmtClock))}` : '',
-                  inside.enemyObjectives.length ? `inimigo aos ${list(inside.enemyObjectives.map(fmtClock))}` : '',
-                ].filter(Boolean).join('; ')}.`
-              : 'Nenhum objetivo neste trecho.'}
-            {picked === parts.length - 1 && data.duration ? ` A partida terminou aos ${fmtClock(data.duration)}, em ${RESULT_PT[result].toLowerCase()}.` : ''}
-          </p>
+          <p className="mp-eyebrow">{PHASE_PT[phase.kind]} · {phaseWhen(phase, last)}</p>
+          <p className="mp-phase__title">{phaseTitle(phase)}</p>
+          <p className="mp-phase__text">{phaseText(inside, last, data.duration, result)}</p>
         </div>
       )}
 
@@ -189,9 +148,8 @@ function TimelineTab({ data, tl, result }: { data: MatchData; tl: Timeline; resu
           <span className="ally">seu time</span>
           <span className="enemy">inimigo</span>
         </span>
-        {(tl.allyKills.length !== data.allyKills || tl.enemyKills.length !== data.enemyKills) &&
-          `O gráfico traz ${tl.allyKills.length} e ${tl.enemyKills.length} marcas de abate; o placar, ${data.allyKills} e ${data.enemyKills} abates. As marcas não contam cada abate. `}
-        Os objetivos vêm do print sem o tipo (dragão, arauto ou barão).
+        {killMarksNote(tl, data)}
+        {OBJECTIVES_NOTE}
       </p>
     </div>
   );
@@ -201,46 +159,27 @@ function TimelineTab({ data, tl, result }: { data: MatchData; tl: Timeline; resu
 
 function YouTab({ meta, rank, match, data, store }: { meta: Meta; rank: Rank; match: Match; data: MatchData; store: MatchStore }) {
   const you = mine(data);
-  const foe = rivalOf(data);
   const champ = match.champion ? meta.champions[match.champion] : null;
   const past = useMemo(() => retrospect(store.matches).champions.find((c) => c.champion === match.champion) ?? null, [store.matches, match.champion]);
-  if (!you) return <p className="mp-lead">A leitura não marcou qual dos dez jogadores é você nesta partida.</p>;
+  const rows = useMemo(() => youRows(data), [data]);
+  if (!you) return <p className="mp-lead">{youLead(meta, data)}</p>;
 
-  const foeName = (foe?.champion && meta.champions[foe.champion]?.name) || 'a sua rota';
-  const jungle = you.lane === 'jungle';
-  const rows: { label: string; a: ReactNode; b: ReactNode; diff: ReactNode }[] = [];
-  const add = (label: string, a: number | null | undefined, b: number | null | undefined, opt: { unit?: string; tone?: 'more' | 'none'; points?: boolean } = {}) => {
-    if (a === null || a === undefined || !foe || b === null || b === undefined) return;
-    rows.push({ label, a: `${round(a)}${opt.unit ?? ''}`, b: `${round(b)}${opt.unit ?? ''}`, diff: <Diff value={a - b} tone={opt.tone} unit={opt.points ? ' pontos' : ''} /> });
-  };
-  if (foe) rows.push({ label: 'KDA', a: `${you.kills} / ${you.deaths} / ${you.assists}`, b: `${foe.kills} / ${foe.deaths} / ${foe.assists}`, diff: '' });
-  add('Ouro total', you.gold, foe?.gold);
-  const source: [keyof GoldFrom, string][] = jungle ? [['monsters', 'Ouro de monstros'], ['turrets', 'Ouro de torres']] : [['minions', 'Ouro de tropas'], ['turrets', 'Ouro de torres']];
-  for (const [key, label] of source) add(label, you.from?.[key], foe?.from?.[key]);
-  add('Dano causado', you.damage, foe?.damage);
-  add('Dano recebido', you.taken, foe?.taken, { tone: 'none' });
-  add('Cura e escudos', you.heal, foe?.heal);
-  add('Participação em lutas', you.fight, foe?.fight, { unit: '%', points: true });
-
-  const stat = champ && champ.stats[you.lane]?.[rank];
-  const tier = champ?.builds.find((b) => b.lane === you.lane)?.tier;
-  const kda = (you.kills + you.assists) / Math.max(1, you.deaths);
   return (
     <>
-      <p className="mp-lead">
-        {foe ? `Você contra ${foeName}, quem jogou do outro lado da sua rota.` : 'Sem um jogador do outro lado na sua rota para comparar.'}
-        {you.goldPct !== null && you.damagePct !== null && ` Você ficou com ${round(you.goldPct)}% do ouro e fez ${round(you.damagePct)}% do dano do seu time.`}
-      </p>
+      <p className="mp-lead">{youLead(meta, data)}</p>
       <div className="mp-split">
       {rows.length > 0 && (
         <div className="mp-scrollx">
           <table className="mp-t">
             <thead>
-              <tr><th scope="col">Métrica</th><th scope="col" className="r ally">Você</th><th scope="col" className="r enemy">{foeName}</th><th scope="col" className="r">Diferença</th></tr>
+              <tr><th scope="col">Métrica</th><th scope="col" className="r ally">Você</th><th scope="col" className="r enemy">{rivalName(meta, data)}</th><th scope="col" className="r">Diferença</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.label}><th scope="row">{r.label}</th><td className="mp-num r">{r.a}</td><td className="mp-num r">{r.b}</td><td className="mp-num r">{r.diff}</td></tr>
+                <tr key={r.label}>
+                  <th scope="row">{r.label}</th><td className="mp-num r">{r.a}</td><td className="mp-num r">{r.b}</td>
+                  <td className="mp-num r">{r.diff !== null && <Diff value={r.diff} tone={r.tone} unit={r.unit} />}</td>
+                </tr>
               ))}
             </tbody>
           </table>
@@ -248,24 +187,12 @@ function YouTab({ meta, rank, match, data, store }: { meta: Meta; rank: Rank; ma
       )}
       <div className="mp-cards mp-cards--2">
         <div className="mp-card">
-          <h3>Seu histórico{champ ? ` com ${champ.name}` : ''}</h3>
-          {past && past.games > 1 ? (
-            <p>
-              {past.games} partidas no arquivo: {past.wins} {past.wins === 1 ? 'vitória' : 'vitórias'} e KDA médio de {dec(past.kda, 2)}. Nesta partida o seu KDA foi {dec(kda, 2)} e o ouro, {num(you.gold)} (média de {num(past.gold)}).
-            </p>
-          ) : (
-            <p>{champ ? `Esta é a única partida com ${champ.name} no seu arquivo. Com mais partidas, a comparação aparece aqui.` : 'Escolha o campeão desta partida para comparar com as outras do arquivo.'}</p>
-          )}
+          <h3>{historyTitle(champ)}</h3>
+          <p>{historyText(champ, past, you)}</p>
         </div>
         <div className="mp-card">
-          <h3>No Meta · {RANKS.find((r) => r.id === rank)?.label}</h3>
-          {champ && stat ? (
-            <p>
-              {champ.name} {atLane(you.lane)}: <b className={wrTone(stat.wr) === 'up' ? 'mp-good' : wrTone(stat.wr) === 'down' ? 'mp-bad' : ''}>{pct(stat.wr)}</b> de vitória, {pct(stat.pr)} de escolha e {pct(stat.br)} de ban{tier ? `. Tier ${tier} no guia.` : '.'}
-            </p>
-          ) : (
-            <p>{champ ? `O Meta de hoje não traz números de ${champ.name} ${atLane(you.lane)}.` : 'Sem campeão reconhecido, não há o que buscar no Meta.'}</p>
-          )}
+          <h3>{metaTitle(rank)}</h3>
+          <p>{metaRuns(champ, you.lane, rank).map((r, i) => (typeof r === 'string' ? r : <b key={i} className={r.tone ? `mp-${r.tone}` : ''}>{r.t}</b>))}</p>
         </div>
       </div>
       </div>
@@ -277,15 +204,11 @@ function YouTab({ meta, rank, match, data, store }: { meta: Meta; rank: Rank; ma
 
 function TeamTab({ meta, data, onFace }: { meta: Meta; data: MatchData; onFace: (index: number) => void }) {
   const pairs = useMemo(() => lanePairs(data), [data]);
-  const name = (p: Player | null) => (p?.champion && meta.champions[p.champion]?.name) || (p ? laneLabel(p.lane) : '');
+  const name = (p: Player | null) => nameOf(meta, p);
+  const cards = useMemo(() => teamCards(meta, data), [meta, data]);
   const ally = teamSum(data, 'ally');
   const enemy = teamSum(data, 'enemy');
   const damage = ally.damage !== null && enemy.damage !== null;
-  const known = pairs.filter((p) => p.goldDiff !== null);
-  const best = known.length ? known.reduce((a, b) => (b.goldDiff! > a.goldDiff! ? b : a)) : null;
-  const worst = known.length ? known.reduce((a, b) => (b.goldDiff! < a.goldDiff! ? b : a)) : null;
-  const mostA = topDamage(data, 'ally');
-  const mostE = topDamage(data, 'enemy');
   const cell = (p: Player | null, index: number, side: 'ally' | 'enemy') =>
     p ? (
       <span className={`mp-who mp-who--${side} ${p.me ? 'me' : ''}`}>
@@ -340,24 +263,12 @@ function TeamTab({ meta, data, onFace }: { meta: Meta; data: MatchData; onFace: 
       </div>
       <p className="mp-fine">No meio, a diferença de ouro de cada rota. Toque em um retrato para trocar o campeão.</p>
       <div className="mp-cards mp-cards--3">
-        {best && best.goldDiff! > 0 && (
-          <div className="mp-card">
-            <h3>Rota que mais rendeu</h3>
-            <p>{laneLabel(best.lane)}: {name(best.ally)} terminou com {num(best.goldDiff!)} de ouro a mais que {name(best.enemy)}.</p>
+        {cards.map((c) => (
+          <div key={c.title} className="mp-card">
+            <h3>{c.title}</h3>
+            <p>{c.text}</p>
           </div>
-        )}
-        {worst && worst.goldDiff! < 0 && (
-          <div className="mp-card">
-            <h3>Rota que mais cedeu</h3>
-            <p>{laneLabel(worst.lane)}: {name(worst.ally)} terminou com {num(-worst.goldDiff!)} de ouro a menos que {name(worst.enemy)}.</p>
-          </div>
-        )}
-        {mostA && mostE && (
-          <div className="mp-card">
-            <h3>Quem fez o dano</h3>
-            <p>{name(mostA.player)} fez {Math.round(mostA.share)}% do dano do seu time. Do outro lado, {name(mostE.player)} fez {Math.round(mostE.share)}%.</p>
-          </div>
-        )}
+        ))}
       </div>
     </>
   );
@@ -365,22 +276,16 @@ function TeamTab({ meta, data, onFace }: { meta: Meta; data: MatchData; onFace: 
 
 // ---------- Ouro ----------
 
-const SOURCES: [keyof GoldFrom, string][] = [['kills', 'Abates'], ['minions', 'Tropas'], ['monsters', 'Monstros'], ['turrets', 'Torres']];
-
 function GoldTab({ meta, data }: { meta: Meta; data: MatchData }) {
   const sources = goldSources(data);
   const tops = topSources(data);
   if (!sources || !tops) return null;
   const peak = Math.max(1, ...SOURCES.flatMap(([k]) => [sources[k].ally, sources[k].enemy]));
-  const [gapKey, gapLabel] = SOURCES.reduce((a, b) => (Math.abs(sources[b[0]].diff) > Math.abs(sources[a[0]].diff) ? b : a));
-  const gap = sources[gapKey].diff;
-  const name = (p: Player) => (p.champion && meta.champions[p.champion]?.name) || laneLabel(p.lane);
+  const { key: gapKey, diff: gap } = goldGap(sources);
+  const name = (p: Player) => nameOf(meta, p);
   return (
     <>
-      <p className="mp-lead">
-        De onde veio o ouro de cada time.
-        {gap !== 0 && ` A maior diferença está em ${gapLabel.toLowerCase()}: ${num(Math.abs(gap))} a mais para o ${gap > 0 ? 'seu time' : 'inimigo'}.`}
-      </p>
+      <p className="mp-lead">{goldLead(sources)}</p>
       <div className="mp-srcs">
         {SOURCES.map(([key, label]) => (
           <div key={key} className={`mp-src ${key === gapKey && gap !== 0 ? 'on' : ''}`}>
@@ -396,34 +301,25 @@ function GoldTab({ meta, data }: { meta: Meta; data: MatchData }) {
           </div>
         ))}
       </div>
-      <p className="mp-fine">
-        Junto de cada fonte, o jogador de cada time que mais tirou ouro dela.
-        {data.timeline && ` Ouro final: ${num(data.timeline.allyGold)} do seu time e ${num(data.timeline.enemyGold)} do inimigo.`}
-      </p>
+      <p className="mp-fine">{goldFine(data)}</p>
     </>
   );
 }
 
 // ---------- Draft ----------
 
-const LINK_PT: Record<DraftLink['kind'], string> = { synergy: 'sinergia', edge: 'vantagem', threat: 'risco' };
-
 function DraftTab({ meta, rank, data }: { meta: Meta; rank: Rank; data: MatchData }) {
   const view = useMemo(() => draftView(meta, rank, data), [meta, rank, data]);
-  const elo = RANKS.find((r) => r.id === rank)?.label ?? '';
   const side = (c: Champion | null, team: 'ally' | 'enemy') => (
     <span className={`mp-who mp-who--${team}`}>
       <Face meta={meta} id={c?.id ?? null} size={28} />
       <span><b>{c?.name ?? 'Não reconhecido'}</b></span>
     </span>
   );
-  const wr = (v: number | null) => (v === null ? <span className="mp-dim">sem número</span> : <span className={wrTone(v) === 'up' ? 'mp-good' : wrTone(v) === 'down' ? 'mp-bad' : ''}>{pct(v)}</span>);
+  const wr = (v: number | null) => (v === null ? <span className="mp-dim">sem número</span> : <span className={wrClass(v) ? `mp-${wrClass(v)}` : ''}>{pct(v)}</span>);
   return (
     <>
-      <p className="mp-lead">
-        A taxa de vitória de cada campeão na rota em que jogou, no elo {elo}.
-        {view.allyWr !== null && view.enemyWr !== null && ` Média de quem tem número: ${pct(view.allyWr)} no seu time (${view.allyKnown} de 5) e ${pct(view.enemyWr)} no inimigo (${view.enemyKnown} de 5).`}
-      </p>
+      <p className="mp-lead">{draftLead(view, rank)}</p>
       <div className="mp-scrollx">
         <table className="mp-t mp-t--two mp-t--draft">
           <thead>
@@ -454,20 +350,14 @@ function DraftTab({ meta, rank, data }: { meta: Meta; rank: Rank; data: MatchDat
           {view.links.map((l, i) => (
             <li key={i}>
               <span className={`mp-tag mp-tag--${l.kind}`}>{LINK_PT[l.kind]}</span>
-              <p>
-                {l.kind === 'synergy'
-                  ? `${l.a.name} e ${l.b.name} combinam (${laneLabel(l.aLane)} e ${laneLabel(l.bLane)}).`
-                  : l.kind === 'edge'
-                    ? `${l.a.name}, do seu time, é counter de ${l.b.name} (${laneLabel(l.bLane)}).`
-                    : `${l.a.name}, do inimigo, é counter de ${l.b.name} (${laneLabel(l.bLane)}).`}
-              </p>
+              <p>{linkText(l)}</p>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mp-fine">Nenhuma sinergia e nenhum counter registrado entre estes dez campeões nas rotas em que jogaram.</p>
+        <p className="mp-fine">{NO_LINKS}</p>
       )}
-      <p className="mp-fine">Os números são do Meta de hoje ({fmtDate(meta.statsDate)}), não do dia da partida.</p>
+      <p className="mp-fine">{draftFine(meta)}</p>
     </>
   );
 }
@@ -490,19 +380,14 @@ function BuildTab({ meta, match, data }: { meta: Meta; match: Match; data: Match
   const label = (slug: string) => cat?.[slug]?.name ?? meta.items[slug]?.name ?? slug;
   return (
     <>
-      <p className="mp-lead">
-        {champ && view.guideLane
-          ? `Seu inventário no fim da partida contra o guia de ${champ.name} ${atLane(view.guideLane)}${view.tier ? `, tier ${view.tier} no Meta` : ''}.${view.exact ? '' : ` O Meta não tem guia de ${champ.name} para a rota em que você jogou.`}`
-          : 'Seu inventário no fim da partida. Sem guia do Meta para comparar.'}
-        {view.coreSize > 0 && cat && ` Você fechou ${view.coreHave} de ${view.coreSize} itens do núcleo.`}
-      </p>
+      <p className="mp-lead">{buildLead(champ, view, !!cat)}</p>
       <ul className="mp-items">
         {view.lines.map((l, i) => (
           <li key={i} className={`mp-item mp-item--${l.role}`}>
             {l.slug && l.img ? <img src={assetIcon('items', l.slug)} alt="" width="42" height="42" loading="lazy" /> : <span className="mp-item__none" aria-hidden="true" />}
             <b>{l.name}</b>
             <span>{l.cost !== null ? `${num(l.cost)} de ouro` : ''}</span>
-            {cat && <em>{BUILD_PT[l.role]}{l.towards ? ` de ${label(l.towards)}` : ''}</em>}
+            {cat && <em>{buildRole(l, label)}</em>}
           </li>
         ))}
       </ul>
@@ -520,11 +405,7 @@ function BuildTab({ meta, match, data }: { meta: Meta; match: Match; data: Match
           </ul>
         </>
       )}
-      <p className="mp-fine">
-        {cat === null && 'Não deu para abrir o catálogo de itens agora: os itens ficam sem ícone e sem comparação. '}
-        {view.total > 0 && `${num(view.total)} de ouro em itens no fim. `}
-        O print mostra o inventário do fim da partida, não a ordem de compra. O guia é o do Meta de hoje.
-      </p>
+      <p className="mp-fine">{buildFine(view, cat === null)}</p>
     </>
   );
 }
@@ -540,6 +421,8 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
   const [state, setState] = useState<'idle' | 'busy' | Failure>('idle');
   const [picking, setPicking] = useState<number | 'me' | null>(null);
   const [asking, setAsking] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const exportButton = useRef<HTMLButtonElement>(null);
   const [trouble, setTrouble] = useState('');
   const started = useRef(false);
   const tabs = useMemo(
@@ -552,9 +435,9 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
 
   // Antes de a janela aparecer na tela: senão, um atalho apertado nesse intervalo troca de sala com ela aberta
   useLayoutEffect(() => {
-    onOverlay(picking !== null);
+    onOverlay(picking !== null || exporting);
     return () => onOverlay(false);
-  }, [picking, onOverlay]);
+  }, [picking, exporting, onOverlay]);
 
   // Esc volta para a lista, a não ser que haja uma janela aberta por cima (escolher campeão, atalhos, perfil): aí ele é dela
   useEffect(() => {
@@ -598,6 +481,11 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
       () => setTrouble('Não deu para salvar a troca. Confira a conexão e tente de novo.'),
     );
   };
+  const closeExport = useCallback(() => {
+    setExporting(false);
+    // O foco volta para o botão que abriu a janela
+    requestAnimationFrame(() => exportButton.current?.focus());
+  }, []);
   const erase = () => store.remove(match.id).then(onBack, () => setTrouble('Não deu para apagar agora. Confira a conexão e tente de novo.'));
 
   const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -618,7 +506,7 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
     : id === 'draft' ? <DraftTab meta={meta} rank={rank} data={data} />
     : <BuildTab meta={meta} match={match} data={data} />;
 
-  const title = champ ? (match.lane ? `${champ.name} ${atLane(match.lane)}` : champ.name) : 'Partida';
+  const title = matchTitle(champ, match.lane);
   const eraser = (
     <div className="mp-erase">
       {asking ? (
@@ -639,20 +527,24 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
         {champ && <ChampArt className="mp-hero__art" champ={champ} atX={wide ? 0.62 : 0.5} atY={wide ? 0.42 : 0.3} />}
         <button className="mp-back" onClick={onBack} aria-label="Voltar para a Central de Partidas"><IconBack /></button>
         <div className="mp-hero__text">
-          <p className={`mp-eyebrow mt-result--${match.result}`}>
-            {RESULT_PT[match.result]}{data?.mode && /rank/i.test(data.mode) ? ' · Ranqueada' : ''}{data?.duration ? ` · ${fmtClock(data.duration)}` : ''}
-          </p>
+          <p className={`mp-eyebrow mt-result--${match.result}`}>{matchEyebrow(match)}</p>
           <h1>{title}</h1>
-          <p className="mp-hero__sub">
-            {match.kills} / {match.deaths} / {match.assists} · {num(match.gold)} de ouro{match.badge ? ` · ${match.badge.toUpperCase()}` : ''} · {when(match)}
-          </p>
+          <p className="mp-hero__sub">{matchSub(match)}</p>
         </div>
         {data && (
           <div className="mp-hero__side">
-            <div className="mp-lineup" aria-label="Os dois times">
-              {data.players.map((p, i) => p.team === 'ally' && <span key={i} className={p.me ? 'me' : ''}><Face meta={meta} id={p.champion} size={30} /></span>)}
-              <em>VS</em>
-              {data.players.map((p, i) => p.team === 'enemy' && <span key={i} className="enemy"><Face meta={meta} id={p.champion} size={30} /></span>)}
+            <div className="mp-hero__row">
+              <div className="mp-lineup" aria-label="Os dois times">
+                {data.players.map((p, i) => p.team === 'ally' && <span key={i} className={p.me ? 'me' : ''}><Face meta={meta} id={p.champion} size={30} /></span>)}
+                <em>VS</em>
+                {data.players.map((p, i) => p.team === 'enemy' && <span key={i} className="enemy"><Face meta={meta} id={p.champion} size={30} /></span>)}
+              </div>
+              <button ref={exportButton} type="button" className="mp-exp" aria-haspopup="dialog" aria-label="Exportar a análise como relatório em PDF" onClick={() => setExporting(true)}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                  <path d="M7 3h7l4 4v14H7Z" /><path d="M14 3v4h4" /><path d="M12.5 10.5v6M10 14l2.5 2.5L15 14" />
+                </svg>
+                <span>Exportar</span><b>PDF</b>
+              </button>
             </div>
             <dl className="mp-stats">
               {heads.map((h) => (
@@ -688,7 +580,7 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
                 <ol className="mp-notes">{analysis.notes.map((l, i) => <li key={i}><b>{i + 1}</b><p>{l}</p></li>)}</ol>
                 <h3 className="mp-h3"><Icon name="objetivo" size={16} /> Na próxima partida</h3>
                 <ol className="mp-notes mp-notes--plan">{analysis.actions.map((l, i) => <li key={i}><b>{i + 1}</b><p>{l}</p></li>)}</ol>
-                <p className="mp-fine">Análise escrita por IA a partir dos números desta partida. Ela não viu o jogo: confira com o que você lembra.</p>
+                <p className="mp-fine">{AI_NOTE}</p>
               </>
             ) : match.analysis ? (
               <div className="mp-raw">{match.analysis.split('\n').filter((l) => l.trim()).map((l, i) => <p key={i}>{l.replace(/\*\*/g, '')}</p>)}</div>
@@ -730,6 +622,7 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
         {data && !wide && eraser}
       </div>
 
+      {exporting && wrap(<ExportReport meta={meta} rank={rank} match={match} matches={store.matches} onClose={closeExport} />)}
       {picking !== null && wrap(<Picker meta={meta} rank={rank} title="Qual campeão?" taken={NONE} onPick={setChampion} onClose={() => setPicking(null)} />)}
     </article>
   );

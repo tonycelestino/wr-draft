@@ -70,6 +70,46 @@ export function series(tl: Timeline | null, duration: number | null): Series | n
 }
 
 /** Índices em que a curva muda de rumo: corta no ponto mais distante da reta entre as pontas, enquanto a distância passar de `eps`. */
+/** As medidas do gráfico da vantagem: até onde vão os eixos, as linhas de grade e os pontos que levam número escrito. */
+export interface ChartFrame {
+  /** Minuto em que o eixo do tempo termina. */
+  finish: number;
+  /** Vantagem, em milhares, no alto e no pé do gráfico (com a folga para os números). */
+  top: number;
+  bottom: number;
+  /** Linhas de grade da vantagem, em milhares. */
+  grid: number[];
+  /** Minutos marcados no eixo do tempo. */
+  ticks: number[];
+  /** Índices da curva com o número escrito: o ponto mais distante do zero e o fim. */
+  tags: number[];
+}
+
+export function chartFrame(curve: Series, duration: number | null): ChartFrame {
+  const finish = Math.max(curve.t[curve.t.length - 1], duration ? duration / 60 : 0, 1);
+  const high = Math.max(0, ...curve.v);
+  const low = Math.min(0, ...curve.v);
+  // Folga para o número do pico caber em cima da curva e o do fundo, embaixo
+  const room = (on: boolean) => Math.max(0.5, (high - low) * (on ? 0.24 : 0.1));
+  const top = high + room(high > 0);
+  const bottom = low - room(low < 0);
+  const y = (v: number) => ((top - v) / (top - bottom)) * 100;
+  // Degraus redondos, no máximo cinco linhas
+  const step = [0.5, 1, 2, 2.5, 5, 10, 20].find((s) => (top - bottom) / s <= 5) ?? 50;
+  const grid: number[] = [];
+  for (let v = Math.ceil(bottom / step) * step; v <= top; v += step) if (Math.abs(v) > 1e-9 && y(v) > 12 && y(v) < 97) grid.push(Math.round(v * 10) / 10);
+  const every = finish > 12 ? 5 : 2;
+  const ticks: number[] = [];
+  // O último degrau some quando encosta no fim da partida, que já tem o seu rótulo
+  for (let t = every; t < finish * 0.93; t += every) ticks.push(t);
+  let far = 1;
+  curve.v.forEach((v, i) => {
+    if (i && Math.abs(v) > Math.abs(curve.v[far])) far = i;
+  });
+  const end = curve.v.length - 1;
+  return { finish, top, bottom, grid, ticks, tags: far === end ? [end] : [far, end] };
+}
+
 function cuts({ t, v }: Series, from: number, to: number, eps: number, out: number[]) {
   let worst = 0;
   let at = -1;
