@@ -5,7 +5,8 @@ import { byRecent, merge, tidyMatch, toRow, type Match, type Merge, type MetaLit
 const client = () => import('../auth/supabase').then((m) => m.supabase);
 
 const key = (uid: string) => `wr-draft:matches:${uid}`;
-const COLUMNS = 'id, fingerprint, source, played_at, result, lane, champion, kills, deaths, assists, gold, badge, data, analysis, created_at';
+const BASE = 'id, fingerprint, source, played_at, result, lane, champion, kills, deaths, assists, gold, badge, data, analysis, created_at';
+const COLUMNS = `${BASE}, reading, report`;
 /** O arquivo guarda as partidas mais recentes; o retrospecto é sobre elas. */
 const KEEP = 500;
 
@@ -21,7 +22,7 @@ function read(uid: string, meta: MetaLite): Match[] | null {
   }
 }
 // A cópia do aparelho usa as mesmas colunas do servidor: um leitor só serve para os dois
-const stored = (m: Match) => ({ ...toRow(m, ''), user_id: undefined, analysis: m.analysis, created_at: m.createdAt });
+const stored = (m: Match) => ({ ...toRow(m, ''), user_id: undefined, analysis: m.analysis, reading: m.reading, report: m.report, created_at: m.createdAt });
 function write(uid: string, matches: Match[]) {
   try {
     localStorage.setItem(key(uid), JSON.stringify(matches.map(stored)));
@@ -33,7 +34,10 @@ function write(uid: string, matches: Match[]) {
 async function pull(uid: string, meta: MetaLite): Promise<Match[]> {
   const supabase = await client();
   if (!supabase) throw new Error('sem servidor');
-  const { data, error } = await supabase.from('matches').select(COLUMNS).eq('user_id', uid).order('created_at', { ascending: false }).limit(KEEP);
+  const rows = (columns: string) => supabase.from('matches').select(columns).eq('user_id', uid).order('created_at', { ascending: false }).limit(KEEP);
+  let { data, error } = await rows(COLUMNS);
+  // 42703: o servidor ainda não tem as colunas da leitura nova. A Central abre com o que ele tem.
+  if (error?.code === '42703') ({ data, error } = await rows(BASE));
   if (error) throw error;
   return tidy(data, meta);
 }
@@ -49,8 +53,8 @@ export interface MatchStore {
   /** Corrige uma partida do arquivo (um campeão trocado, por exemplo). Rejeita se o servidor não recebeu. */
   update: (match: Match) => Promise<void>;
   remove: (id: string) => Promise<void>;
-  /** A análise chegou: a função já gravou no servidor, aqui só entra na tela e na cópia do aparelho. */
-  setAnalysis: (id: string, analysis: string) => void;
+  /** A leitura chegou: a função já gravou no servidor, aqui só entra na tela e na cópia do aparelho. */
+  setAnalysis: (id: string, read: Pick<Match, 'analysis' | 'reading' | 'report'>) => void;
   retry: () => void;
 }
 
@@ -141,7 +145,10 @@ export function useMatches(uid: string | null, meta: MetaLite): MatchStore {
     [uid, put],
   );
 
-  const setAnalysis = useCallback((id: string, analysis: string) => put(list.current.map((m) => (m.id === id ? { ...m, analysis } : m))), [put]);
+  const setAnalysis = useCallback(
+    (id: string, read: Pick<Match, 'analysis' | 'reading' | 'report'>) => put(list.current.map((m) => (m.id === id ? { ...m, ...read } : m))),
+    [put],
+  );
 
   return { ...state, preview, add, update, remove, setAnalysis, retry: useCallback(() => setAttempt((n) => n + 1), []) };
 }

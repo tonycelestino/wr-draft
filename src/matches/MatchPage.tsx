@@ -7,13 +7,15 @@ import { assetIcon } from '../data';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/library';
 import type { Champion, Meta, Rank } from '../types';
-import { analyze, FAILURE_TEXT, MatchError, quotaLine, useMatchQuota, type Failure } from './api';
+import type { Claim } from '../../supabase/functions/matches/reading';
+import { analyze, MatchError, quotaLine, useMatchQuota, type Failure, type Redo } from './api';
 import { ExportReport } from './ExportReport';
 import { buildView, chartFrame, draftView, fetchCatalog, focusPhase, headlines, lanePairs, PHASE_PT, phaseMarks, phases, series, signed, teamSum, topSources, type Catalog, type Phase } from './insight';
 import { Face, num, RESULT_PT } from './parts';
+import { Claims, ReadingTabs, ReadingView, readingFailure, type Part } from './Reading';
 import {
-  AI_NOTE, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText, matchEyebrow, matchSub,
-  matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, pct, phaseText, phaseTitle, phaseWhen, rivalName, SOURCES, teamCards, wrClass, youLead, youRows,
+  AI_NOTE, ASK_LEAD, buildFine, buildLead, buildRole, diffText, draftFine, draftLead, EVIDENCE_PT, goldFine, goldGap, goldLead, historyText, historyTitle, killMarksNote, LINK_PT, linkText, matchEyebrow, matchSub,
+  matchTitle, metaRuns, metaTitle, minute, nameOf, NO_LINKS, OBJECTIVES_NOTE, OLD_NOTE, pct, phaseText, phaseTitle, phaseWhen, READING_WAIT, rivalName, SOURCES, teamCards, wrClass, youLead, youRows,
 } from './phrases';
 import { retrospect, type Match, type MatchData } from './stats';
 import type { MatchStore } from './useMatches';
@@ -37,12 +39,12 @@ interface Props {
 
 type TabId = 'tempo' | 'voce' | 'time' | 'ouro' | 'draft' | 'build';
 const TABS: { id: TabId; label: string; icon: IconName }[] = [
-  { id: 'tempo', label: 'Linha do tempo', icon: 'tempo' },
-  { id: 'voce', label: 'Você', icon: 'escolha' },
-  { id: 'time', label: 'Time', icon: 'aliados' },
-  { id: 'ouro', label: 'Ouro', icon: 'ouro' },
-  { id: 'draft', label: 'Draft', icon: 'draft' },
-  { id: 'build', label: 'Build', icon: 'itens' },
+  { id: 'tempo', label: EVIDENCE_PT.tempo, icon: 'tempo' },
+  { id: 'voce', label: EVIDENCE_PT.voce, icon: 'escolha' },
+  { id: 'time', label: EVIDENCE_PT.time, icon: 'aliados' },
+  { id: 'ouro', label: EVIDENCE_PT.ouro, icon: 'ouro' },
+  { id: 'draft', label: EVIDENCE_PT.draft, icon: 'draft' },
+  { id: 'build', label: EVIDENCE_PT.build, icon: 'itens' },
 ];
 
 /** A diferença de um número a favor (verde) ou contra (vermelho); `tone` 'none' quando mais não é melhor nem pior. */
@@ -53,11 +55,20 @@ function Diff({ value, unit = '', tone = 'more' }: { value: number; unit?: strin
 
 // ---------- Linha do tempo ----------
 
-function TimelineTab({ data, tl, result }: { data: MatchData; tl: Timeline; result: Match['result'] }) {
+/** `at`: o minuto da frase da leitura que o jogador tocou; o trecho que o contém abre selecionado. */
+function TimelineTab({ data, tl, result, at }: { data: MatchData; tl: Timeline; result: Match['result']; at: { minute: number; n: number } | null }) {
   const clip = useId();
   const curve = useMemo(() => series(tl, data.duration), [tl, data.duration]);
   const parts = useMemo(() => phases(tl, data.duration, result), [tl, data.duration, result]);
-  const [picked, setPicked] = useState(() => focusPhase(parts, result));
+  const phaseAt = useCallback((m: number) => parts.findIndex((p, i) => m >= p.from && (m < p.to || i === parts.length - 1)), [parts]);
+  const [picked, setPicked] = useState(() => {
+    const asked = at ? phaseAt(at.minute) : -1;
+    return asked >= 0 ? asked : focusPhase(parts, result);
+  });
+  useEffect(() => {
+    const asked = at ? phaseAt(at.minute) : -1;
+    if (asked >= 0) setPicked(asked);
+  }, [at, phaseAt]);
   const frame = useMemo(() => (curve ? chartFrame(curve, data.duration) : null), [curve, data.duration]);
   if (!curve || !frame) return null;
 
@@ -364,7 +375,7 @@ function DraftTab({ meta, rank, data }: { meta: Meta; rank: Rank; data: MatchDat
 
 // ---------- Build ----------
 
-function BuildTab({ meta, match, data }: { meta: Meta; match: Match; data: MatchData }) {
+function BuildTab({ meta, match, data, claims }: { meta: Meta; match: Match; data: MatchData; claims: Claim[] }) {
   const [cat, setCat] = useState<Catalog | null | undefined>(undefined);
   useEffect(() => {
     let alive = true;
@@ -381,6 +392,7 @@ function BuildTab({ meta, match, data }: { meta: Meta; match: Match; data: Match
   return (
     <>
       <p className="mp-lead">{buildLead(champ, view, !!cat)}</p>
+      {claims.length > 0 && <Claims claims={claims} label="O que a leitura diz do build" />}
       <ul className="mp-items">
         {view.lines.map((l, i) => (
           <li key={i} className={`mp-item mp-item--${l.role}`}>
@@ -424,6 +436,10 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
   const [exporting, setExporting] = useState(false);
   const exportButton = useRef<HTMLButtonElement>(null);
   const [trouble, setTrouble] = useState('');
+  /** A frase da leitura cuja evidência está aberta. */
+  const [evidence, setEvidence] = useState<{ index: number; minute: number | null; n: number } | null>(null);
+  /** A parte da leitura aberta no painel largo. */
+  const [part, setPart] = useState<Part>('leitura');
   const started = useRef(false);
   const tabs = useMemo(
     () => TABS.filter((t) => (t.id === 'tempo' ? !!data?.timeline?.lead.length : t.id === 'ouro' ? !!data && !!goldSources(data) : t.id === 'build' ? !!data?.items.length : !!data)),
@@ -448,16 +464,22 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack]);
 
-  const run = useCallback(() => {
-    setState('busy');
-    analyze(match.id).then(
-      (text) => {
-        store.setAnalysis(match.id, text);
-        setState('idle');
-      },
-      (err) => setState(err instanceof MatchError ? err.reason : 'error'),
-    );
-  }, [match.id, store]);
+  const run = useCallback(
+    (redo?: Redo) => {
+      setState('busy');
+      analyze(match.id, rank, redo).then(
+        (read) => {
+          store.setAnalysis(match.id, read);
+          setEvidence(null);
+          if (read.reading) setPart('leitura');
+          // Pediu a leitura nova e voltou só o texto antigo: o servidor ainda não tem a leitura nova
+          setState(redo && !read.reading ? 'error' : 'idle');
+        },
+        (err) => setState(err instanceof MatchError ? err.reason : 'error'),
+      );
+    },
+    [match.id, rank, store],
+  );
 
   // Partida recém-importada: a análise é o motivo de ela estar aqui
   useEffect(() => {
@@ -467,7 +489,25 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
     }
   }, [auto, data, match.analysis, run]);
 
+  const reading = data ? match.reading : null;
   const analysis = useMemo(() => (match.analysis ? parseAnalysis(match.analysis) : null), [match.analysis]);
+  const tabNames = useMemo(() => Object.fromEntries(tabs.map((t) => [t.id, t.label])), [tabs]);
+  const failure = state !== 'idle' && state !== 'busy' ? state : null;
+
+  // Tocar numa frase leva à evidência dela: a aba ao lado no painel, a seção mais abaixo no celular
+  const showEvidence = useCallback(
+    (claim: Claim, index: number) => {
+      if (!claim.at) return;
+      setEvidence((e) => ({ index, minute: claim.minute, n: (e?.n ?? 0) + 1 }));
+      setTab(claim.at);
+      if (!wide) {
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.getElementById(`${uid}-${claim.at}`)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      }
+    },
+    [wide, uid],
+  );
+  const at = evidence && evidence.minute !== null ? { minute: evidence.minute, n: evidence.n } : null;
   const heads = useMemo(() => (data ? headlines(data) : []), [data]);
 
   const setChampion = (id: string) => {
@@ -499,12 +539,12 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
 
   const body = (id: TabId) =>
     !data ? null
-    : id === 'tempo' ? (data.timeline && <TimelineTab data={data} tl={data.timeline} result={match.result} />)
+    : id === 'tempo' ? (data.timeline && <TimelineTab data={data} tl={data.timeline} result={match.result} at={at} />)
     : id === 'voce' ? <YouTab meta={meta} rank={rank} match={match} data={data} store={store} />
     : id === 'time' ? <TeamTab meta={meta} data={data} onFace={setPicking} />
     : id === 'ouro' ? <GoldTab meta={meta} data={data} />
     : id === 'draft' ? <DraftTab meta={meta} rank={rank} data={data} />
-    : <BuildTab meta={meta} match={match} data={data} />;
+    : <BuildTab meta={meta} match={match} data={data} claims={reading?.build ?? NO_CLAIMS} />;
 
   const title = matchTitle(champ, match.lane);
   const eraser = (
@@ -560,12 +600,16 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
       </header>
 
       <div className={`mp-cols ${data ? '' : 'mp-cols--solo'}`}>
-        <section className="mp-panel mp-read" aria-labelledby={`${uid}-read`}>
-          <div className="mp-panel__head">
-            <h2 id={`${uid}-read`}><Icon name="visao" size={18} /> Leitura</h2>
-            {data && analysis && <span className="muted">escrita por IA</span>}
-          </div>
-          <div className="mp-scroll">
+        <section className="mp-panel mp-read" aria-label="Leitura">
+          {reading && wide ? (
+            <ReadingTabs uid={uid} part={part} onPart={setPart} />
+          ) : (
+            <div className="mp-panel__head">
+              <h2><Icon name="visao" size={18} /> Leitura</h2>
+              {data && (reading || analysis) && <span className="muted">escrita por IA</span>}
+            </div>
+          )}
+          <div className="mp-scroll" {...(reading && wide ? { role: 'tabpanel', id: `${uid}-read-panel`, 'aria-labelledby': `${uid}-part-${part}` } : {})}>
             {trouble && <p className="notice">{trouble}</p>}
             {!champ && (
               <p className="notice">O campeão desta partida não foi reconhecido. <button className="link" onClick={() => setPicking(you ? 'me' : 0)}>Escolher campeão</button></p>
@@ -574,24 +618,44 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
               <p className="mp-lead">
                 Esta partida veio da lista de histórico, que só traz o seu placar. Para ver o placar completo, as evidências e a análise, importe os prints de detalhe dela: o app junta os dois.
               </p>
-            ) : analysis ? (
-              <>
-                <h3 className="mp-h3">Observações</h3>
-                <ol className="mp-notes">{analysis.notes.map((l, i) => <li key={i}><b>{i + 1}</b><p>{l}</p></li>)}</ol>
-                <h3 className="mp-h3"><Icon name="objetivo" size={16} /> Na próxima partida</h3>
-                <ol className="mp-notes mp-notes--plan">{analysis.actions.map((l, i) => <li key={i}><b>{i + 1}</b><p>{l}</p></li>)}</ol>
-                <p className="mp-fine">{AI_NOTE}</p>
-              </>
+            ) : reading ? (
+              <ReadingView
+                match={match} data={data} reading={reading} tabs={tabNames} wide={wide} part={part} onPart={setPart} busy={state === 'busy'} failure={failure}
+                quota={quota?.analysis ?? null} focus={evidence?.index ?? null} onEvidence={showEvidence} onRedo={run}
+              />
             ) : match.analysis ? (
-              <div className="mp-raw">{match.analysis.split('\n').filter((l) => l.trim()).map((l, i) => <p key={i}>{l.replace(/\*\*/g, '')}</p>)}</div>
+              <>
+                {/* Análise do formato anterior: a leitura nova só é escrita a pedido */}
+                <div className="mp-ask mp-upgrade">
+                  {failure && <p className="notice">{readingFailure(failure)}</p>}
+                  <p className="mp-fine">{OLD_NOTE}</p>
+                  {state === 'busy' ? (
+                    <p className="plan__wait mp-lead" role="status">{READING_WAIT}</p>
+                  ) : (
+                    <button className="btn btn--ghost" onClick={() => run({})} disabled={!you || quota?.analysis.left === 0}><span>Atualizar leitura</span></button>
+                  )}
+                  {quota && <p className={`quota ${quota.analysis.left ? '' : 'quota--out'}`}>{quotaLine(quota.analysis, ['leitura', 'leituras'])}</p>}
+                </div>
+                {analysis ? (
+                  <>
+                    <h3 className="mp-h3">Observações</h3>
+                    <ol className="mp-notes">{analysis.notes.map((l, i) => <li key={i}><b>{i + 1}</b><p>{l}</p></li>)}</ol>
+                    <h3 className="mp-h3"><Icon name="objetivo" size={16} /> Na próxima partida</h3>
+                    <ol className="mp-notes mp-notes--plan">{analysis.actions.map((l, i) => <li key={i}><b>{i + 1}</b><p>{l}</p></li>)}</ol>
+                    <p className="mp-fine">{AI_NOTE}</p>
+                  </>
+                ) : (
+                  <div className="mp-raw">{match.analysis.split('\n').filter((l) => l.trim()).map((l, i) => <p key={i}>{l.replace(/\*\*/g, '')}</p>)}</div>
+                )}
+              </>
             ) : state === 'busy' ? (
-              <p className="plan__wait mp-lead">Analisando a partida… leva cerca de 15 segundos.</p>
+              <p className="plan__wait mp-lead" role="status">{READING_WAIT}</p>
             ) : (
               <div className="mp-ask">
-                {state !== 'idle' && <p className="notice">{state === 'error' ? 'A análise falhou. Tente de novo.' : FAILURE_TEXT[state]}</p>}
-                <p className="mp-lead">Três observações com os números desta partida e duas ações para o próximo jogo.</p>
-                <button className="btn" onClick={run} disabled={!you || quota?.analysis.left === 0}><span>Analisar partida</span></button>
-                {quota && <p className={`quota ${quota.analysis.left ? '' : 'quota--out'}`}>{quotaLine(quota.analysis, ['análise', 'análises'])}</p>}
+                {failure && <p className="notice">{readingFailure(failure)}</p>}
+                <p className="mp-lead">{ASK_LEAD}</p>
+                <button className="btn" onClick={() => run()} disabled={!you || quota?.analysis.left === 0}><span>Analisar partida</span></button>
+                {quota && <p className={`quota ${quota.analysis.left ? '' : 'quota--out'}`}>{quotaLine(quota.analysis, ['leitura', 'leituras'])}</p>}
               </div>
             )}
             {(wide || !data) && eraser}
@@ -602,7 +666,7 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
           <section className="mp-panel mp-proof" aria-label="Evidências">
             <div className="mp-tabs" role="tablist" aria-label="Evidências" onKeyDown={onTabKey}>
               {tabs.map((t) => (
-                <button key={t.id} type="button" role="tab" id={`${uid}-${t.id}`} aria-selected={t.id === current.id} aria-controls={`${uid}-panel`} tabIndex={t.id === current.id ? 0 : -1} onClick={() => setTab(t.id)}>
+                <button key={t.id} type="button" role="tab" id={`${uid}-${t.id}`} aria-selected={t.id === current.id} aria-controls={`${uid}-panel`} tabIndex={t.id === current.id ? 0 : -1} onClick={() => { setTab(t.id); setEvidence(null); }}>
                   {t.label}
                 </button>
               ))}
@@ -629,3 +693,4 @@ export function MatchPage({ meta, rank, match, store, auto, wide, wrap, onOverla
 }
 
 const NONE: string[] = [];
+const NO_CLAIMS: Claim[] = [];

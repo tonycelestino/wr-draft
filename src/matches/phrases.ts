@@ -1,4 +1,5 @@
 import { fmtClock, goldSources, me as mine, rival as rivalOf, type GoldFrom, type Player, type Result, type Timeline } from '../../supabase/functions/matches/core';
+import type { Claim, Reading } from '../../supabase/functions/matches/reading';
 import { fmtDate, laneLabel, RANKS, wrTone } from '../data';
 import type { Champion, Lane, Meta, Rank } from '../types';
 import { atLane, BUILD_PT, lanePairs, PHASE_PT, signed, topDamage, type BuildLine, type BuildView, type DraftLink, type DraftView, type Phase, type PhaseMarks } from './insight';
@@ -217,4 +218,30 @@ export function buildFine(view: BuildView, failed: boolean): string {
 }
 
 export const AI_NOTE = 'Análise escrita por IA a partir dos números desta partida. Ela não viu o jogo: confira com o que você lembra.';
+
+// ---------- A leitura rica ----------
+
+/** O nome de cada aba de evidência, na página e no PDF. */
+export const EVIDENCE_PT: Record<NonNullable<Claim['at']>, string> = { tempo: 'Linha do tempo', voce: 'Você', time: 'Time', ouro: 'Ouro', draft: 'Draft', build: 'Build' };
+
+/** Com o que a leitura foi escrita. */
+export function readingMode(r: Reading): string {
+  const extra = [r.used.report ? 'o seu relato' : '', r.used.answer ? 'a sua resposta ao treinador' : ''].filter(Boolean);
+  if (!extra.length) return 'Escrita só com os prints.';
+  return `Escrita com os prints${extra.length > 1 ? `, ${extra[0]} e ${extra[1]}` : ` e ${extra[0]}`}.`;
+}
+/** A nota ao pé da leitura: o que é cada etiqueta e que a IA não viu o jogo. `told`: as frases do relato aparecem. */
+export const readingNote = (r: Reading, told = r.used.report || !!r.used.answer): string =>
+  `Cada frase diz de onde veio: dos números dos prints${told ? ', do que você contou' : ''} ou de uma hipótese que ainda falta confirmar. A leitura é escrita por IA e ela não viu o jogo: confira com o que você lembra.`;
+/** No PDF sem o relato: o que ficou de fora. */
+export const REPORT_LEFT_OUT = 'A leitura foi escrita com o seu relato. O relato e as frases que partem dele ficaram fora deste PDF.';
+export const EVIDENCE_HINT = { wide: 'Toque numa frase para ver a evidência ao lado.', narrow: 'Toque numa frase para ir até a evidência.' };
+/** Para onde a frase aponta: "Linha do tempo · minuto 19". */
+export const evidenceLabel = (c: Claim, tab: string): string => `${tab}${c.minute !== null ? ` · minuto ${c.minute}` : ''}`;
+export const TOLD_CTA = 'Os prints não mostram posição no mapa nem quem fez cada objetivo.';
+export const TOLD_HINT = 'Conte em poucas frases; a leitura cruza com os números. Chame os jogadores pelo campeão ou pela rota, sem apelidos. O texto vai para a IA junto com os números da partida.';
+export const OLD_NOTE = 'Esta análise é do formato anterior. A leitura nova diz de onde vem cada frase, aceita o seu relato e traz a crítica do build e um plano de três metas.';
+export const STALE_NOTE = 'Os campeões desta partida foram corrigidos depois desta leitura.';
+export const ASK_LEAD = 'Uma leitura com os números desta partida, a crítica do build e três metas para o próximo jogo.';
+export const READING_WAIT = 'Lendo a partida… leva de 10 a 30 segundos.';
 export const phaseLabel = (phase: Phase): string => PHASE_PT[phase.kind];

@@ -45,6 +45,10 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
   // Revisão de uma partida
   const [match, setMatch] = useState<MatchData | null>(null);
   const [naming, setNaming] = useState(false);
+  /** Os jogadores cujo campeão veio da IA, não dos retratos: é palpite, e a revisão marca com "?". */
+  const [guesses, setGuesses] = useState<number[]>([]);
+  /** Os retratos que a pessoa já escolheu à mão nesta revisão: o palpite que chegar depois não vale para eles. */
+  const chosen = useRef(new Set<number>());
   const [editing, setEditing] = useState<number | null>(null);
   // Revisão da lista de histórico
   const [rows, setRows] = useState<ListRow[]>([]);
@@ -122,14 +126,20 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
         ...(timeline && { timeline, screens: SCREENS.filter((s) => s === 'graph' || read.screens.includes(s)) }),
       };
       setMatch(match);
+      setGuesses([]);
+      chosen.current.clear();
       setStep('review');
       // Os campeões que os retratos não deram chegam em seguida, pela IA, enquanto a pessoa confere os números
       const board = res.scoreboard !== null && match.players.some((p) => !p.champion) ? sent[res.scoreboard] : null;
       if (board) {
+        const open = match.players.flatMap((p, i) => (p.champion ? [] : [i]));
         setNaming(true);
         shrink(board.file, NAMES_WIDTH)
           .then((shot) => readNames(shot, ctl.signal))
-          .then((names) => setMatch((m) => m && { ...m, players: m.players.map((p, i) => (p.champion ? p : { ...p, champion: names[i] ?? null })) }))
+          .then((names) => {
+            setMatch((m) => m && { ...m, players: m.players.map((p, i) => (p.champion ? p : { ...p, champion: names[i] ?? null })) });
+            setGuesses(open.filter((i) => names[i] && !chosen.current.has(i)));
+          })
           .catch(() => undefined)
           .finally(() => setNaming(false));
       }
@@ -278,7 +288,7 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
                     {match.players.map((p, i) => p.team === side && (
                       <li key={i} className={p.me ? 'me' : ''}>
                         <span className="mt-review__lane" title={laneLabel(p.lane)}><LaneIcon lane={p.lane} size={18} /></span>
-                        <button className="mt-review__face" onClick={() => setPicking(i)} aria-label={`${laneLabel(p.lane)}: ${p.champion ? meta.champions[p.champion]?.name : naming ? 'reconhecendo o campeão' : 'campeão não reconhecido'}. Trocar`}>
+                        <button className={`mt-review__face${guesses.includes(i) ? ' mt-review__face--guess' : ''}`} onClick={() => setPicking(i)} aria-label={`${laneLabel(p.lane)}: ${p.champion ? `${meta.champions[p.champion]?.name}${guesses.includes(i) ? ' (palpite da leitura)' : ''}` : naming ? 'reconhecendo o campeão' : 'campeão não reconhecido'}. Trocar`}>
                           <Face meta={meta} id={p.champion} size={40} />
                         </button>
                         {editing === i ? (
@@ -321,6 +331,12 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
                 <p className="notice">Faltou ler: {gaps.map((s) => SCREEN_PT[s]).join(', ')}. Sem {gaps.length > 1 ? 'essas telas' : 'essa tela'} a partida não é salva. <button className="link" onClick={back}>Escolher os prints de novo</button></p>
               )}
               {warnings.map((w) => <p key={w} className="notice mt-warn">{w}</p>)}
+              {guesses.length > 0 && (
+                <p className="notice mt-warn">
+                  {guesses.length === 1 ? 'Um campeão é um palpite da leitura' : `${guesses.length} campeões são palpites da leitura`}: confira {guesses.length === 1 ? 'o retrato marcado' : 'os retratos marcados'} com “?” e toque para trocar.{' '}
+                  <button className="link" onClick={() => setGuesses([])}>Estão certos</button>
+                </p>
+              )}
               {!naming && unknown > 0 && you?.champion && <p className="mt-small muted">{unknown === 1 ? 'Um campeão não foi reconhecido' : `${unknown} campeões não foram reconhecidos`}. Dá para salvar assim e escolher depois; a análise chama esses jogadores pela rota.</p>}
               {failure === 'save' && <p className="notice">Não deu para salvar. Confira a conexão e tente de novo: a leitura não se perde.</p>}
               <button className="paint" onClick={save} disabled={!ready || step === 'saving'}>
@@ -379,8 +395,11 @@ export function Import({ meta, rank, store, onClose, onSaved }: Props) {
           meta={meta} rank={rank} title="Qual campeão?" taken={NONE}
           lane={mode === 'detail' && match ? LANES[picking % 5] : undefined}
           onPick={(id) => {
-            if (mode === 'detail') patch(picking, { champion: id });
-            else {
+            if (mode === 'detail') {
+              patch(picking, { champion: id });
+              chosen.current.add(picking);
+              setGuesses((g) => g.filter((i) => i !== picking));
+            } else {
               setFilled(rows[picking].champion ? null : id);
               // Corrigir um palpite corrige as outras linhas com o mesmo palpite: são o mesmo retrato
               const guess = rows[picking].unsure ? rows[picking].champion : null;

@@ -1,24 +1,28 @@
-// Partidas: lê os prints do Wild Rift e escreve a análise de uma partida já salva.
+// Partidas: lê os prints do Wild Rift e escreve a leitura de uma partida já salva.
 // Os prints passam por aqui e não ficam guardados. As chaves ficam só aqui, como segredos da função (ANTHROPIC_API_KEY e OPENROUTER_API_KEY).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.25.0';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@^2.121.0';
-import {
-  ANALYSIS_SYSTEM, analysisPrompt, checks, listPrompt, me, namesPrompt, parseAnalysis, parseJson, READ_SYSTEM, readPrompt, scoreboardIndex, toMatch, toNames, toRows,
-  type MetaLite,
-} from './core.ts';
+import { checks, listPrompt, me, namesPrompt, parseJson, READ_SYSTEM, readPrompt, scoreboardIndex, toMatch, toNames, toRows, type MetaLite } from './core.ts';
+import type { Catalog } from './facts.ts';
 import { askOpenRouter, viaOpenRouter } from './openrouter.ts';
+import {
+  answerLabel, audit, inputKey, READING_SYSTEM, readingRequest, readingText, storedReading, tidyReport, toReading, type Reading, type ReadingRequest,
+} from './reading.ts';
+import { RANK_IDS, type CoachMeta } from './sheet.ts';
 
 // Ler números sai igual no modelo menor; reconhecer retrato, não. Todos foram medidos com prints reais.
 const READ_MODEL = Deno.env.get('MATCHES_READ_MODEL') ?? 'claude-haiku-5-5';
 const NAMES_MODEL = Deno.env.get('MATCHES_NAMES_MODEL') ?? 'claude-sonnet-5-6';
 // Com "/" no nome o modelo vai pela OpenRouter; sem, direto pela Anthropic
 const ANALYSIS_MODEL = Deno.env.get('MATCHES_ANALYSIS_MODEL') ?? 'openai/gpt-6.1-terra';
-/** Escreve a análise quando o modelo da OpenRouter falha, demora ou foge do formato. */
+/** Escreve a leitura quando o modelo da OpenRouter falha, demora, foge do formato ou cita número que não recebeu. */
 const ANALYSIS_BACKUP = 'claude-sonnet-5-6';
-/** Nos testes a resposta veio em até 4 segundos; passando disto, a reserva assume. */
+/** Nos testes a leitura veio em até 10 segundos; passando disto, a reserva assume. */
 const ANALYSIS_WAIT_MS = 25_000;
 const META_URL = Deno.env.get('META_URL') ?? 'https://tonycelestino.github.io/wr-draft/data/meta.json';
+/** O catálogo de itens mora ao lado do Meta, no site. */
+const ITEMS_URL = Deno.env.get('ITEMS_URL') ?? META_URL.replace(/meta\.json$/, 'items.json');
 /** Chamadas de cada tipo por usuário a cada 24 horas. */
 const DAILY_LIMIT = Number(Deno.env.get('MATCHES_DAILY_LIMIT') ?? 20);
 
@@ -44,6 +48,23 @@ async function loadMeta(): Promise<MetaLite> {
   const meta = (await res.json()) as MetaLite;
   metaCache = { at: Date.now(), meta };
   return meta;
+}
+
+let itemsCache: { at: number; items: Catalog | null } | null = null;
+/** O catálogo de itens. A leitura sai sem ele (só perde os detalhes dos itens), então falha aqui não derruba o pedido. */
+async function loadItems(): Promise<Catalog | null> {
+  if (itemsCache && Date.now() - itemsCache.at < 3_600_000) return itemsCache.items;
+  let items: Catalog | null = null;
+  try {
+    const res = await fetch(ITEMS_URL);
+    const body = res.ok ? await res.json() : null;
+    if (body?.items && typeof body.items === 'object') items = body.items as Catalog;
+  } catch (err) {
+    console.warn('itens', err instanceof Error ? err.message : err);
+  }
+  // Sem catálogo, tenta de novo em cinco minutos em vez de uma hora
+  itemsCache = { at: items ? Date.now() : Date.now() - 3_300_000, items };
+  return items;
 }
 
 interface Image {
@@ -83,20 +104,34 @@ async function ask(client: Anthropic, model: string, system: string, content: (I
   return { text, model: message.model, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens };
 }
 
-/** O texto da análise, pelo modelo escolhido. O da OpenRouter tem reserva: a pessoa recebe a análise mesmo sem ele. */
-async function writeAnalysis(client: Anthropic, prompt: string) {
+/**
+ * A leitura da partida, pelo modelo escolhido. Só vale a resposta que vem no formato e não cita número fora dos dados;
+ * o modelo da OpenRouter tem reserva, então a pessoa recebe a leitura mesmo quando ele falha.
+ */
+async function writeReading(client: Anthropic, req: ReadingRequest, told: boolean) {
+  const accept = (text: string): Reading | null => {
+    const reading = toReading(parseJson(text), { tabs: req.sheet.tabs, told });
+    if (!reading) return null;
+    const checked = audit(reading, req.sheet.ledger);
+    if (checked.dropped.length) console.warn('leitura: frases cortadas por número fora dos dados', checked.dropped.length);
+    return checked.reading;
+  };
   if (viaOpenRouter(ANALYSIS_MODEL)) {
     const key = Deno.env.get('OPENROUTER_API_KEY');
     try {
       if (!key) throw new Error('falta OPENROUTER_API_KEY');
-      const out = await askOpenRouter(key, ANALYSIS_MODEL, ANALYSIS_SYSTEM, prompt, 4000, ANALYSIS_WAIT_MS);
-      if (parseAnalysis(out.text)) return out;
+      const out = await askOpenRouter(key, ANALYSIS_MODEL, READING_SYSTEM, req.prompt, 4000, ANALYSIS_WAIT_MS);
+      const reading = accept(out.text);
+      if (reading) return { ...out, reading };
       throw new Error('fora do formato');
     } catch (err) {
-      console.warn(`análise: ${ANALYSIS_BACKUP} no lugar de ${ANALYSIS_MODEL}:`, err instanceof Error ? err.message : err);
+      console.warn(`leitura: ${ANALYSIS_BACKUP} no lugar de ${ANALYSIS_MODEL}:`, err instanceof Error ? err.message : err);
     }
   }
-  return { ...(await ask(client, viaOpenRouter(ANALYSIS_MODEL) ? ANALYSIS_BACKUP : ANALYSIS_MODEL, ANALYSIS_SYSTEM, [{ type: 'text', text: prompt }], 4000)), cost: null };
+  const out = await ask(client, viaOpenRouter(ANALYSIS_MODEL) ? ANALYSIS_BACKUP : ANALYSIS_MODEL, READING_SYSTEM, [{ type: 'text', text: req.prompt }], 6000);
+  const reading = accept(out.text);
+  if (!reading) throw new Refused('fora do formato');
+  return { ...out, cost: null as number | null, reading };
 }
 
 function modelError(err: unknown): Response {
@@ -159,27 +194,42 @@ Deno.serve(async (req) => {
   if (!apiKey) return fail(503, 'not_configured');
   const client = new Anthropic({ apiKey });
 
-  // ---- Análise de uma partida que já está salva ----
+  // ---- Leitura de uma partida que já está salva ----
   if (action === 'analyze') {
     if (typeof body.id !== 'string') return fail(400, 'input');
-    const { data: row, error } = await admin.from('matches').select('id, data, analysis').eq('id', body.id).eq('user_id', user.id).maybeSingle();
+    const { data: row, error } = await admin.from('matches').select('id, data, analysis, reading, report').eq('id', body.id).eq('user_id', user.id).maybeSingle();
     if (error) return fail(503, 'storage');
     if (!row) return fail(404, 'not_found');
-    if (row.analysis) return json(200, { analysis: row.analysis, cached: true });
-    // A linha foi escrita pelo navegador: passa pela mesma conferência da leitura antes de virar texto para o modelo
+    const before = storedReading(row.reading);
+    const redo = body.redo === true;
+    const cached = () => json(200, { analysis: row.analysis, reading: before, report: row.report ?? null, cached: true });
+    // Quem só abre a partida recebe o que já está salvo. A análise antiga só vira leitura nova a pedido.
+    if (row.analysis && !redo) return cached();
+    // A linha foi escrita pelo navegador: passa pela mesma conferência da leitura dos prints antes de virar texto para o modelo
     const match = toMatch(row.data, meta);
     if (!match || !me(match)) return fail(400, 'input');
+    // O relato e a resposta ao treinador só entram num pedido de refazer. Relato não enviado fica como está; vazio, sai.
+    const report = redo && body.report !== undefined ? tidyReport(body.report) : tidyReport(row.report);
+    const answered = redo ? answerLabel(before, body.answer) : null;
+    const key = inputKey(match, report, answered);
+    // A mesma partida, com os mesmos campeões, o mesmo relato e a mesma resposta, não é lida duas vezes
+    if (row.analysis && before?.key === key) return cached();
+    const rank = RANK_IDS.find((r) => r === body.rank) ?? 'diamond';
 
     const slot = await reserve(admin, user.id, 'analysis', ANALYSIS_MODEL);
     if (slot instanceof Response) return slot;
     try {
-      const out = await writeAnalysis(client, analysisPrompt(match, meta));
-      if (!out.text) throw new Refused('vazio');
-      console.log('matches', JSON.stringify({ kind: 'analysis', model: out.model, in: out.tokensIn, out: out.tokensOut, usd: out.cost }));
+      // O arquivo do Meta é o inteiro: tem as taxas de vitória e os guias de itens que a folha de fatos usa
+      const request = readingRequest(match, meta as unknown as CoachMeta, await loadItems(), rank, { report, answered });
+      const out = await writeReading(client, request, !!report || !!answered);
+      const reading: Reading = { ...out.reading, used: { report: !!report, answer: answered?.label ?? null }, key };
+      const analysis = readingText(reading);
+      console.log('matches', JSON.stringify({ kind: 'analysis', model: out.model, in: out.tokensIn, out: out.tokensOut, usd: out.cost, report: !!report, answer: !!answered }));
       await settle(admin, slot, out);
-      const { error: saveError } = await admin.from('matches').update({ analysis: out.text, analysis_model: out.model, analyzed_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', user.id);
+      const { error: saveError } = await admin.from('matches')
+        .update({ analysis, reading, report, analysis_model: out.model, analyzed_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', user.id);
       if (saveError) console.error('matches update', saveError.message);
-      return json(200, { analysis: out.text, cached: false });
+      return json(200, { analysis, reading, report, cached: false });
     } catch (err) {
       await release(admin, slot);
       return modelError(err);

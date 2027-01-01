@@ -1,7 +1,9 @@
 // As chamadas à função "matches": leitura dos prints e análise. Os prints vão reduzidos e não ficam guardados no servidor.
 import { useCallback, useEffect, useState } from 'react';
 import { quotaFrom, type Quota } from '../quota';
-import type { ListRow, MatchData } from './stats';
+import { storedReading, tidyReport } from '../../supabase/functions/matches/reading';
+import type { Rank } from '../types';
+import type { ListRow, Match, MatchData } from './stats';
 import type { Shot } from './image';
 
 /** Por que a chamada não deu certo; decide o aviso na tela. */
@@ -72,8 +74,19 @@ export const readNames = (shot: Shot, signal?: AbortSignal) =>
   call<{ champions: (string | null)[] }>({ action: 'names', image: send([shot])[0] }, signal).then((r) => r.champions);
 /** Lê prints da lista de histórico (até quatro por chamada). */
 export const readList = (shots: Shot[], signal?: AbortSignal) => call<{ rows: ListRow[] }>({ action: 'list', images: send(shots) }, signal).then((r) => r.rows);
-/** Pede a análise de uma partida já salva. A mesma partida não é analisada duas vezes. */
-export const analyze = (id: string, signal?: AbortSignal) => call<{ analysis: string }>({ action: 'analyze', id }, signal).then((r) => r.analysis);
+export interface Redo {
+  /** O relato do jogador; vazio tira o relato da leitura. Sem o campo, vale o relato já salvo. */
+  report?: string;
+  /** A resposta escolhida para a pergunta do treinador (a posição dela na lista). */
+  answer?: number;
+}
+/**
+ * Pede a leitura de uma partida já salva. A mesma partida não é lida duas vezes: só `redo` escreve uma leitura nova,
+ * e só quando o relato, a resposta ou os campeões mudaram (ou a análise salva é do formato antigo).
+ */
+export const analyze = (id: string, rank: Rank, redo?: Redo, signal?: AbortSignal): Promise<Pick<Match, 'analysis' | 'reading' | 'report'>> =>
+  call<{ analysis: string; reading?: unknown; report?: unknown }>({ action: 'analyze', id, rank, ...(redo ? { redo: true, ...redo } : {}) }, signal)
+    .then((r) => ({ analysis: r.analysis, reading: storedReading(r.reading), report: tidyReport(r.report) }));
 
 /** Quantos prints de lista cabem numa chamada (o mesmo teto da função). */
 export const LIST_BATCH = 4;

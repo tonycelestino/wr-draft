@@ -12,7 +12,7 @@
     <main>
       <a class="back" href="./"><img src="./icons/logo.svg" alt="" />WR Draft</a>
       <h1>Privacidade</h1>
-      <p class="date">Atualizada em 31 de dezembro de 2026.</p>
+      <p class="date">Atualizada em 1º de janeiro de 2027.</p>
       <p>O WR Draft é um projeto de fã, sem vínculo com a Riot Games. Esta página diz o que o app guarda, para quê, com quem isso passa e como apagar.</p>
       <p>Contato sobre dados pessoais: <a href="mailto:wrdraft@tonycelestino.com">wrdraft@tonycelestino.com</a>.</p>
 
@@ -22,7 +22,7 @@
         <li>Seu nome. Se você entra com o Google, também o que o Google envia do seu perfil, como o nome e o endereço da foto.</li>
         <li>O que você escolhe: avatar, rota principal, elo e favoritos por rota.</li>
         <li>As estratégias geradas, com o draft que as pediu.</li>
-        <li>As partidas que você importa: resultado, campeões, números e as análises. Os apelidos dos outros jogadores não são guardados.</li>
+        <li>As partidas que você importa: resultado, campeões, números, as leituras e o relato que você escrever sobre a partida. Os apelidos dos outros jogadores não são guardados.</li>
         <li>O registro de uso da IA nas partidas: quando, que tipo de pedido, qual modelo e quanto consumiu.</li>
       </ul>
 
@@ -31,12 +31,15 @@
 
       <h2>Prints e inteligência artificial</h2>
       <p>Os prints que você importa são reduzidos no aparelho e enviados ao nosso servidor e à Anthropic, que faz a leitura. O app não guarda as imagens. Um print pode mostrar apelidos, o seu e os de outros jogadores.</p>
-      <p>Para escrever uma estratégia ou uma análise, a Anthropic recebe os campeões, o draft ou os números da partida, sem o seu nome nem o seu e-mail. Ela trata o que recebe conforme a <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">política de privacidade dela</a>.</p>
+      <p>Para escrever uma estratégia, a Anthropic recebe os campeões e o draft.</p>
+      <p>Para escrever a leitura de uma partida, os campeões, os números da partida e o relato que você escrever vão para a OpenRouter, que os entrega ao modelo da OpenAI que escreve o texto. Se esse caminho falhar, quem escreve é a Anthropic. No relato, chame os jogadores pelo campeão ou pela rota, não pelo apelido.</p>
+      <p>Nenhuma delas recebe o seu nome nem o seu e-mail. Cada uma trata o que recebe conforme a própria política de privacidade: <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener">Anthropic</a>, <a href="https://openrouter.ai/privacy" target="_blank" rel="noopener">OpenRouter</a> e <a href="https://openai.com/policies/privacy-policy/" target="_blank" rel="noopener">OpenAI</a>.</p>
 
       <h2>Quem mais participa</h2>
       <ul>
         <li><b>Supabase</b>: contas, banco de dados (em São Paulo) e funções do servidor.</li>
-        <li><b>Anthropic</b>: a inteligência artificial.</li>
+        <li><b>Anthropic</b>: a inteligência artificial que lê os prints e escreve as estratégias.</li>
+        <li><b>OpenRouter e OpenAI</b>: a inteligência artificial que escreve a leitura das partidas.</li>
         <li><b>Google</b>: se você usar “Continuar com Google”, e para mostrar a sua foto do Google.</li>
         <li><b>Um serviço de envio de e-mail</b>: confirmação de conta e troca de senha.</li>
         <li><b>GitHub</b>: hospeda o app.</li>

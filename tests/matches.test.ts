@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  analysisPrompt, championId, checks, clock, fingerprint, goldSources, listDates, me, missing, namesPrompt, parseAnalysis, parseJson, readPrompt, rival,
-  listPrompt, scoreboardIndex, swing, toMatch, toNames, toRows, type MetaLite,
+  championId, checks, clock, fingerprint, goldSources, listDates, me, missing, namesPrompt, parseAnalysis, parseJson, readPrompt, rival,
+  listPrompt, scoreboardIndex, toMatch, toNames, toRows, type MetaLite,
 } from '../supabase/functions/matches/core';
 import { byRecent, extremes, fromDetail, fromRow, merge, retrospect, tidyMatch, toRow, type Match } from '../src/matches/stats';
 
@@ -145,12 +145,6 @@ describe('contas da partida', () => {
     expect(g.monsters.enemy).toBe(4700);
   });
 
-  it('acha a janela de até três minutos em que a vantagem mais mudou', () => {
-    expect(swing(read())).toEqual({ from: 12, to: 15, before: -3.2, after: -10.9 });
-    expect(swing(read({ tl: { ag: 1, eg: 1, lead: [0.2, 0.5, 0.1, -0.4] } }))).toBeNull();
-    expect(swing(read({ tl: null }))).toBeNull();
-  });
-
   it('a mesma partida dá a mesma chave, com os campeões corrigidos ou não; outra partida dá outra', () => {
     const a = read();
     const renamed = raw();
@@ -168,26 +162,6 @@ describe('pedidos ao modelo', () => {
     expect(readPrompt()).not.toContain('Master Yi');
     expect(readPrompt()).toContain('"sb"');
     expect(namesPrompt(meta)).toContain("Amumu, Blitzcrank, Kog'Maw");
-  });
-
-  it('a análise leva os dados conferidos, as somas por origem e a virada, sem nomes de campos curtos', () => {
-    const text = analysisPrompt(read(), meta);
-    expect(text).toContain('"champion":"Master Yi"');
-    expect(text).toContain('"me":true');
-    expect(text).toContain('"turrets_destroyed":{"ally":2100,"enemy":11700}');
-    expect(text).toContain('diferença total de ouro, inimigo menos aliado: 12462');
-    expect(text).toContain('de -3.2 para -10.9 mil, entre os minutos 12 e 15');
-    expect(text).toContain('"enemy_kills_at":["1:50","13:05","13:40"]');
-    expect(text).toContain('no máximo 180 palavras');
-  });
-
-  it('campeão não reconhecido entra na análise pela rota, e sem a página Gold não há somas', () => {
-    const r = raw();
-    r.players[8].c = null as unknown as string;
-    r.players.forEach((p) => ((p as Record<string, unknown>).gf = null));
-    const text = analysisPrompt(toMatch(r, meta)!, meta);
-    expect(text).toContain('"champion":"Dragão inimigo"');
-    expect(text).not.toContain('por origem');
   });
 
   it('separa a análise em observações e ações, e devolve null fora do formato', () => {
