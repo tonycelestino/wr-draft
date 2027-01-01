@@ -204,10 +204,15 @@ Há dois jeitos de importar, no botão **Importar prints**:
 
 O caminho de uma partida:
 
-1. O navegador reduz cada print para 1200 px de largura (`src/matches/image.ts`) e envia à função. Os prints não são guardados em lugar nenhum.
-2. A função lê os números (`read`) e devolve a partida já conferida por `toMatch` em `core.ts`: números em faixa, listas com teto, textos só como rótulo curto. O placar vai de novo, a 1800 px, para a chamada que dá nome aos dez retratos (`names`); retrato sem certeza volta em branco, não com um palpite.
+1. O navegador reconhece, sem IA, os dez campeões e o gráfico de ouro (`src/matches/look.ts` e `vision.ts`, explicados abaixo). Depois reduz os outros prints para 1200 px de largura (`src/matches/image.ts`) e envia à função. Os prints não são guardados em lugar nenhum.
+2. A função lê os números (`read`) e devolve a partida já conferida por `toMatch` em `core.ts`: números em faixa, listas com teto, textos só como rótulo curto. Só quando sobra campeão sem nome o placar vai de novo, a 1800 px, para a chamada `names`; retrato sem certeza volta em branco, não com um palpite.
 3. A tela de **revisão** mostra tudo antes de salvar: o jogador marca a própria linha, troca campeão pelo retrato, corrige números, e vê avisos quando as contas entre as telas não fecham (abates do time contra o placar, ouro do placar contra o gráfico). Sem as quatro telas obrigatórias a partida não é salva.
 4. O app grava a linha na tabela `matches` com a sessão do usuário (RLS) e pede a análise (`analyze`). A função relê a linha do banco, passa pela mesma conferência e monta o pedido no servidor com as contas prontas: soma do ouro de cada time por origem e a janela de até três minutos em que a vantagem mais mudou. A resposta são três observações com números da partida e duas ações para o próximo jogo.
+
+**O que é lido sem IA.** Cada leitura confere a si mesma e, na dúvida, deixa aquele pedaço para a IA.
+
+- *Campeões.* O app compara os retratos da tela Item (ou do placar) com os retratos oficiais do Wild Rift, guardados em `public/data/img/portraits.json`. O arquivo é montado por `scripts/portraits.mjs`, que roda junto com `npm run sync`. As posições em `LAYOUTS` foram medidas em prints de iPad; em outro formato de tela os nomes saem da chamada `names`, até alguém medir esse formato e acrescentar uma linha ali. Falta o retrato do Aphelios na fonte oficial.
+- *Gráfico de ouro.* Os pontos brancos dão a curva, as etiquetas da esquerda dão a escala, e a cor dos ícones separa abates e objetivos dos dois times. O jogo marca os pontos perto do meio de cada minuto; o app guarda o valor no fim de cada minuto, tirado da reta entre dois pontos. O resultado só vale se a duração e o ouro final combinarem com as outras telas; senão a leitura é refeita com o gráfico junto, o que gasta mais uma do limite do dia.
 
 O que fica guardado são números, rotas e ids de campeão. Não existe campo para apelido de jogador, nem no banco nem no pedido ao modelo.
 
@@ -222,6 +227,8 @@ O que fica guardado são números, rotas e ids de campeão. Não existe campo pa
 | Escrever a análise | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
 | **Uma partida inteira** | | soma das três chamadas, medidas em separado | **cerca de US$ 0,03** |
 | Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | números iguais aos da medição anterior nas 30 linhas de dois trios de prints; campeão nomeado nas 50 linhas de 10 prints, igual em 2 rodadas, com 1 nome errado (marcado como palpite); 12 a 15 s | US$ 0,025 |
+
+Com os campeões e o gráfico lidos no aparelho, a chamada de nomes some e a leitura fica menor. Medido pela OpenRouter em 01/01/2027, com os prints de uma partida: a leitura caiu de US$ 0,0032 para US$ 0,0020, e a partida inteira de cerca de US$ 0,035 para US$ 0,018.
 
 O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad): em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
 
