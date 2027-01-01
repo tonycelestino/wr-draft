@@ -1,17 +1,23 @@
 // Partidas: lê os prints do Wild Rift e escreve a análise de uma partida já salva.
-// Os prints passam por aqui e não ficam guardados. A chave da Anthropic fica só aqui, como segredo da função (ANTHROPIC_API_KEY).
+// Os prints passam por aqui e não ficam guardados. As chaves ficam só aqui, como segredos da função (ANTHROPIC_API_KEY e OPENROUTER_API_KEY).
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Anthropic from 'npm:@anthropic-ai/sdk@^1.25.0';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@^2.121.0';
 import {
-  ANALYSIS_SYSTEM, analysisPrompt, checks, listPrompt, me, namesPrompt, parseJson, READ_SYSTEM, readPrompt, scoreboardIndex, toMatch, toNames, toRows,
+  ANALYSIS_SYSTEM, analysisPrompt, checks, listPrompt, me, namesPrompt, parseAnalysis, parseJson, READ_SYSTEM, readPrompt, scoreboardIndex, toMatch, toNames, toRows,
   type MetaLite,
 } from './core.ts';
+import { askOpenRouter, viaOpenRouter } from './openrouter.ts';
 
-// Ler números sai igual no modelo menor; reconhecer retrato e escrever a análise, não. Os três foram medidos com prints reais.
+// Ler números sai igual no modelo menor; reconhecer retrato, não. Todos foram medidos com prints reais.
 const READ_MODEL = Deno.env.get('MATCHES_READ_MODEL') ?? 'claude-haiku-5-5';
 const NAMES_MODEL = Deno.env.get('MATCHES_NAMES_MODEL') ?? 'claude-sonnet-5-6';
-const ANALYSIS_MODEL = Deno.env.get('MATCHES_ANALYSIS_MODEL') ?? 'claude-sonnet-5-6';
+// Com "/" no nome o modelo vai pela OpenRouter; sem, direto pela Anthropic
+const ANALYSIS_MODEL = Deno.env.get('MATCHES_ANALYSIS_MODEL') ?? 'openai/gpt-6.1-terra';
+/** Escreve a análise quando o modelo da OpenRouter falha, demora ou foge do formato. */
+const ANALYSIS_BACKUP = 'claude-sonnet-5-6';
+/** Nos testes a resposta veio em até 4 segundos; passando disto, a reserva assume. */
+const ANALYSIS_WAIT_MS = 25_000;
 const META_URL = Deno.env.get('META_URL') ?? 'https://tonycelestino.github.io/wr-draft/data/meta.json';
 /** Chamadas de cada tipo por usuário a cada 24 horas. */
 const DAILY_LIMIT = Number(Deno.env.get('MATCHES_DAILY_LIMIT') ?? 20);
@@ -75,6 +81,22 @@ async function ask(client: Anthropic, model: string, system: string, content: (I
   if (message.stop_reason !== 'end_turn') throw new Refused(String(message.stop_reason));
   const text = message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').trim();
   return { text, model: message.model, tokensIn: message.usage.input_tokens, tokensOut: message.usage.output_tokens };
+}
+
+/** O texto da análise, pelo modelo escolhido. O da OpenRouter tem reserva: a pessoa recebe a análise mesmo sem ele. */
+async function writeAnalysis(client: Anthropic, prompt: string) {
+  if (viaOpenRouter(ANALYSIS_MODEL)) {
+    const key = Deno.env.get('OPENROUTER_API_KEY');
+    try {
+      if (!key) throw new Error('falta OPENROUTER_API_KEY');
+      const out = await askOpenRouter(key, ANALYSIS_MODEL, ANALYSIS_SYSTEM, prompt, 4000, ANALYSIS_WAIT_MS);
+      if (parseAnalysis(out.text)) return out;
+      throw new Error('fora do formato');
+    } catch (err) {
+      console.warn(`análise: ${ANALYSIS_BACKUP} no lugar de ${ANALYSIS_MODEL}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  return { ...(await ask(client, viaOpenRouter(ANALYSIS_MODEL) ? ANALYSIS_BACKUP : ANALYSIS_MODEL, ANALYSIS_SYSTEM, [{ type: 'text', text: prompt }], 4000)), cost: null };
 }
 
 function modelError(err: unknown): Response {
@@ -151,9 +173,9 @@ Deno.serve(async (req) => {
     const slot = await reserve(admin, user.id, 'analysis', ANALYSIS_MODEL);
     if (slot instanceof Response) return slot;
     try {
-      const out = await ask(client, ANALYSIS_MODEL, ANALYSIS_SYSTEM, [{ type: 'text', text: analysisPrompt(match, meta) }], 4000);
+      const out = await writeAnalysis(client, analysisPrompt(match, meta));
       if (!out.text) throw new Refused('vazio');
-      console.log('matches', JSON.stringify({ kind: 'analysis', model: out.model, in: out.tokensIn, out: out.tokensOut }));
+      console.log('matches', JSON.stringify({ kind: 'analysis', model: out.model, in: out.tokensIn, out: out.tokensOut, usd: out.cost }));
       await settle(admin, slot, out);
       const { error: saveError } = await admin.from('matches').update({ analysis: out.text, analysis_model: out.model, analyzed_at: new Date().toISOString() }).eq('id', row.id).eq('user_id', user.id);
       if (saveError) console.error('matches update', saveError.message);

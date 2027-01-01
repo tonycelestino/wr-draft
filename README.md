@@ -224,11 +224,14 @@ O que fica guardado são números, rotas e ids de campeão. Não existe campo pa
 | --- | --- | --- | --- |
 | Ler os números de uma partida (5 prints) | `claude-haiku-5-5` | 160 de 160 campos certos em 3 rodadas, com os prints fora de ordem; 32 a 39 s | US$ 0,005 |
 | Dar nome aos 10 campeões do placar | `claude-sonnet-5-6` | 9 de 10 nomeados e 1 em branco, igual em 2 rodadas; 6 a 8 s | US$ 0,012 |
-| Escrever a análise | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
-| **Uma partida inteira** | | soma das três chamadas, medidas em separado | **cerca de US$ 0,03** |
+| Escrever a análise | `openai/gpt-6.1-terra`, pela OpenRouter | formato certo em 9 de 9 (3 partidas, em 01/01/2027, com a função rodando localmente); cerca de 4 s | US$ 0,0035 a 0,0039 |
+| Escrever a análise, de reserva | `claude-sonnet-5-6` | formato certo e origem do ouro citada em 3 de 3; 8 a 11 s | US$ 0,015 a 0,016 |
+| **Uma partida inteira** | | leitura sem o gráfico (US$ 0,0020) e análise, medidas em separado; campeões reconhecidos no aparelho | **cerca de US$ 0,006** |
 | Ler 3 prints da lista (15 partidas) | `claude-sonnet-5-6` | números iguais aos da medição anterior nas 30 linhas de dois trios de prints; campeão nomeado nas 50 linhas de 10 prints, igual em 2 rodadas, com 1 nome errado (marcado como palpite); 12 a 15 s | US$ 0,025 |
 
-Com os campeões e o gráfico lidos no aparelho, a chamada de nomes some e a leitura fica menor. Medido pela OpenRouter em 01/01/2027, com os prints de uma partida: a leitura caiu de US$ 0,0032 para US$ 0,0020, e a partida inteira de cerca de US$ 0,035 para US$ 0,018.
+Com os campeões e o gráfico lidos no aparelho, a chamada de nomes some e a leitura fica menor: caiu de US$ 0,0032 para US$ 0,0020, medido pela OpenRouter em 01/01/2027.
+
+**A análise tem reserva.** Se a OpenRouter falhar, passar de 25 segundos ou devolver um texto fora do formato, ou se faltar a chave dela, o `claude-sonnet-5-6` escreve no lugar, direto pela Anthropic. O motivo fica no log da função, e a coluna `analysis_model` diz quem escreveu cada análise. Na comparação entre modelos, o Terra afirmou menos coisas sem base nos dados que o Sonnet, mas o texto é mais genérico (utilidade 3,5 contra 4,3, de 5).
 
 O modelo menor lê números tão bem quanto os maiores, mas deixou quase todos os retratos sem nome; por isso os nomes vão separados. Os números foram conferidos campo a campo contra os prints; os nomes dos campeões não têm gabarito conferido, só a contagem de quantos vieram. A medição foi feita num layout só (iPad): em outro aparelho a leitura pode se sair diferente, e a revisão existe para isso.
 
@@ -238,7 +241,8 @@ Limite de 20 chamadas de cada tipo por usuário a cada 24 horas (tabela `match_c
 | --- | --- | --- |
 | `MATCHES_READ_MODEL` | não | Modelo que lê os números (padrão `claude-haiku-5-5`). |
 | `MATCHES_NAMES_MODEL` | não | Modelo que dá nome aos retratos e lê a lista de histórico (padrão `claude-sonnet-5-6`). |
-| `MATCHES_ANALYSIS_MODEL` | não | Modelo que escreve a análise (padrão `claude-sonnet-5-6`). |
+| `OPENROUTER_API_KEY` | para o Terra | Chave da OpenRouter. Sem ela, a análise sai pelo Sonnet. |
+| `MATCHES_ANALYSIS_MODEL` | não | Modelo que escreve a análise (padrão `openai/gpt-6.1-terra`). Com `/` no nome vai pela OpenRouter; para voltar ao Sonnet, use `claude-sonnet-5-6`. |
 | `MATCHES_DAILY_LIMIT` | não | Limite diário por usuário e por tipo de chamada (padrão 20). Se mudar, defina `VITE_MATCHES_DAILY_LIMIT` igual no build. |
 
 Para publicar: aplicar `supabase/migrations/20261231120000_matches.sql` e `supabase functions deploy matches --no-verify-jwt` (a função confere o login no próprio código). Enquanto a função não estiver publicada, a aba abre e mostra o arquivo, e a importação avisa que a leitura ainda não está ligada. `tests/matches.test.ts` cobre a conferência, as contas e o arquivo; `e2e/partidas.e2e.ts` percorre a importação inteira com o servidor simulado.
