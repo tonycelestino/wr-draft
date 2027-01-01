@@ -48,7 +48,7 @@ const FS_PLATE = `${COMMON}
 uniform sampler2D uCol, uMat, uBg, uMid;
 uniform vec2 uImg, uFocus, uAt, uPar, uRimDir;
 uniform float uZoom, uFgZoom, uBlurBg, uBlurFg, uMidOn, uAlpha;
-uniform vec4 uClip, uRev, uGrade, uRim;
+uniform vec4 uClip, uBand, uRev, uGrade, uRim;
 uniform vec3 uInk, uTint;
 uniform int uN;
 uniform vec4 uA[6], uB[6], uC[6];
@@ -84,6 +84,10 @@ void main() {
   float xs = p.x + (p.y - uRes.y * 0.5) * uClip.z;
   float wob = (vnoise(vec2(p.y * 0.012, uRev.z * 9.0)) - 0.5) * uClip.w;
   float a = smoothstep(0.0, 2.0, xs - uClip.x + wob) * smoothstep(0.0, 2.0, uClip.y - xs - wob) * uAlpha;
+  // Faixa horizontal inclinada (o formato em pé empilha as artes em vez de pôr lado a lado).
+  float ys = p.y + (p.x - uRes.x * 0.5) * uBand.z;
+  float wobY = (vnoise(vec2(p.x * 0.012, uRev.z * 9.0 + 3.0)) - 0.5) * uBand.w;
+  a *= smoothstep(0.0, 2.0, ys - uBand.x + wobY) * smoothstep(0.0, 2.0, uBand.y - ys - wobY);
   if (a <= 0.001) { o = vec4(0.0); return; }
   float front = 0.0;
   if (uRev.x < 1.0) { vec2 r = bands(p, uRev.x, uRev.y, uRev.z); a *= r.x; front = r.y; }
@@ -221,7 +225,7 @@ function strokeUniforms(gl, u, strokes, max) {
 
 const PLATE = {
   focus: [0.5, 0.3], at: [W / 2, H * 0.42], zoom: 1.7, par: [0, 0], fgZoom: 1.035,
-  blurBg: 0, blurFg: 0, clip: [-1e5, 1e5, 0, 0], bounds: null,
+  blurBg: 0, blurFg: 0, clip: [-1e5, 1e5, 0, 0], band: [-1e5, 1e5, 0, 0], bounds: null,
   reveal: 1, angle: 0, seed: 1, hide: 0, ink: 'hextec',
   tint: 'fuligem', tintAmt: 0, expo: 1, desat: 0, paint: 1,
   rim: 'hextec', rimAmt: 0, rimDir: [7, 2], alpha: 1, strokes: [], mid: 0,
@@ -279,6 +283,7 @@ export function createBack(canvas) {
       gl.uniform1f(u.uBlurFg, o.blurFg);
       gl.uniform1f(u.uAlpha, o.alpha);
       gl.uniform4f(u.uClip, ...o.clip);
+      gl.uniform4f(u.uBand, ...o.band);
       gl.uniform4f(u.uRev, o.reveal, o.angle, o.seed, o.hide);
       gl.uniform4f(u.uGrade, o.tintAmt, o.expo, o.desat, o.paint);
       gl.uniform4f(u.uRim, ...gl3(o.rim), o.rimAmt);

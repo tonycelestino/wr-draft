@@ -96,7 +96,7 @@ export function makeScreen(names, { w = 1440, hgt = 810, cls = '', dir = 'shots'
 }
 
 /** Converte "texto com *destaque*" em linhas com palavras animáveis. */
-function lines(el, texts, color) {
+export function lines(el, texts, color) {
   const bits = [];
   for (const text of texts) {
     const ln = h('span.ln');

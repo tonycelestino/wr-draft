@@ -11,6 +11,15 @@ node promo/tools/render.mjs          # 1920×1080, 60 fps -> promo/out/video.mp4
 node promo/tools/mix.mjs --mux       # comprime e junta o áudio em promo/out/wr-draft-promo-16x9.mp4 (~95 MB)
 ```
 
+O mesmo roteiro sai em pé, para o Instagram (1080×1920), com `--v 9x16`:
+
+```
+node promo/tools/render.mjs --v 9x16       # -> promo/out/video-9x16.mp4
+node promo/tools/mix.mjs --mux --v 9x16    # -> promo/out/wr-draft-promo-9x16.mp4 (o áudio é o mesmo)
+```
+
+No tocador, os links 16:9 e 9:16 trocam o formato (`?v=9x16`).
+
 Para conferir sem renderizar tudo: `node promo/tools/render.mjs --at 8.4,12.3,30.9` salva esses instantes
 em `promo/out/stills`; `--from 20 --to 24` renderiza só um trecho.
 
@@ -18,7 +27,7 @@ em `promo/out/stills`; `--from 20 --to 24` renderiza só um trecho.
 
 | Onde | O quê |
 | --- | --- |
-| `src/scenes.js` | O roteiro: uma função por cena, com os tempos. A trilha está a 120 BPM, então os cortes caem em múltiplos de 0,5 s. |
+| `src/scenes.js` | O roteiro: uma função por cena, com os tempos. A trilha está a 120 BPM, então os cortes caem em múltiplos de 0,5 s. Cada cena tem duas composições, escolhidas com `pv(deitado, em pé)`; em pé, o que importa fica entre 250 e 1500 px de altura, fora da interface do Instagram. |
 | `src/gl.js` | A pintura em WebGL: as artes em camadas (fundo, pinceladas, letreiro, personagem) com paralaxe, foco e revelação a pincel; por cima, as transições de tinta. |
 | `src/stage.js` | Peças de palco: tela do app com câmera 3D, bloco de título, recado à mão, logo. |
 | `src/cues.js` | Os efeitos sonoros e os instantes em que tocam. |

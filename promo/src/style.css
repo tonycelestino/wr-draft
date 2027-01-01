@@ -1,4 +1,4 @@
-/* Palco fixo de 1920×1080. A identidade é a do app: fuligem, latão, Hextec para aliados, Cintila para inimigos. */
+/* Palco fixo de 1920×1080 (ou 1080×1920 com a classe .portrait). A identidade é a do app: fuligem, latão, Hextec para aliados, Cintila para inimigos. */
 :root {
   --bg: #0b0a14;
   --panel: #15131f;
@@ -20,9 +20,9 @@
 html, body { height: 100%; background: #050409; overflow: hidden; }
 body { color: var(--text); font: 500 24px/1.4 var(--body); -webkit-font-smoothing: antialiased; }
 
-#fit { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--bg); }
+#fit { position: absolute; left: 0; top: 0; width: var(--W, 1920px); height: var(--H, 1080px); transform-origin: 0 0; overflow: hidden; background: var(--bg); }
 #stage { position: absolute; inset: 0; }
-canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+canvas { position: absolute; inset: 0; width: var(--W, 1920px); height: var(--H, 1080px); display: block; }
 #back { z-index: 0; }
 #dom { position: absolute; inset: 0; z-index: 1; }
 #front { z-index: 3; pointer-events: none; }
@@ -37,6 +37,7 @@ canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: b
 #player button { width: 40px; height: 32px; border: 1px solid var(--gold); background: none; color: var(--gold-hi); cursor: pointer; }
 #player input { flex: 1; accent-color: var(--gold); }
 #player output { width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+#player a { color: var(--gold-hi); text-decoration: none; border-bottom: 1px solid var(--gold); }
 
 .scene { position: absolute; inset: 0; perspective: 2400px; perspective-origin: 50% 46%; }
 .abs { position: absolute; left: 0; top: 0; }
@@ -89,7 +90,7 @@ canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: b
 
 /* Marca */
 .half { position: absolute; top: -10%; bottom: -10%; width: 1700px; background: var(--bg); transform-origin: 50% 44.5%; }
-.half--l { right: 959px; } .half--r { left: 959px; }
+.half--l { right: calc(var(--W, 1920px) / 2 - 1px); } .half--r { left: calc(var(--W, 1920px) / 2 - 1px); }
 .half::after { content: ''; position: absolute; top: 0; bottom: 0; width: 3px; opacity: var(--seam, 0); }
 .half--l::after { right: 0; background: var(--ally); box-shadow: 0 0 34px 4px rgba(76, 203, 245, 0.6); }
 .half--r::after { left: 0; background: var(--enemy); box-shadow: 0 0 34px 4px rgba(245, 83, 159, 0.6); }
@@ -121,3 +122,29 @@ canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: b
 
 /* Recapitulação */
 .recap { position: absolute; left: 0; right: 0; top: 330px; text-align: center; font: 700 400px/1 var(--display); text-transform: uppercase; color: var(--text); letter-spacing: 0.01em; text-shadow: 0 10px 70px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.8); }
+
+/* ───────────── Formato em pé (9:16). O que importa fica entre 250 e 1500 px de altura: fora disso o Instagram cobre com a interface. */
+.portrait .scene { perspective-origin: 50% 33%; }
+.portrait #vig { background: radial-gradient(ellipse 92% 70% at 50% 46%, transparent 55%, rgba(4, 3, 9, 0.62) 100%); }
+.portrait .scrim { background: linear-gradient(0deg, rgba(11, 10, 20, 0.98) 0%, rgba(11, 10, 20, 0.97) 44%, rgba(11, 10, 20, 0.72) 51%, rgba(11, 10, 20, 0) 61%); }
+.portrait .ttl { left: 70px; right: 70px; bottom: 430px; }
+.portrait .ttl__k { font-size: 30px; }
+.portrait .ttl__k b { font-size: 46px; }
+.portrait .ttl__h { font-size: 96px; margin-top: 22px; }
+.portrait .ttl__s { font-size: 33px; margin-top: 24px; }
+.portrait .ttl__s .ln { white-space: normal; text-wrap: balance; }
+.portrait .slot { top: 0; left: -80px; width: 1240px; height: 0; border-left: 0; border-top: 2px solid rgba(76, 203, 245, 0.28); }
+.portrait .slot--me { border: 0; }
+.portrait .clock { font-size: 150px; }
+.portrait .rift { left: -80px; top: 957px; width: 1240px; height: 6px; background: linear-gradient(90deg, transparent, #fff1c9 30%, #fff1c9 70%, transparent); }
+.portrait .side { font-size: 58px; }
+.portrait .word { font-size: 176px; }
+.portrait .claim { font-size: 38px; line-height: 1.7; letter-spacing: 0.36em; }
+.portrait .chips { flex-wrap: wrap; left: 40px; right: 40px; gap: 24px 22px; }
+.portrait .chip { font-size: 50px; padding: 22px 36px 20px; }
+.portrait .tag { font-size: 104px; line-height: 1.1; }
+.portrait .cta { flex-direction: column; gap: 40px; }
+.portrait .cta__go { font-size: 78px; }
+.portrait .cta__url { width: 640px; }
+.portrait .legal { left: 80px; right: 80px; bottom: 236px; font-size: 21px; }
+.portrait .recap { top: 620px; font-size: 250px; }

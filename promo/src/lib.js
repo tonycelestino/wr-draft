@@ -1,7 +1,11 @@
 // Matemática, curvas e pequenos ajudantes de DOM. Tudo aqui é função do tempo: nada de relógio nem de sorteio.
 
-export const W = 1920;
-export const H = 1080;
+/** O mesmo vídeo em dois formatos: 16:9 (padrão) e 9:16 com `?v=9x16` no endereço. */
+export const PORTRAIT = new URLSearchParams(globalThis.location?.search ?? '').get('v') === '9x16';
+export const W = PORTRAIT ? 1080 : 1920;
+export const H = PORTRAIT ? 1920 : 1080;
+/** Escolhe um valor conforme o formato: pv(deitado, em pé). */
+export const pv = (wide, tall) => (PORTRAIT ? tall : wide);
 /** A trilha está a 120 BPM: uma batida = 0,5 s. Os cortes caem em múltiplos disso. */
 export const BEAT = 0.5;
 

@@ -3,6 +3,7 @@
 //
 //   node promo/tools/mix.mjs                 só o áudio
 //   node promo/tools/mix.mjs --mux           junta com promo/out/video.mp4 em promo/out/wr-draft-promo-16x9.mp4
+//   node promo/tools/mix.mjs --mux --v 9x16  o mesmo para promo/out/video-9x16.mp4
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -45,10 +46,11 @@ const r = spawnSync('ffmpeg', ['-hide_banner', '-i', wav, '-af', 'ebur128=peak=t
 console.log(r.stderr.split('\n').filter((l) => /I:|Peak:|LRA:/.test(l)).slice(-3).join('\n'));
 
 if (process.argv.includes('--mux')) {
-  const out = `${root}out/wr-draft-promo-16x9.mp4`;
+  const tall = process.argv.includes('9x16');
+  const out = `${root}out/wr-draft-promo-${tall ? '9x16' : '16x9'}.mp4`;
   // O render sai quase sem compressão (uns 550 MB); aqui ele vira o arquivo de entrega.
   // Para uma versão mais leve para o site, troque para '-crf', '24', '-maxrate', '8M', '-bufsize', '16M'.
-  run(['-i', `${root}out/video.mp4`, '-i', `${root}out/audio.m4a`, '-map', '0:v', '-map', '1:a',
+  run(['-i', `${root}out/video${tall ? '-9x16' : ''}.mp4`, '-i', `${root}out/audio.m4a`, '-map', '0:v', '-map', '1:a',
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-maxrate', '14M', '-bufsize', '28M', '-pix_fmt', 'yuv420p',
     '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709',
     '-c:a', 'copy', '-shortest', '-movflags', '+faststart', out]);

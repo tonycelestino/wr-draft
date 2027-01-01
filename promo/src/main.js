@@ -4,12 +4,15 @@ import '@fontsource-variable/antonio';
 import '@fontsource-variable/inter';
 import '@fontsource/permanent-marker';
 import './style.css';
-import { W, H, rnd, noise1 } from './lib.js';
+import { W, H, PORTRAIT, rnd, noise1 } from './lib.js';
 import { createBack, createFront } from './gl.js';
 import { IMAGES } from './stage.js';
 import { build, CAST, TOTAL } from './scenes.js';
 
 const $ = (id) => document.getElementById(id);
+document.documentElement.classList.toggle('portrait', PORTRAIT);
+document.documentElement.style.setProperty('--W', `${W}px`);
+document.documentElement.style.setProperty('--H', `${H}px`);
 const rendering = new URLSearchParams(location.search).has('render');
 
 const back = createBack($('back'));
